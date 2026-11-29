@@ -236,6 +236,23 @@ describe('detectCombinableGroups', () => {
     ).toHaveLength(0);
   });
 
+  it.each([
+    ['sign', 'circle'],
+    ['fingering', 'x,x,o|o,o,o'],
+    ['fingering-ref', '3'],
+  ])('never combines a note with %s', (attribute, value) => {
+    const marked = note('C', 4);
+    marked.setAttribute(attribute, value);
+    expect(
+      detectCombinableGroups(
+        new Map([
+          [1, voiceInput([marked], [0])],
+          [2, voiceInput([note('E', 4)], [0])],
+        ])
+      )
+    ).toHaveLength(0);
+  });
+
   it('combines notes only at one size', () => {
     const cue = note('C', 4);
     cue.setAttribute('size', 'cue');

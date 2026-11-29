@@ -57,6 +57,23 @@ describe('lineTopUnder', () => {
     expect(lineTopUnder(from, to, { left: 0, right: 90 })).toBeNull();
     expect(lineTopUnder(from, to, { left: 210, right: 300 })).toBeNull();
   });
+
+  it('takes the near end of an upright line on either side', () => {
+    const span = { left: 0, right: 150 };
+    for (const [a, b] of [
+      [
+        { x: 100, y: 80 },
+        { x: 100, y: 20 },
+      ],
+      [
+        { x: 100, y: 20 },
+        { x: 100, y: 80 },
+      ],
+    ]) {
+      expect(lineTopUnder(a, b, span)).toBe(20);
+      expect(lineTopUnder(a, b, span, false)).toBe(80);
+    }
+  });
 });
 
 describe('arcTopUnder', () => {

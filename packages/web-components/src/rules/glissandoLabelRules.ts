@@ -61,10 +61,11 @@ export function lineTopUnder(
   if (start > end) {
     return null;
   }
+  if (to.x === from.x) {
+    return above ? Math.min(from.y, to.y) : Math.max(from.y, to.y);
+  }
   const yAt = (x: number): number =>
-    to.x === from.x
-      ? Math.min(from.y, to.y)
-      : from.y + ((to.y - from.y) * (x - from.x)) / (to.x - from.x);
+    from.y + ((to.y - from.y) * (x - from.x)) / (to.x - from.x);
   return above
     ? Math.min(yAt(start), yAt(end))
     : Math.max(yAt(start), yAt(end));

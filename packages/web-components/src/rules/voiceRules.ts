@@ -128,6 +128,8 @@ export type VoicePartGeometry = {
   dotsRightEdgeX: number | null;
   // Right ink edge of an unbeamed up-stem's tails, which reach past the head.
   tailRightX?: number | null;
+  // Drawn size, `CUE_SCALE` for a cue part; 1 when unset.
+  scale?: number;
 };
 
 export type VoiceNoteheadPlacement = {
@@ -173,7 +175,11 @@ function secondOffset(
     left: headLeftX,
     right: headRightX,
   });
-  return adjacentHeadOffset(extent(left.geometry), extent(right.geometry));
+  return adjacentHeadOffset(
+    extent(left.geometry),
+    extent(right.geometry),
+    Math.min(left.geometry.scale ?? 1, right.geometry.scale ?? 1)
+  );
 }
 
 /**

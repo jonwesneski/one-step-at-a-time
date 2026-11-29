@@ -90,8 +90,8 @@ function hasQuarterTone(element: NoteOrChordElementType): boolean {
 
 /**
  * Combine-eligible only when none of these is set: the synthetic chord
- * doesn't copy them, so they'd vanish (a reminder on a tone or a technique
- * text included). A non-normal notehead or a quarter-tone is excluded too,
+ * doesn't copy them, so they'd vanish (a reminder on a tone, a technique
+ * text, signs and fingering included). A non-normal notehead or a quarter-tone is excluded too,
  * since merged tones dedupe by pitch.
  */
 function isCombineEligible(voice: VoiceCombineInput, index: number): boolean {
@@ -123,6 +123,7 @@ function isCombineEligible(voice: VoiceCombineInput, index: number): boolean {
     (element.glissandoLabel ?? null) === null &&
     (element.techniqueText ?? null) === null &&
     (element.phonemes ?? null) === null &&
+    (element.marks ?? null) === null &&
     !hasBend(element) &&
     element.stress === null &&
     !element.dynamicShared &&

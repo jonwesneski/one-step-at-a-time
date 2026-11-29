@@ -4298,6 +4298,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       dotsRightEdgeX: element.augmentationDotsRightEdgePx,
       tailRightX:
         drawsTails && stemX !== null ? stemX + scale * TAIL_UP_WIDTH_PX : null,
+      scale,
     };
   }
 

@@ -2,6 +2,7 @@ import type { BaseDurationType, VoiceNumber } from '../types/theory';
 import {
   AUGMENTATION_DOT_SPACING_GAP_PX,
   CROSSED_VOICE_CLEARANCE_PX,
+  CUE_SCALE,
   STAFF_Y_STEP,
   UNISON_STEM_CLEARANCE_PX,
 } from '../utils/notationDimensions';
@@ -424,6 +425,38 @@ const offsetOf = (
   result: ReturnType<typeof computeCrossVoiceDisplacements>,
   voiceNumber: VoiceNumber
 ) => result.find((d) => d.voiceNumber === voiceNumber)?.xOffset ?? 0;
+
+describe('computeCrossVoiceDisplacements at cue size', () => {
+  it('moves a cue part a cue-sized step beside a second a step from it', () => {
+    const cueGeometry: VoicePartGeometry = {
+      ...UP_GEOMETRY,
+      headRightX:
+        UP_GEOMETRY.headLeftX +
+        CUE_SCALE * (UP_GEOMETRY.headRightX - UP_GEOMETRY.headLeftX),
+      scale: CUE_SCALE,
+    };
+    const cuePart = (
+      voiceNumber: VoiceNumber,
+      staffY: number
+    ): VoiceNoteheadPlacement => ({
+      voiceNumber,
+      localIndex: 0,
+      staffYCoordinates: [staffY],
+      direction: 'up',
+      hasFlagOrBeam: false,
+      dotCount: 0,
+      geometry: cueGeometry,
+    });
+    const result = computeCrossVoiceDisplacements([
+      cuePart(1, 55),
+      cuePart(3, 60),
+    ]);
+    const moved = result.find((d) => d.xOffset !== 0);
+    expect(moved?.xOffset).toBeCloseTo(
+      CUE_SCALE * ADJACENT_NOTE_X_DISPLACEMENT_PX
+    );
+  });
+});
 
 describe('computeCrossVoiceDisplacements with dots', () => {
   it('lets a dotted upper part in a space separate the parts with its dot', () => {

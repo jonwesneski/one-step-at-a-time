@@ -15,16 +15,18 @@ export type HeadExtent = { left: number; right: number };
 /**
  * How far right (px) a head a step from another moves to stand beside it: to
  * where the other one ends, two ellipses overlapping by the stem between them.
+ * `scale` sizes the floor and the overlap for heads drawn smaller, as cue notes.
  */
 export function adjacentHeadOffset(
   left: HeadExtent,
-  right: HeadExtent
+  right: HeadExtent,
+  scale = 1
 ): number {
   return Math.max(
-    ADJACENT_NOTE_X_DISPLACEMENT_PX,
+    scale * ADJACENT_NOTE_X_DISPLACEMENT_PX,
     left.right -
       right.left -
-      (NOTEHEAD_WIDTH_PX - ADJACENT_NOTE_X_DISPLACEMENT_PX)
+      scale * (NOTEHEAD_WIDTH_PX - ADJACENT_NOTE_X_DISPLACEMENT_PX)
   );
 }
 
@@ -38,12 +40,13 @@ export function adjacentHeadOffset(
  *
  * Stem-up: displaced notes shift right. Stem-down: left. Each clears the
  * undisplaced heads a step from it; without `headExtents`, by an ellipse's
- * width.
+ * width, at `scale`.
  */
 export function computeAdjacentDisplacements(
   staffYCoordinates: readonly number[],
   stemUp: boolean,
-  headExtents: readonly HeadExtent[] = []
+  headExtents: readonly HeadExtent[] = [],
+  scale = 1
 ): NoteDisplacement[] {
   if (staffYCoordinates.length <= 1) {
     return [];
@@ -74,6 +77,7 @@ export function computeAdjacentDisplacements(
     .filter((index) => displaced.has(index))
     .map((noteIndex) => {
       const own = headExtents[noteIndex];
+      const floor = scale * ADJACENT_NOTE_X_DISPLACEMENT_PX;
       const offsets = indices
         .filter(
           (other) => !displaced.has(other) && isAdjacent(other, noteIndex)
@@ -81,13 +85,13 @@ export function computeAdjacentDisplacements(
         .map((other) => {
           const beside = headExtents[other];
           if (!own || !beside) {
-            return ADJACENT_NOTE_X_DISPLACEMENT_PX;
+            return floor;
           }
           return stemUp
-            ? adjacentHeadOffset(beside, own)
-            : adjacentHeadOffset(own, beside);
+            ? adjacentHeadOffset(beside, own, scale)
+            : adjacentHeadOffset(own, beside, scale);
         });
-      const offset = Math.max(ADJACENT_NOTE_X_DISPLACEMENT_PX, ...offsets);
+      const offset = Math.max(floor, ...offsets);
       return { noteIndex, xOffset: stemUp ? offset : -offset };
     });
 }

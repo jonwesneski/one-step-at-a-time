@@ -1038,7 +1038,8 @@ export function chordHeadDisplacements(
   return computeAdjacentDisplacements(
     headed.map((index) => input.staffYCoordinates[index]),
     input.stemUp,
-    headed.map((index) => undisplacedHeadExtentPx(input, index))
+    headed.map((index) => undisplacedHeadExtentPx(input, index)),
+    input.scale ?? 1
   ).map((displacement) => ({
     ...displacement,
     noteIndex: headed[displacement.noteIndex],

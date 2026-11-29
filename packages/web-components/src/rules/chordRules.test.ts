@@ -1,7 +1,11 @@
 /**
  * @jest-environment jsdom
  */
-import { ADJACENT_NOTE_X_DISPLACEMENT_PX } from '../utils/svgCreator/note';
+import { CUE_SCALE } from '../utils/notationDimensions';
+import {
+  ADJACENT_NOTE_X_DISPLACEMENT_PX,
+  NOTEHEAD_WIDTH_PX,
+} from '../utils/svgCreator/note';
 import { adjacentHeadOffset, computeAdjacentDisplacements } from './chordRules';
 
 const DISPLACEMENT = ADJACENT_NOTE_X_DISPLACEMENT_PX; // 8px
@@ -113,6 +117,24 @@ describe('computeAdjacentDisplacements', () => {
       ]);
       expect(displaced.noteIndex).toBe(0);
       expect(wide.right + displaced.xOffset).toBeLessThan(oval.left + 1);
+    });
+
+    it('moves a cue head a cue-sized step, with or without its widths', () => {
+      const cue = { left: 11, right: 11 + CUE_SCALE * NOTEHEAD_WIDTH_PX };
+      const [withWidths] = computeAdjacentDisplacements(
+        [70, 65],
+        true,
+        [cue, cue],
+        CUE_SCALE
+      );
+      const [withoutWidths] = computeAdjacentDisplacements(
+        [70, 65],
+        true,
+        [],
+        CUE_SCALE
+      );
+      expect(withWidths.xOffset).toBeCloseTo(CUE_SCALE * DISPLACEMENT);
+      expect(withoutWidths.xOffset).toBeCloseTo(CUE_SCALE * DISPLACEMENT);
     });
 
     it('clears both heads a step from it', () => {
