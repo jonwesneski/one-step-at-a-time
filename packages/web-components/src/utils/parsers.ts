@@ -11,6 +11,7 @@ import type {
   DurationType,
   DynamicMarking,
   EndingNumbering,
+  FingeringDirection,
   GlissandoHint,
   GlissandoShape,
   GraceDuration,
@@ -62,6 +63,7 @@ import {
   DURATIONS,
   DYNAMICS,
   ENDING_NUMBERINGS,
+  FINGERING_DIRECTIONS,
   GLISSANDO_HINTS,
   GLISSANDO_SHAPES,
   GRACE_DURATIONS,
@@ -486,6 +488,13 @@ export const parseTextPlacement = (
 ): TextPlacement | null =>
   value !== null && (TEXT_PLACEMENTS as string[]).includes(value)
     ? (value as TextPlacement)
+    : null;
+
+export const parseFingeringDirection = (
+  value: string | null
+): FingeringDirection | null =>
+  value !== null && (FINGERING_DIRECTIONS as string[]).includes(value)
+    ? (value as FingeringDirection)
     : null;
 
 export const parseTextStyle = (value: string | null): TextStyle | null =>

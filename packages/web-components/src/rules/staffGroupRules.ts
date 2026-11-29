@@ -1,4 +1,9 @@
 import { StaffGroupType } from '../types/theory';
+import {
+  STAFF_LABEL_FONT_SIZE,
+  STAFF_LABEL_WIDTH_PX,
+} from '../utils/notationDimensions';
+import { estimateTextWidthPx } from './techniqueTextRules';
 
 export type StaffGroupEntry = {
   group: StaffGroupType | null;
@@ -121,3 +126,13 @@ export function resolveStaffGroups(
 
   return { groups, warnings };
 }
+
+/**
+ * Width (px) of the column the staff labels of a system share: the widest
+ * label's estimated width, never less than `STAFF_LABEL_WIDTH_PX`.
+ */
+export const staffLabelWidthPx = (labels: readonly string[]): number =>
+  Math.max(
+    STAFF_LABEL_WIDTH_PX,
+    ...labels.map((label) => estimateTextWidthPx(label, STAFF_LABEL_FONT_SIZE))
+  );

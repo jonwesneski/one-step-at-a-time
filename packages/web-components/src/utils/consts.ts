@@ -11,6 +11,7 @@ import type {
   DurationType,
   DynamicMarking,
   EndingNumbering,
+  FingeringDirection,
   GlissandoHint,
   GlissandoLabel,
   GlissandoShape,
@@ -488,6 +489,11 @@ export const UNPITCHED_PLACEMENTS: UnpitchedPlacement[] = [
 ];
 
 export const STEM_MARKS: StemMark[] = ['cross', 'multiphonic'];
+
+export const FINGERING_DIRECTIONS: FingeringDirection[] = [
+  'vertical',
+  'horizontal',
+];
 
 export const NOTE_SIGNS: NoteSign[] = [
   'circle',

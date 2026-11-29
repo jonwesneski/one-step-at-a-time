@@ -1,7 +1,7 @@
 import { contourMinLengthPx } from '../../rules/bendContourRules';
+import type { NoteMarks } from '../../rules/markStackRules';
 import type { Phoneme } from '../../rules/phonemeRules';
-import { signStackHeightPx } from '../../rules/signRules';
-import type { SignPlacement } from '../../types/elements';
+import type { MarkPlacement } from '../../types/elements';
 import { createStandalonePhonemesSvg } from './phonemes';
 // Stem geometry constants derived from createNoteSvg()'s 600-unit coordinate space
 
@@ -45,7 +45,6 @@ import type {
   DynamicMarking,
   HairpinKind,
   NoteheadType,
-  NoteSign,
   NoteSize,
   StemMark,
   StressType,
@@ -73,6 +72,7 @@ import {
   STACKED_TAIL_LENGTH_PX,
   STAFF_LINE_SPACING,
   STAFF_TOP_LINE_Y,
+  STAFF_Y_STEP,
   STEM_OVERLAP_PX,
   STEM_STROKE_WIDTH_PX,
   TREMOLO_NUMERAL_GAP_PX,
@@ -92,12 +92,12 @@ import {
 import { createAugmentationDotsSvg } from './augmentationDots';
 import { breathMarkWidthPx, createBreathMarkSvg } from './breathMarks';
 import { bendTargetWidthPx, createBendSvg } from './glissando';
+import { appendNoteMarks } from './markStack';
 import {
   createNoteheadGlyphPath,
   placeNoteheadGlyph,
   type NoteheadPlacement,
 } from './noteheads';
-import { createSignsSvg } from './signs';
 import { createStemMarkSvg } from './stemMark';
 import {
   appendTechniqueLabels,
@@ -247,10 +247,11 @@ export type NoteProps = {
   tremoloStrokeCount?: number;
   // A `stem-mark="cross"`.
   stemMark?: StemMark | null;
-  signs?: readonly NoteSign[] | null;
-  // The staff's placement of the signs; null stacks them above the note's own
-  // ink.
-  signPlacement?: SignPlacement | null;
+  // Signs and fingering, stacked outside the ink.
+  marks?: NoteMarks | null;
+  // The staff's placement of the marks; null stacks them beside the note's
+  // own ink.
+  markPlacement?: MarkPlacement | null;
   // Tuplet numeral beyond the stem's end (or the strokes on a stemless head).
   tremoloTuplet?: number | null;
   // Times the articulation's length mark repeats across a row.
@@ -328,8 +329,8 @@ export const createNoteSvg = ({
   omitsHead = false,
   tremoloStrokeCount = 0,
   stemMark = null,
-  signs = null,
-  signPlacement = null,
+  marks = null,
+  markPlacement = null,
   tremoloTuplet = null,
   articulationRepeatCount = 1,
   tremoloLabel = null,
@@ -535,8 +536,8 @@ export const createNoteSvg = ({
     noteHeadCenterX: Number(headXStartStr),
     noteHeadCenterY:
       Number(headYStartStr) -
-      (signs !== null && !stemUp && articulationStemAnchorBeamLevels === null
-        ? (signPlacement?.articulationLiftPx ?? 0) / NOTE_SCALE
+      (marks !== null && !stemUp && articulationStemAnchorBeamLevels === null
+        ? (markPlacement?.articulationLiftPx ?? 0) / NOTE_SCALE
         : 0),
     stemAnchor:
       articulationStemAnchorBeamLevels !== null
@@ -643,20 +644,25 @@ export const createNoteSvg = ({
     }
   }
 
-  if (signs !== null) {
-    const signsBottomY =
-      signPlacement !== null && staffY !== null
-        ? headCenterPxY + signPlacement.bottomY - staffY
-        : inkTopY - SIGN_GAP_PX;
-    svg.setAttribute('overflow', 'visible');
-    svg.appendChild(
-      createSignsSvg(
-        signs,
-        (headless && !stemless ? stemX : headGeometry.cx) * NOTE_SCALE,
-        signsBottomY
-      )
+  if (marks !== null) {
+    const toLocal = (y: number | null | undefined): number | null =>
+      y === null || y === undefined || staffY === null
+        ? null
+        : headCenterPxY + y - staffY;
+    // The tilted head reaches past its half height; a staff counts half a
+    // space each side of its centre.
+    const headReach = scale * STAFF_Y_STEP;
+    const reach = appendNoteMarks(
+      svg,
+      marks,
+      (headless && !stemless ? stemX : headGeometry.cx) * NOTE_SCALE,
+      toLocal(markPlacement?.aboveBottomY) ??
+        Math.min(inkTopY, headCenterPxY - headReach) - SIGN_GAP_PX,
+      toLocal(markPlacement?.belowTopY) ??
+        Math.max(inkBottomY, headCenterPxY + headReach) + SIGN_GAP_PX
     );
-    inkTopY = Math.min(inkTopY, signsBottomY - signStackHeightPx(signs));
+    inkTopY = Math.min(inkTopY, reach.topY ?? inkTopY);
+    inkBottomY = Math.max(inkBottomY, reach.bottomY ?? inkBottomY);
   }
 
   if (qualifiedElementName === 'svg') {

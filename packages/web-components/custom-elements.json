@@ -278,10 +278,10 @@
             },
             {
               "kind": "field",
-              "name": "#signPlacement",
+              "name": "#markPlacement",
               "privacy": "private",
               "type": {
-                "text": "SignPlacement | null"
+                "text": "MarkPlacement | null"
               },
               "default": "null"
             },
@@ -537,9 +537,9 @@
             },
             {
               "kind": "field",
-              "name": "signPlacement",
+              "name": "markPlacement",
               "type": {
-                "text": "SignPlacement | null"
+                "text": "MarkPlacement | null"
               }
             },
             {
@@ -762,6 +762,42 @@
               "type": {
                 "text": "NoteSign[] | null"
               }
+            },
+            {
+              "kind": "field",
+              "name": "fingering",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringDirection",
+              "type": {
+                "text": "FingeringDirection"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringPlacement",
+              "type": {
+                "text": "TextPlacement"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringRef",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "marks",
+              "type": {
+                "text": "NoteMarks | null"
+              },
+              "readonly": true
             },
             {
               "kind": "field",
@@ -1753,6 +1789,34 @@
                 "text": "string"
               },
               "description": "Comma-separated signs above the chord, stacked upward in that order (see `<music-note>`), centred on its main head column."
+            },
+            {
+              "name": "fingering",
+              "type": {
+                "text": "string"
+              },
+              "description": "A fingering diagram at the note: keys `o` (open ○), `x` (closed ●) and `h` (half open ◑), comma-separated, `|` starting a new group (e.g. left hand | right hand): `fingering=\"x,x,o|x,h,o\"`. Drawn above the note, over its signs, or below the stave with `fingering-placement=\"below\"`; a short rule separates the groups. Unknown keys and empty groups are dropped with a warning."
+            },
+            {
+              "name": "fingering-direction",
+              "type": {
+                "text": "FingeringDirection"
+              },
+              "description": "`vertical` (default) stacks the keys top to bottom; `horizontal` runs them left to right (the flute), and the note keeps room for the diagram's width."
+            },
+            {
+              "name": "fingering-placement",
+              "type": {
+                "text": "TextPlacement"
+              },
+              "description": "`above` (default) or `below` the note."
+            },
+            {
+              "name": "fingering-ref",
+              "type": {
+                "text": "string"
+              },
+              "description": "A label in a circle (an ellipse when long) above the note, over its signs and diagram: a fingering numbered in a chart elsewhere."
             },
             {
               "name": "size",
@@ -3371,10 +3435,10 @@
             },
             {
               "kind": "field",
-              "name": "#signPlacement",
+              "name": "#markPlacement",
               "privacy": "private",
               "type": {
-                "text": "SignPlacement | null"
+                "text": "MarkPlacement | null"
               },
               "default": "null",
               "inheritedFrom": {
@@ -3681,9 +3745,9 @@
             },
             {
               "kind": "field",
-              "name": "signPlacement",
+              "name": "markPlacement",
               "type": {
-                "text": "SignPlacement | null"
+                "text": "MarkPlacement | null"
               },
               "inheritedFrom": {
                 "name": "ChordElement",
@@ -4030,6 +4094,62 @@
               "type": {
                 "text": "NoteSign[] | null"
               },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingering",
+              "type": {
+                "text": "string | null"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringDirection",
+              "type": {
+                "text": "FingeringDirection"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringPlacement",
+              "type": {
+                "text": "TextPlacement"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringRef",
+              "type": {
+                "text": "string | null"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "marks",
+              "type": {
+                "text": "NoteMarks | null"
+              },
+              "readonly": true,
               "inheritedFrom": {
                 "name": "ChordElement",
                 "module": "src/chord/chord.ts"
@@ -5653,6 +5773,50 @@
               }
             },
             {
+              "name": "fingering",
+              "type": {
+                "text": "string"
+              },
+              "description": "A fingering diagram at the note: keys `o` (open ○), `x` (closed ●) and `h` (half open ◑), comma-separated, `|` starting a new group (e.g. left hand | right hand): `fingering=\"x,x,o|x,h,o\"`. Drawn above the note, over its signs, or below the stave with `fingering-placement=\"below\"`; a short rule separates the groups. Unknown keys and empty groups are dropped with a warning.",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "name": "fingering-direction",
+              "type": {
+                "text": "FingeringDirection"
+              },
+              "description": "`vertical` (default) stacks the keys top to bottom; `horizontal` runs them left to right (the flute), and the note keeps room for the diagram's width.",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "name": "fingering-placement",
+              "type": {
+                "text": "TextPlacement"
+              },
+              "description": "`above` (default) or `below` the note.",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "name": "fingering-ref",
+              "type": {
+                "text": "string"
+              },
+              "description": "A label in a circle (an ellipse when long) above the note, over its signs and diagram: a fingering numbered in a chart elsewhere.",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
               "name": "size",
               "type": {
                 "text": "NoteSize"
@@ -6218,10 +6382,10 @@
             },
             {
               "kind": "field",
-              "name": "#signPlacement",
+              "name": "#markPlacement",
               "privacy": "private",
               "type": {
-                "text": "SignPlacement | null"
+                "text": "MarkPlacement | null"
               },
               "default": "null",
               "inheritedFrom": {
@@ -6542,9 +6706,9 @@
             },
             {
               "kind": "field",
-              "name": "signPlacement",
+              "name": "markPlacement",
               "type": {
-                "text": "SignPlacement | null"
+                "text": "MarkPlacement | null"
               },
               "inheritedFrom": {
                 "name": "NoteElement",
@@ -6898,6 +7062,62 @@
               "type": {
                 "text": "NoteSign[] | null"
               },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingering",
+              "type": {
+                "text": "string | null"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringDirection",
+              "type": {
+                "text": "FingeringDirection"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringPlacement",
+              "type": {
+                "text": "TextPlacement"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringRef",
+              "type": {
+                "text": "string | null"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "marks",
+              "type": {
+                "text": "NoteMarks | null"
+              },
+              "readonly": true,
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -8832,6 +9052,50 @@
               }
             },
             {
+              "name": "fingering",
+              "type": {
+                "text": "string"
+              },
+              "description": "A fingering diagram at the note: keys `o` (open ○), `x` (closed ●) and `h` (half open ◑), comma-separated, `|` starting a new group (e.g. left hand | right hand): `fingering=\"x,x,o|x,h,o\"`. Drawn above the note, over its signs, or below the stave with `fingering-placement=\"below\"`; a short rule separates the groups. Unknown keys and empty groups are dropped with a warning.",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "name": "fingering-direction",
+              "type": {
+                "text": "FingeringDirection"
+              },
+              "description": "`vertical` (default) stacks the keys top to bottom; `horizontal` runs them left to right (the flute), and the note keeps room for the diagram's width.",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "name": "fingering-placement",
+              "type": {
+                "text": "TextPlacement"
+              },
+              "description": "`above` (default) or `below` the note.",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "name": "fingering-ref",
+              "type": {
+                "text": "string"
+              },
+              "description": "A label in a circle (an ellipse when long) above the note, over its signs and diagram: a fingering numbered in a chart elsewhere.",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
               "name": "size",
               "type": {
                 "text": "NoteSize"
@@ -10357,10 +10621,10 @@
             },
             {
               "kind": "field",
-              "name": "#signPlacement",
+              "name": "#markPlacement",
               "privacy": "private",
               "type": {
-                "text": "SignPlacement | null"
+                "text": "MarkPlacement | null"
               },
               "default": "null"
             },
@@ -10622,9 +10886,9 @@
             },
             {
               "kind": "field",
-              "name": "signPlacement",
+              "name": "markPlacement",
               "type": {
-                "text": "SignPlacement | null"
+                "text": "MarkPlacement | null"
               }
             },
             {
@@ -10850,6 +11114,42 @@
               "type": {
                 "text": "NoteSign[] | null"
               }
+            },
+            {
+              "kind": "field",
+              "name": "fingering",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringDirection",
+              "type": {
+                "text": "FingeringDirection"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringPlacement",
+              "type": {
+                "text": "TextPlacement"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "fingeringRef",
+              "type": {
+                "text": "string | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "marks",
+              "type": {
+                "text": "NoteMarks | null"
+              },
+              "readonly": true
             },
             {
               "kind": "field",
@@ -12095,6 +12395,34 @@
               "description": "Comma-separated signs above the note, stacked upward in that order: `circle` ○ (a harmonic, two for a double harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑ (between them), `plus` + (a key slap or clapped key; horn stopped), `cross` × (a key slap). Always above, outside an articulation there (`articulation=\"tenuto\" sign=\"plus\"` draws ±), clear of the stave; the signs of neighbouring notes line up level. Unknown entries are dropped with a warning; on a chord's own note it is ignored (set it on the chord). The property is a `NoteSign[]`."
             },
             {
+              "name": "fingering",
+              "type": {
+                "text": "string"
+              },
+              "description": "A fingering diagram at the note: keys `o` (open ○), `x` (closed ●) and `h` (half open ◑), comma-separated, `|` starting a new group (e.g. left hand | right hand): `fingering=\"x,x,o|x,h,o\"`. Drawn above the note, over its signs, or below the stave with `fingering-placement=\"below\"`; a short rule separates the groups. Unknown keys and empty groups are dropped with a warning."
+            },
+            {
+              "name": "fingering-direction",
+              "type": {
+                "text": "FingeringDirection"
+              },
+              "description": "`vertical` (default) stacks the keys top to bottom; `horizontal` runs them left to right (the flute), and the note keeps room for the diagram's width."
+            },
+            {
+              "name": "fingering-placement",
+              "type": {
+                "text": "TextPlacement"
+              },
+              "description": "`above` (default) or `below` the note."
+            },
+            {
+              "name": "fingering-ref",
+              "type": {
+                "text": "string"
+              },
+              "description": "A label in a circle (an ellipse when long) above the note, over its signs and diagram: a fingering numbered in a chart elsewhere."
+            },
+            {
               "name": "size",
               "type": {
                 "text": "NoteSize"
@@ -12998,7 +13326,7 @@
             },
             {
               "kind": "field",
-              "name": "#signTopYs",
+              "name": "#markTopYs",
               "privacy": "private",
               "default": "new Map<Element, number>()",
               "inheritedFrom": {
@@ -13008,7 +13336,17 @@
             },
             {
               "kind": "field",
-              "name": "#signedElements",
+              "name": "#markBottomYs",
+              "privacy": "private",
+              "default": "new Map<Element, number>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#markedElements",
               "privacy": "private",
               "default": "new Set<NoteElementType | ChordElementType>()",
               "inheritedFrom": {
@@ -17765,7 +18103,7 @@
             },
             {
               "kind": "method",
-              "name": "#layoutSigns",
+              "name": "#layoutMarks",
               "privacy": "private",
               "return": {
                 "type": {
@@ -17779,7 +18117,7 @@
             },
             {
               "kind": "method",
-              "name": "#signTopY",
+              "name": "#markReachY",
               "privacy": "private",
               "return": {
                 "type": {
@@ -17791,6 +18129,12 @@
                   "name": "state",
                   "type": {
                     "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "above",
+                  "type": {
+                    "text": "boolean"
                   }
                 }
               ],
@@ -17828,7 +18172,7 @@
                   }
                 },
                 {
-                  "name": "withSigns",
+                  "name": "withMarks",
                   "default": "true"
                 }
               ],
@@ -22860,7 +23204,7 @@
             },
             {
               "kind": "field",
-              "name": "#signTopYs",
+              "name": "#markTopYs",
               "privacy": "private",
               "default": "new Map<Element, number>()",
               "inheritedFrom": {
@@ -22870,7 +23214,17 @@
             },
             {
               "kind": "field",
-              "name": "#signedElements",
+              "name": "#markBottomYs",
+              "privacy": "private",
+              "default": "new Map<Element, number>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#markedElements",
               "privacy": "private",
               "default": "new Set<NoteElementType | ChordElementType>()",
               "inheritedFrom": {
@@ -27582,7 +27936,7 @@
             },
             {
               "kind": "method",
-              "name": "#layoutSigns",
+              "name": "#layoutMarks",
               "privacy": "private",
               "return": {
                 "type": {
@@ -27596,7 +27950,7 @@
             },
             {
               "kind": "method",
-              "name": "#signTopY",
+              "name": "#markReachY",
               "privacy": "private",
               "return": {
                 "type": {
@@ -27608,6 +27962,12 @@
                   "name": "state",
                   "type": {
                     "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "above",
+                  "type": {
+                    "text": "boolean"
                   }
                 }
               ],
@@ -27645,7 +28005,7 @@
                   }
                 },
                 {
-                  "name": "withSigns",
+                  "name": "withMarks",
                   "default": "true"
                 }
               ],

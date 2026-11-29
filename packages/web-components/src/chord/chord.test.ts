@@ -1968,7 +1968,7 @@ describe(`${MUSIC_CHORD} signs`, () => {
       { value: 'C#', octave: 6 },
     ]);
     inStaff.setAttribute('sign', 'circle,circle');
-    expect(inStaff.signPlacement).not.toBeNull();
+    expect(inStaff.markPlacement).not.toBeNull();
     expect(
       inStaff.shadowRoot!.querySelectorAll('.signs .sign-circle')
     ).toHaveLength(2);

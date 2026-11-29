@@ -885,6 +885,55 @@ describe('buildConnectorSvgs', () => {
     expect(cy).toBeLessThan(fromY);
   });
 
+  it('fans the ties of a chord tied tone by tone out from its middle', () => {
+    const makeChordOfTones = (left: number) => {
+      const chord = document.createElement(MUSIC_CHORD);
+      const tones = [0, 1, 2].map(() => document.createElement(MUSIC_NOTE));
+      chord.append(...tones);
+      Object.defineProperty(chord, 'stemUp', {
+        get: () => false,
+        configurable: true,
+      });
+      Object.defineProperty(chord, 'staffYCoordinates', {
+        get: () => [80, 50, 20],
+        configurable: true,
+      });
+      tones.forEach((tone, index) => {
+        const top = 70 - 30 * index;
+        jest.spyOn(tone, 'getBoundingClientRect').mockReturnValue({
+          top,
+          bottom: top + 20,
+          left,
+          right: left + 20,
+          width: 20,
+          height: 20,
+          x: left,
+          y: top,
+          toJSON: () => ({}),
+        } as DOMRect);
+      });
+      return tones as unknown as NoteElementType[];
+    };
+    const starts = makeChordOfTones(50);
+    const ends = makeChordOfTones(150);
+    const pairs: ConnectorPair[] = starts.map((start, index) => ({
+      kind: 'tie',
+      start,
+      end: ends[index],
+      nestingLevel: 0,
+    }));
+
+    const bulges = buildConnectorSvgs(pairs, {
+      rootRect,
+      rowLeftOf: () => 0,
+    }).map((svgGroup) => {
+      const path = svgGroup.querySelector('path')!;
+      const { fromY, cy } = parsePath(path.getAttribute('d')!);
+      return cy > fromY ? 'below' : 'above';
+    });
+    expect(bulges).toEqual(['below', 'above', 'above']);
+  });
+
   it('tie anchors use each note own stem direction for y-offset independently', () => {
     // start stemUp=true: anchor pushed below notehead center (+5px offset) → y=142
     // end stemUp=false: anchor pushed above notehead center (-5px offset) → y=99

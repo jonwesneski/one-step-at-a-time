@@ -1799,7 +1799,9 @@ describe('staffNotationBase signs', () => {
         )
         .join('')
     );
-    const bottoms = notesOf(staff).map((note) => note.signPlacement.bottomY);
+    const bottoms = notesOf(staff).map(
+      (note) => note.markPlacement.aboveBottomY
+    );
     expect(new Set(bottoms).size).toBe(1);
     expect(bottoms[0]).toBeLessThanOrEqual(
       STAFF_TOP_LINE_Y - SIGN_STAFF_CLEARANCE_PX
@@ -1812,8 +1814,8 @@ describe('staffNotationBase signs', () => {
         '<music-note note="B" octave="4" duration="quarter" stem-direction="down" articulation="tenuto"></music-note>'
     );
     const [signed, plain] = notesOf(staff);
-    expect(signed.signPlacement.articulationLiftPx).toBeGreaterThan(0);
-    expect(plain.signPlacement).toBeNull();
+    expect(signed.markPlacement.articulationLiftPx).toBeGreaterThan(0);
+    expect(plain.markPlacement).toBeNull();
     const tenutoY = (note: any) =>
       Number(
         note.shadowRoot.querySelector('.articulations line').getAttribute('y1')
@@ -1826,13 +1828,86 @@ describe('staffNotationBase signs', () => {
       '<music-note note="G" octave="4" duration="quarter" sign="circle"></music-note>'
     );
     const [note] = notesOf(staff);
-    expect(note.signPlacement).not.toBeNull();
+    expect(note.markPlacement).not.toBeNull();
     note.removeAttribute('sign');
     staff.shadowRoot
       .querySelector('slot')
       .dispatchEvent(new Event('slotchange'));
-    expect(note.signPlacement).toBeNull();
+    expect(note.markPlacement).toBeNull();
     expect(note.shadowRoot.querySelector('.signs')).toBeNull();
+  });
+});
+
+describe('staffNotationBase fingering', () => {
+  const renderNotes = (markup: string) => {
+    const staff = document.createElement(MUSIC_STAFF) as any;
+    staff.setAttribute(COMMON_ATTRIBUTES.TIME, '4/4');
+    staff.innerHTML = markup;
+    document.body.appendChild(staff);
+    const slot = staff.shadowRoot.querySelector('slot');
+    slot.assignedElements = () => Array.from(staff.children);
+    slot.dispatchEvent(new Event('slotchange'));
+    return staff;
+  };
+  const yOf = (staff: any, selector: string) =>
+    Number(staff.shadowRoot.querySelector(selector).getAttribute('y'));
+
+  it('lifts technique text over a diagram above', () => {
+    const note = (fingering: string) =>
+      `<music-note note="E" octave="4" duration="quarter" technique-text="hum" ${fingering}></music-note>`;
+    const plain = renderNotes(note(''));
+    const fingered = renderNotes(note('fingering="x,x,o|x,h,o"'));
+    expect(yOf(fingered, '.technique-text')).toBeLessThan(
+      yOf(plain, '.technique-text')
+    );
+  });
+
+  it('pushes the dynamics under a diagram below, nearest the stave', () => {
+    const note = (fingering: string) =>
+      `<music-note note="E" octave="4" duration="quarter" dynamic="mf" ${fingering}></music-note>`;
+    const plain = renderNotes(note(''));
+    const fingered = renderNotes(
+      note('fingering="x,x,o" fingering-placement="below"')
+    );
+    const [noteElement] = Array.from(
+      fingered.querySelectorAll(MUSIC_NOTE)
+    ) as any[];
+    expect(noteElement.markPlacement.belowTopY).toBeGreaterThanOrEqual(
+      STAFF_BOTTOM_LINE_Y + SIGN_STAFF_CLEARANCE_PX
+    );
+    expect(noteElement.markPlacement.aboveBottomY).toBeNull();
+    const dynamicY = (staff: any) =>
+      Number(
+        staff.shadowRoot
+          .querySelector('.dynamics-container text')
+          .getAttribute('y')
+      );
+    expect(dynamicY(fingered)).toBeGreaterThan(dynamicY(plain));
+    expect(parseFloat(fingered.style.marginBottom || '0')).toBeGreaterThan(
+      parseFloat(plain.style.marginBottom || '0')
+    );
+  });
+
+  it('asks for more width for horizontal diagrams side by side', () => {
+    const minWidth = (direction: string) => {
+      const staff = renderNotes(
+        ['F', 'G', 'A', 'B']
+          .map(
+            (note) =>
+              `<music-note note="${note}" octave="4" duration="quarter" fingering="o,x,x|x,o,o" fingering-direction="${direction}"></music-note>`
+          )
+          .join('')
+      );
+      let width = 0;
+      staff.addEventListener(STAFF_EVENTS.STAFF_MIN_WIDTH, (event: any) => {
+        width = event.detail.minWidth;
+      });
+      staff.shadowRoot
+        .querySelector('slot')
+        .dispatchEvent(new Event('slotchange'));
+      return width;
+    };
+    expect(minWidth('horizontal')).toBeGreaterThan(minWidth('vertical'));
   });
 });
 

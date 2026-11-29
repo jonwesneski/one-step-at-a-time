@@ -14,6 +14,7 @@ import {
 } from '../rules/bendContourRules';
 import { slurStyleWarning } from '../rules/connectorPlacementRules';
 import { swellAttributeWarning } from '../rules/dynamicsRules';
+import { fingeringWarning, parseFingeringRef } from '../rules/fingeringRules';
 import { resolveGlissandoLabel } from '../rules/glissandoLabelRules';
 import {
   bendConsistencyWarning,
@@ -30,6 +31,7 @@ import {
   rebaseGraceSteps,
   type GraceNoteDescriptor,
 } from '../rules/graceRules';
+import { resolveNoteMarks, type NoteMarks } from '../rules/markStackRules';
 import {
   forcedStemUp,
   graceNoteheadWarning,
@@ -60,7 +62,7 @@ import type {
   GraceOctavesType,
   GraceQuarterTonesType,
   INoteElement,
-  SignPlacement,
+  MarkPlacement,
   StaffPosition,
   TieValue,
   UnisonPart,
@@ -75,6 +77,7 @@ import type {
   ConventionalAccidentalType,
   DurationType,
   DynamicMarking,
+  FingeringDirection,
   GlissandoHint,
   GlissandoShape,
   GraceDuration,
@@ -176,6 +179,7 @@ import {
   isAccidentalReminder,
   parseAccidentalReminder,
   parseDuration,
+  parseFingeringDirection,
   parseNoteSize,
   parseStemMark,
   parseTextPlacement,
@@ -230,6 +234,10 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {AccidentalReminder} accidental-reminder - Shows the accidental already in force as a reminder, e.g. at the start of a repeated section: bare or `bracketed` in parentheses, "(♮)", `plain` without. An accidental that is required anyway draws plainly.
  * @attr {UnpitchedPlacement} unpitched - Marks an unpitched sound (breath, key or valve noise): no accidental or ledger line, and no effect on later accidentals. `top` draws it in the space above the stave, `bottom` below it, and bare or `written` at its `note`/`octave` (which `top` and `bottom` don't need). Ignored on a triangle notehead. Its grace notes stand at the same place.
  * @attr {string} sign - Comma-separated signs above the note, stacked upward in that order: `circle` ○ (a harmonic, two for a double harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑ (between them), `plus` + (a key slap or clapped key; horn stopped), `cross` × (a key slap). Always above, outside an articulation there (`articulation="tenuto" sign="plus"` draws ±), clear of the stave; the signs of neighbouring notes line up level. Unknown entries are dropped with a warning; on a chord's own note it is ignored (set it on the chord). The property is a `NoteSign[]`.
+ * @attr {string} fingering - A fingering diagram at the note: keys `o` (open ○), `x` (closed ●) and `h` (half open ◑), comma-separated, `|` starting a new group (e.g. left hand | right hand): `fingering="x,x,o|x,h,o"`. Drawn above the note, over its signs, or below the stave with `fingering-placement="below"`; a short rule separates the groups. Unknown keys and empty groups are dropped with a warning.
+ * @attr {FingeringDirection} fingering-direction - `vertical` (default) stacks the keys top to bottom; `horizontal` runs them left to right (the flute), and the note keeps room for the diagram's width.
+ * @attr {TextPlacement} fingering-placement - `above` (default) or `below` the note.
+ * @attr {string} fingering-ref - A label in a circle (an ellipse when long) above the note, over its signs and diagram: a fingering numbered in a chart elsewhere.
  * @attr {StemMark} stem-mark - `cross` draws a small × through the stem, near its end: air blown through the instrument with the given fingering. `multiphonic` draws an M there: a multiphonic on the written pitch. With tremolo strokes either stands between them and the head.
  * @attr {NoteSize} size - `cue` draws the note at ¾ size (head, stem, tails, beams, dots, accidental and marks), e.g. for sung or hummed pitches; the head keeps its place on the stave. Unset, a note takes its `<music-voice>`'s `size`. A cue note never beams with a full-size one. On a chord's own note it is ignored: set it on the chord.
  * @attr {'start' | 'end'} crescendo - Start or end of a crescendo hairpin spanning to another note.
@@ -358,6 +366,10 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       'unpitched',
       'stem-mark',
       'sign',
+      'fingering',
+      'fingering-direction',
+      'fingering-placement',
+      'fingering-ref',
       'size',
       'grace-notehead',
       'tremolo',
@@ -376,7 +388,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
   #stemExtension = 0;
   #dottedTieAcrossBarline = false;
   #trillSignExtraLift = 0;
-  #signPlacement: SignPlacement | null = null;
+  #markPlacement: MarkPlacement | null = null;
   #articulationStemAnchorBeamLevels: number | null = null;
   #augmentationDotRows: number[] | null = null;
   #unisonPart: UnisonPart | null = null;
@@ -501,21 +513,23 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     this.#scheduleRender();
   }
 
-  // Where the staff puts this note's signs; null standalone.
-  get signPlacement(): SignPlacement | null {
-    return this.#signPlacement;
+  // Where the staff puts this element's signs and fingering; null standalone.
+  get markPlacement(): MarkPlacement | null {
+    return this.#markPlacement;
   }
-  set signPlacement(v: SignPlacement | null) {
+  set markPlacement(v: MarkPlacement | null) {
+    const current = this.#markPlacement;
     if (
-      v === this.#signPlacement ||
+      v === current ||
       (v !== null &&
-        this.#signPlacement !== null &&
-        v.bottomY === this.#signPlacement.bottomY &&
-        v.articulationLiftPx === this.#signPlacement.articulationLiftPx)
+        current !== null &&
+        v.aboveBottomY === current.aboveBottomY &&
+        v.articulationLiftPx === current.articulationLiftPx &&
+        v.belowTopY === current.belowTopY)
     ) {
       return;
     }
-    this.#signPlacement = v;
+    this.#markPlacement = v;
     this.#scheduleRender();
   }
 
@@ -868,6 +882,66 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     } else {
       this.setAttribute('sign', value.join(','));
     }
+  }
+
+  get fingering(): string | null {
+    return this.readAttribute('fingering');
+  }
+  set fingering(value: string | null) {
+    if (value === null) {
+      this.removeAttribute('fingering');
+    } else {
+      this.setAttribute('fingering', value);
+    }
+  }
+
+  get fingeringDirection(): FingeringDirection {
+    return (
+      parseFingeringDirection(this.readAttribute('fingering-direction')) ??
+      'vertical'
+    );
+  }
+  set fingeringDirection(value: FingeringDirection | null) {
+    if (value === null) {
+      this.removeAttribute('fingering-direction');
+    } else {
+      this.setAttribute('fingering-direction', value);
+    }
+  }
+
+  get fingeringPlacement(): TextPlacement {
+    return (
+      parseTextPlacement(this.readAttribute('fingering-placement')) ?? 'above'
+    );
+  }
+  set fingeringPlacement(value: TextPlacement | null) {
+    if (value === null) {
+      this.removeAttribute('fingering-placement');
+    } else {
+      this.setAttribute('fingering-placement', value);
+    }
+  }
+
+  get fingeringRef(): string | null {
+    return parseFingeringRef(this.readAttribute('fingering-ref'));
+  }
+  set fingeringRef(value: string | null) {
+    if (value === null) {
+      this.removeAttribute('fingering-ref');
+    } else {
+      this.setAttribute('fingering-ref', value);
+    }
+  }
+
+  // Signs and fingering, stacked outside the ink; null with none.
+  get marks(): NoteMarks | null {
+    return resolveNoteMarks({
+      sign: this.sign,
+      fingering: this.fingering,
+      fingeringDirection: this.fingeringDirection,
+      fingeringPlacement: this.fingeringPlacement,
+      fingeringRef: this.fingeringRef,
+    });
   }
 
   // The note's own `size`, else its voice's.
@@ -1774,6 +1848,21 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
         console.warn(`[music-note] ${warning}`);
       }
     }
+    const fingeringProblem =
+      name === 'fingering'
+        ? fingeringWarning(newValue)
+        : name === 'fingering-direction' &&
+          newValue !== null &&
+          parseFingeringDirection(newValue) === null
+        ? `fingering-direction="${newValue}" isn't vertical or horizontal; drawing it vertical`
+        : name === 'fingering-placement' &&
+          newValue !== null &&
+          parseTextPlacement(newValue) === null
+        ? `fingering-placement="${newValue}" isn't above or below; drawing it above`
+        : null;
+    if (fingeringProblem !== null) {
+      console.warn(`[music-note] ${fingeringProblem}`);
+    }
     if (
       name === 'breath-mark' &&
       newValue !== null &&
@@ -1977,6 +2066,10 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       name === 'unpitched' ||
       name === 'stem-mark' ||
       name === 'sign' ||
+      name === 'fingering' ||
+      name === 'fingering-direction' ||
+      name === 'fingering-placement' ||
+      name === 'fingering-ref' ||
       name === 'size' ||
       name === 'grace-type' ||
       name === 'grace-duration' ||
@@ -2350,8 +2443,8 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
           ? 0
           : resolveStrokeCount(this.tremolo, this.duration),
       stemMark: this.stemMark,
-      signs: this.sign,
-      signPlacement: this.#signPlacement,
+      marks: this.marks,
+      markPlacement: this.#markPlacement,
       tremoloTuplet: drawnTremoloTuplet(this.tremolo, this.tremoloTuplet),
       articulationRepeatCount: this.#repeatCount(),
       tremoloLabel: this.closest(STAFF_TAGS) ? null : this.tremoloLabel,

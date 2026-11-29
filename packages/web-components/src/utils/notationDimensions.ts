@@ -2100,3 +2100,20 @@ export const SIGN_STAFF_CLEARANCE_PX = STAFF_LINE_SPACING * 0.5;
 
 /** Signs of neighbouring notes closer in height than this (px) line up level. = 0.5 × STAFF_LINE_SPACING */
 export const SIGN_LEVEL_TOLERANCE_PX = STAFF_LINE_SPACING * 0.5;
+
+// ─── Fingering ──────────────────────────────────────────────────────────────
+
+/** Diameter (px) of a fingering diagram's key. = 0.7 × STAFF_LINE_SPACING */
+export const FINGERING_KEY_DIAMETER_PX = STAFF_LINE_SPACING * 0.7;
+
+/** Gap (px) between neighbouring keys of a fingering diagram. = 0.15 × STAFF_LINE_SPACING */
+export const FINGERING_KEY_GAP_PX = STAFF_LINE_SPACING * 0.15;
+
+/** Length (px) of the rule between two groups of keys. = 0.6 × STAFF_LINE_SPACING */
+export const FINGERING_RULE_LENGTH_PX = STAFF_LINE_SPACING * 0.6;
+
+/** Room (px) each side of the rule between two groups of keys. = 0.3 × STAFF_LINE_SPACING */
+export const FINGERING_RULE_GAP_PX = STAFF_LINE_SPACING * 0.3;
+
+/** Gap (px) between a fingering reference's text and its frame. = 0.3 × STAFF_LINE_SPACING */
+export const FINGERING_REF_PADDING_PX = STAFF_LINE_SPACING * 0.3;

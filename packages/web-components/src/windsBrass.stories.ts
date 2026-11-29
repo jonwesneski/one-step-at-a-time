@@ -1484,24 +1484,787 @@ export const VoicedPitches: Story = {
 };
 
 /**
+ * A key trill: a trill on the written pitch itself (`trill-note` at the
+ * note's own letter), drawn as the trilling note in brackets. A double trill
+ * (`trill-line="double"`) alternates two keys for the same note, two wavy
+ * lines after one sign.
+ */
+export const KeyTrills: Story = {
+  name: 'Key Trills (Reference)',
+  render: () => html`
+    <div style="max-width: 320px">
+      <music-composition time="1/4">
+        <music-measure>
+          <music-staff clef="treble">
+            <music-note
+              note="C"
+              octave="5"
+              duration="quarter"
+              trill
+              trill-note="C"
+              technique-text="key trill"
+            ></music-note>
+          </music-staff>
+        </music-measure>
+      </music-composition>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      ${['alternate left & right|F keys', 'double trill using|both F keys'].map(
+        (text, index) => html`
+          <div style="flex: 1 1 320px; max-width: 420px">
+            <music-composition time="3/4">
+              <music-measure>
+                <music-staff
+                  clef="treble"
+                  label=${index === 0 ? 'Oboe' : nothing}
+                >
+                  <music-note
+                    note="E"
+                    octave="4"
+                    duration="dotted-half"
+                    trill
+                    trill-note="A"
+                    trill-line="double"
+                    technique-text=${text}
+                  ></music-note>
+                </music-staff>
+              </music-measure>
+            </music-composition>
+          </div>
+        `
+      )}
+    </div>
+  `,
+};
+
+/**
+ * Harmonics: a small circle (`sign="circle"`) over each harmonic, two over a
+ * double harmonic. Circles in a passage line up level. Ordinary notes between
+ * them are marked `ord.` or `n` (`technique-text`); the ties carry one pitch
+ * through the change of fingering. A flute overtone writes the fingered
+ * fundamental as a white diamond below the sounding pitch.
+ */
+export const Harmonics: Story = {
+  name: 'Harmonics (Reference)',
+  render: () => html`
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      <div style="flex: 1 1 360px; max-width: 480px">
+        <music-composition time="4/4">
+          <music-measure>
+            <music-staff clef="treble">
+              <music-rest duration="eighth"></music-rest>
+              <music-note
+                note="C"
+                octave="6"
+                duration="eighth"
+                sign="circle"
+                tie="start"
+              ></music-note>
+              <music-note
+                note="C"
+                octave="6"
+                duration="quarter"
+                sign="circle"
+                tie="continue"
+              ></music-note>
+              <music-note
+                note="C"
+                octave="6"
+                duration="quarter"
+                technique-text="ord."
+                tie="continue"
+              ></music-note>
+              <music-note
+                note="C"
+                octave="6"
+                duration="quarter"
+                sign="circle"
+                tie="end"
+              ></music-note>
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+      <div style="flex: 1 1 280px; max-width: 360px">
+        <music-composition time="2/4">
+          <music-measure>
+            <music-staff clef="treble">
+              <music-note
+                note="C"
+                octave="6"
+                duration="sixteenth"
+                sign="circle"
+                tie="start"
+              ></music-note>
+              <music-note
+                note="C"
+                octave="6"
+                duration="sixteenth"
+                technique-text="n"
+                tie="continue"
+              ></music-note>
+              <music-note
+                note="C"
+                octave="6"
+                duration="sixteenth"
+                sign="circle"
+                tie="continue"
+              ></music-note>
+              <music-note
+                note="C"
+                octave="6"
+                duration="sixteenth"
+                technique-text="n"
+                tie="continue"
+              ></music-note>
+              <music-note
+                note="C"
+                octave="6"
+                duration="quarter"
+                tie="end"
+              ></music-note>
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      <div style="flex: 1 1 320px; max-width: 420px">
+        <music-composition time="2/4">
+          <music-measure>
+            <music-staff clef="treble" label="Flute">
+              ${[
+                ['D', 'G', 4, 'start'],
+                ['D', 'D', 4, 'end'],
+                ['C', 'F', 4, 'start'],
+                ['C', 'C', 4, 'end'],
+              ].map(
+                ([upper, fundamental, octave, tie]) => html`
+                  <music-chord duration="eighth" sign="circle">
+                    <music-note
+                      note=${fundamental}
+                      octave=${octave}
+                      notehead="diamond-white"
+                    ></music-note>
+                    <music-note
+                      note=${upper}
+                      octave="6"
+                      tie=${tie}
+                    ></music-note>
+                  </music-chord>
+                `
+              )}
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+      <div style="flex: 1 1 240px; max-width: 300px">
+        <music-composition time="2/4">
+          <music-measure>
+            <music-staff clef="treble" label="Oboe">
+              <music-chord duration="half" sign="circle,circle">
+                <music-note note="F#" octave="5"></music-note>
+                <music-note note="C#" octave="6"></music-note>
+              </music-chord>
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+    </div>
+  `,
+};
+
+const crossTone = (note: string, octave: number, tie: string) => html`
+  <music-note
+    note=${note}
+    octave=${octave}
+    notehead="x"
+    unpitched
+    tie=${tie}
+  ></music-note>
+`;
+
+const diamondTone = (note: string, octave: number, tie: string) => html`
+  <music-note
+    note=${note}
+    octave=${octave}
+    notehead="diamond"
+    unpitched
+    tie=${tie}
+  ></music-note>
+`;
+
+/**
+ * Multiphonics are chords: crosses for widely spaced pitches, tied tone by
+ * tone over the barline; diamonds for a dense, noisy sound under a swell. An
+ * overblown note or an easily speaking multiphonic shows its pitches as plain
+ * crosses (`notehead="x-plain"`, never circled on a minim). Without the
+ * pitches, an M through the stem (`stem-mark="multiphonic"`) asks for a dense
+ * chord on the written note.
+ */
+export const Multiphonics: Story = {
+  name: 'Multiphonics (Reference)',
+  render: () => html`
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      <div style="flex: 1 1 360px; max-width: 460px">
+        <music-composition time="2/4">
+          <music-measure>
+            <music-staff clef="treble">
+              <music-rest duration="quarter"></music-rest>
+              <music-chord
+                duration="quarter"
+                dynamic="pp"
+                technique-text="multiphonic with widely spaced|intervals (higher harmonics|stronger than lower pitches)"
+              >
+                ${crossTone('G', 5, 'start')} ${crossTone('C', 6, 'start')}
+                ${crossTone('F', 6, 'start')}
+              </music-chord>
+            </music-staff>
+          </music-measure>
+          <music-measure>
+            <music-staff clef="treble">
+              <music-chord duration="quarter">
+                ${crossTone('G', 5, 'continue')}
+                ${crossTone('C', 6, 'continue')}
+                ${crossTone('F', 6, 'continue')}
+              </music-chord>
+              <music-chord duration="eighth">
+                ${crossTone('G', 5, 'end')} ${crossTone('C', 6, 'end')}
+                ${crossTone('F', 6, 'end')}
+              </music-chord>
+              <music-rest duration="eighth"></music-rest>
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+      <div style="flex: 1 1 460px; max-width: 560px">
+        <music-composition time="4/4">
+          <music-measure>
+            <music-staff clef="treble">
+              <music-chord
+                duration="whole"
+                swell
+                technique-text="dense multiphonic|with high noise content"
+              >
+                ${diamondTone('D', 3, 'start')} ${diamondTone('A', 3, 'start')}
+                ${diamondTone('E', 4, 'start')}
+              </music-chord>
+            </music-staff>
+          </music-measure>
+          <music-measure>
+            <music-staff clef="treble">
+              <music-chord duration="half">
+                ${diamondTone('D', 3, 'end')} ${diamondTone('A', 3, 'end')}
+                ${diamondTone('E', 4, 'end')}
+              </music-chord>
+              <music-rest duration="half"></music-rest>
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      <div style="flex: 1 1 280px; max-width: 340px">
+        <music-composition time="4/4">
+          <music-measure>
+            <music-staff clef="treble">
+              <music-note
+                note="D"
+                octave="4"
+                duration="half"
+                tie="start"
+                crescendo="start"
+              ></music-note>
+              <music-note
+                note="D"
+                octave="4"
+                duration="half"
+                tie="end"
+                crescendo="end"
+                dynamic="ff"
+                technique-text="overblow to|multiphonic|(harsh sound)"
+              ></music-note>
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+      <div style="flex: 1 1 280px; max-width: 340px">
+        <music-composition time="3/4">
+          <music-measure>
+            <music-staff clef="treble">
+              <music-note
+                note="C"
+                octave="4"
+                duration="quarter"
+                dynamic="p"
+                crescendo="start"
+                slur="start"
+              ></music-note>
+              <music-chord
+                duration="half"
+                stem-direction="up"
+                slur="end"
+                crescendo="end"
+                technique-text="create easily speaking|multiphonic"
+              >
+                <music-note note="C" octave="4"></music-note>
+                <music-note
+                  note="B"
+                  octave="4"
+                  notehead="x-plain"
+                  unpitched
+                ></music-note>
+                <music-note
+                  note="A"
+                  octave="5"
+                  notehead="x-plain"
+                  unpitched
+                ></music-note>
+                <music-note
+                  note="G"
+                  octave="6"
+                  notehead="x-plain"
+                  unpitched
+                ></music-note>
+              </music-chord>
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+      <div style="flex: 1 1 280px; max-width: 340px">
+        <music-composition time="4/4">
+          <music-measure>
+            <music-staff clef="treble">
+              <music-note
+                note="A"
+                octave="4"
+                duration="quarter"
+                stem-mark="multiphonic"
+                technique-text="produce dense chords|including these pitches"
+              ></music-note>
+              <music-rest duration="quarter"></music-rest>
+              <music-note
+                note="F"
+                octave="6"
+                duration="half"
+                stem-mark="multiphonic"
+              ></music-note>
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+    </div>
+  `,
+};
+
+/**
+ * Alternative fingerings for one pitch, for a change of timbre, in words
+ * (bassoon, flute); or as symbols at the note: keys open ○, closed ● and half
+ * open ◑ (`fingering`, `|` between the hands, a rule between them), in a row
+ * for the flute (`fingering-direction="horizontal"`), below the stave
+ * (`fingering-placement="below"`), or a numbered fingering from a chart
+ * (`fingering-ref`).
+ */
+export const Fingering: Story = {
+  name: 'Fingering (Reference)',
+  render: () => html`
+    <music-composition time="3/4">
+      ${[0, 1, 2].map(
+        (bar) => html`
+          <music-measure>
+            <music-staff clef="bass" label=${bar === 0 ? 'Bassoon' : nothing}>
+              <music-note
+                note="D"
+                octave="3"
+                duration="quarter"
+                tie=${bar === 0 ? nothing : 'end'}
+                technique-text=${bar === 0
+                  ? 'use different fingering for each D♮|to produce contrasting timbres'
+                  : nothing}
+              ></music-note>
+              <music-note
+                note="D"
+                octave="3"
+                duration="half"
+                tie=${bar === 2 ? nothing : 'start'}
+              ></music-note>
+            </music-staff>
+          </music-measure>
+        `
+      )}
+    </music-composition>
+    <music-composition time="4/4">
+      ${[0, 1, 2, 3].map(
+        (bar) => html`
+          <music-measure>
+            <music-staff clef="treble" label=${bar === 0 ? 'Flute' : nothing}>
+              <music-note
+                note="F#"
+                octave="4"
+                duration="whole"
+                dynamic=${bar === 0 ? 'pp' : nothing}
+                technique-text=${bar === 0
+                  ? 'alternate normal and hollow tone'
+                  : nothing}
+              ></music-note>
+            </music-staff>
+          </music-measure>
+        `
+      )}
+    </music-composition>
+    <music-composition time="4/4">
+      <music-measure>
+        <music-staff clef="treble" label="Oboe">
+          <music-note
+            note="D"
+            octave="5"
+            duration="half"
+            fingering="x,x,o|x,h,o"
+          ></music-note>
+          <music-note
+            note="G"
+            octave="4"
+            duration="quarter"
+            fingering-ref="3"
+          ></music-note>
+          <music-note
+            note="A"
+            octave="4"
+            duration="quarter"
+            fingering="x,x,o|o,o,o"
+            fingering-placement="below"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+    <music-composition time="4/4" max-width="360">
+      <music-measure>
+        <music-staff clef="treble" label="Flute">
+          <music-note
+            note="F#"
+            octave="4"
+            duration="whole"
+            fingering="x,x,x|o,o,x"
+            fingering-direction="horizontal"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+  `,
+};
+
+/**
+ * Tone qualities: a breathy tone as white diamonds, back to `norm.`; timbre
+ * circles over the notes (`sign`: ○ bright, ● dark, ◑ between); and clapped
+ * keys after a decrescendo, as stems without heads (`notehead="none"`) under
+ * `+` signs, `a niente`. The footnote asterisks are written as text.
+ */
+export const ToneQualities: Story = {
+  name: 'Tone Qualities (Reference)',
+  render: () => html`
+    <music-composition time="5/8">
+      <music-measure>
+        <music-staff clef="treble" label="Flute">
+          <music-note note="F" octave="4" duration="eighth"></music-note>
+          <music-note note="D" octave="5" duration="eighth"></music-note>
+          <music-note note="A" octave="4" duration="eighth"></music-note>
+          <music-note
+            note="C"
+            octave="5"
+            duration="quarter"
+            notehead="diamond-white"
+            tie="start"
+            technique-text="breathy"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="treble">
+          <music-note
+            note="C"
+            octave="5"
+            duration="eighth"
+            notehead="diamond-white"
+            tie="end"
+          ></music-note>
+          <music-note
+            note="C"
+            octave="5"
+            duration="quarter"
+            tie="start"
+            technique-text="norm."
+          ></music-note>
+          <music-note
+            note="C"
+            octave="5"
+            duration="eighth"
+            tie="end"
+          ></music-note>
+          <music-rest duration="eighth"></music-rest>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+    <div style="max-width: 420px">
+      <music-composition time="4/4">
+        <music-measure>
+          <music-staff clef="treble">
+            ${['circle', 'filled', 'half', 'circle'].map(
+              (sign, index) => html`<music-note
+                note="B"
+                octave="4"
+                duration="quarter"
+                sign=${sign}
+                slur=${index === 0 ? 'start' : index === 3 ? 'end' : nothing}
+              ></music-note>`
+            )}
+          </music-staff>
+        </music-measure>
+      </music-composition>
+    </div>
+    <music-composition time="4/4">
+      <music-measure>
+        <music-staff clef="treble" label="Clarinet in B♭">
+          <music-note
+            note="F"
+            octave="3"
+            duration="quarter"
+            tie="start"
+          ></music-note>
+          <music-note
+            note="F"
+            octave="3"
+            duration="sixteenth"
+            tie="continue"
+            tie-style="dotted"
+            crescendo="start"
+          ></music-note>
+          <music-note
+            note="F"
+            octave="3"
+            duration="dotted-eighth"
+            notehead="diamond-white"
+            tie="continue"
+            crescendo="end"
+            dynamic="p"
+            decrescendo="start"
+            technique-text="*"
+          ></music-note>
+          <music-note
+            note="F"
+            octave="3"
+            duration="sixteenth"
+            notehead="diamond-white"
+            tie="end"
+          ></music-note>
+          <music-note
+            note="E"
+            octave="3"
+            duration="thirtysecond"
+            notehead="diamond-white"
+            decrescendo="end"
+          ></music-note>
+          <music-rest duration="thirtysecond"></music-rest>
+          ${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(
+            (index) => html`<music-note
+              note="F"
+              octave="3"
+              duration="thirtysecond"
+              notehead=${index >= 4 ? 'none' : nothing}
+              articulation=${index < 4
+                ? 'staccato'
+                : index === 5
+                ? 'fermata'
+                : nothing}
+              sign=${index < 8 ? 'plus' : nothing}
+              tie=${index === 0
+                ? 'start'
+                : index < 4
+                ? 'continue'
+                : index === 4
+                ? 'end'
+                : nothing}
+              grace=${index === 0 ? 'Ab' : nothing}
+              grace-octave=${index === 0 ? '3' : nothing}
+              grace-duration=${index === 0 ? 'eighth' : nothing}
+              decrescendo=${index === 0
+                ? 'start'
+                : index === 8
+                ? 'end'
+                : nothing}
+              breath-mark=${index === 8 ? 'comma' : nothing}
+              technique-text=${index === 0
+                ? '**'
+                : index === 4
+                ? 'a niente'
+                : index === 8
+                ? 'etc.'
+                : nothing}
+              technique-text-placement=${index === 4 || index === 8
+                ? 'below'
+                : nothing}
+              technique-text-style=${index === 4 ? 'italic' : nothing}
+            ></music-note>`
+          )}
+        </music-staff>
+      </music-measure>
+    </music-composition>
+  `,
+};
+
+/**
+ * Key slaps: a `+` over the note (`sign="plus"`), over a tenuto as `±` for a
+ * louder slap; crossed heads without air; and tongue-blocked slaps.
+ */
+export const KeySlaps: Story = {
+  name: 'Key Slaps (Reference)',
+  render: () => html`
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      <div style="flex: 1 1 240px; max-width: 300px">
+        <music-composition time="3/8">
+          <music-measure>
+            <music-staff clef="treble">
+              <music-note
+                note="C#"
+                octave="4"
+                duration="sixteenth"
+                sign="plus"
+              ></music-note>
+              <music-note note="D" octave="5" duration="sixteenth"></music-note>
+              <music-rest duration="eighth"></music-rest>
+              <music-note
+                note="Ab"
+                octave="4"
+                duration="sixteenth"
+                articulation="tenuto"
+                sign="plus"
+              ></music-note>
+              <music-note
+                note="F"
+                octave="5"
+                duration="sixteenth"
+                articulation="staccato"
+              ></music-note>
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+      <div style="flex: 1 1 200px; max-width: 240px">
+        <music-composition time="1/4">
+          <music-measure>
+            <music-staff clef="treble">
+              <music-note
+                note="C#"
+                octave="4"
+                duration="eighth"
+                notehead="x"
+                technique-text="without air"
+              ></music-note>
+              <music-note
+                note="E"
+                octave="4"
+                duration="eighth"
+                notehead="x"
+              ></music-note>
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+      <div style="flex: 1 1 260px; max-width: 320px">
+        <music-composition time="2/4">
+          <music-measure>
+            <music-staff clef="treble" label="Flute">
+              <music-note
+                note="G"
+                octave="4"
+                duration="eighth"
+                notehead="x"
+                technique-text="tongue-blocked|key slaps"
+              ></music-note>
+              <music-rest duration="eighth"></music-rest>
+              <music-note
+                note="Eb"
+                octave="4"
+                duration="eighth"
+                notehead="x"
+              ></music-note>
+              <music-rest duration="eighth"></music-rest>
+            </music-staff>
+          </music-measure>
+        </music-composition>
+      </div>
+    </div>
+  `,
+};
+
+/**
+ * A woodwind section's brackets: flutes, the cor anglais in a bracket of its
+ * own, and the clarinets. Each part's key signature is written as given for a
+ * piece in C major; transposing parts aren't worked out by the library.
+ */
+export const WoodwindSectionLayout: Story = {
+  name: 'Woodwind Section Layout (Reference)',
+  render: () => html`
+    <div style="max-width: 420px">
+      <music-composition time="4/4">
+        <music-measure>
+          <music-staff
+            clef="treble"
+            label="Flute"
+            key-sig="C"
+            group="bracket"
+          ></music-staff>
+          <music-staff
+            clef="treble"
+            label="Alto Flute"
+            key-sig="F"
+          ></music-staff>
+          <music-staff
+            clef="treble"
+            label="Cor Anglais"
+            key-sig="G"
+            group="bracket"
+          ></music-staff>
+          ${[
+            ['Clarinet 1 in B♭', 'D'],
+            ['Clarinet 2 in A', 'Eb'],
+            ['Clarinet 3 in E♭', 'A'],
+          ].map(
+            ([label, key]) => html`<music-staff
+              clef="treble"
+              label=${label}
+              key-sig=${key}
+              group="bracket"
+              group-id="clarinets"
+            ></music-staff>`
+          )}
+        </music-measure>
+      </music-composition>
+    </div>
+  `,
+};
+
+/**
  * Not yet: footnotes and legends (vowel qualifications, a page of
- * performance instructions), the harmonics, multiphonics and key-slap
- * headings, trombone slide positions, the symbols for stopped and open horn
- * (`+`, `o`) and half-valve, and Berio's circle-dot notehead.
+ * performance instructions, fingering charts), transposing parts, the spoken
+ * part and qualifying text sounds, trombone slide positions, half-valve and
+ * Berio's circle-dot notehead.
  */
 export const StillToCome: Story = {
   render: () => html`
     <p>
       Footnotes and legends aren&rsquo;t implemented, so the footnotes that
-      qualify a vowel sound and a page of performance instructions can&rsquo;t
-      be written yet. The reference&rsquo;s headings on harmonics, multiphonics
-      and key slaps, its spoken part and its qualifying text sounds aren&rsquo;t
-      covered (a sung multiphonic already works as a chord, above). Trombone
-      slide positions, the stopped and open horn symbols (<code>+</code>,
-      <code>o</code>), half-valve and Berio&rsquo;s circle-dot notehead
-      aren&rsquo;t implemented; words such as <em>con sord.</em> or
-      <em>growl</em> are <code>technique-text</code>. Tracked in
-      <code>TODO.md</code> &sect;6 &ldquo;Wind &amp; Brass Techniques&rdquo;.
+      qualify a vowel sound or mark a clapped key, a page of performance
+      instructions and a chart of numbered fingerings can&rsquo;t be written yet
+      (a <code>fingering-ref</code> only points to one). Transposition is left
+      out: parts are written at the pitch and key they are to be read in, and
+      concert-pitch scores aren&rsquo;t worked out. The spoken part and
+      qualifying text sounds aren&rsquo;t covered (a sung multiphonic already
+      works as a chord, above). Trombone slide positions, half-valve and
+      Berio&rsquo;s circle-dot notehead aren&rsquo;t implemented; words such as
+      <em>con sord.</em> or <em>growl</em> are <code>technique-text</code>, and
+      the stopped and open horn signs are <code>sign="plus"</code> and
+      <code>sign="circle"</code>. Tracked in <code>TODO.md</code> &sect;6
+      &ldquo;Wind &amp; Brass Techniques&rdquo;.
     </p>
   `,
 };

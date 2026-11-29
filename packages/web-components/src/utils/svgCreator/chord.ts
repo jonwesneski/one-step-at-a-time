@@ -27,7 +27,6 @@ import {
 } from '../../rules/glissandoRules';
 import { GraceNoteDescriptor } from '../../rules/graceRules';
 import { isHeadless } from '../../rules/noteheadRules';
-import { signStackHeightPx } from '../../rules/signRules';
 import {
   durationToBase,
   durationToDotCount,
@@ -62,6 +61,7 @@ import {
   SIGN_GAP_PX,
   STAFF_TOP_LINE_Y,
   STAFF_Y_PADDING,
+  STAFF_Y_STEP,
   STEM_OVERLAP_PX,
   TREMOLO_NUMERAL_GAP_PX,
   TRILL_ABOVE_STAFF_GAP_PX,
@@ -81,6 +81,7 @@ import { createAugmentationDotsSvg } from './augmentationDots';
 import { breathMarkWidthPx, createBreathMarkSvg } from './breathMarks';
 import { bendTargetWidthPx, createBendSvg } from './glissando';
 import { createGraceNotesSvg, createTrillFinishNotesSvg } from './graceNotes';
+import { appendNoteMarks } from './markStack';
 import {
   computeYHeadOffset,
   createNoteSvg,
@@ -101,7 +102,6 @@ import {
   type NoteProps,
 } from './note';
 import { createStandalonePhonemesSvg } from './phonemes';
-import { createSignsSvg } from './signs';
 import { createStemMarkSvg } from './stemMark';
 import {
   appendTechniqueLabels,
@@ -175,8 +175,8 @@ export const createChordSvg = ({
   augmentationDotRows = null,
   tremoloStrokeCount = 0,
   stemMark = null,
-  signs = null,
-  signPlacement = null,
+  marks = null,
+  markPlacement = null,
   tremoloTuplet = null,
   articulationRepeatCount = 1,
   tremoloLabel = null,
@@ -390,16 +390,25 @@ export const createChordSvg = ({
     }
   }
   const labelHead = noteHeadGeometry(stemUp, base, noFlags, 'normal', scale);
-  if (signs !== null) {
-    const signsBottomY =
-      signPlacement !== null
-        ? chordToneHeadCenterY(signPlacement.bottomY, stemUp, base, noFlags)
-        : inkTopY - SIGN_GAP_PX;
-    svg.setAttribute('overflow', 'visible');
-    svg.appendChild(
-      createSignsSvg(signs, labelHead.cx * NOTE_SCALE, signsBottomY)
+  if (marks !== null) {
+    const toLocal = (y: number | null | undefined): number | null =>
+      y === null || y === undefined
+        ? null
+        : chordToneHeadCenterY(y, stemUp, base, noFlags);
+    // The tilted heads reach past their half height; a staff counts half a
+    // space each side of their centres.
+    const headReach = scale * STAFF_Y_STEP;
+    const reach = appendNoteMarks(
+      svg,
+      marks,
+      labelHead.cx * NOTE_SCALE,
+      toLocal(markPlacement?.aboveBottomY) ??
+        Math.min(inkTopY, topHeadCenterY - headReach) - SIGN_GAP_PX,
+      toLocal(markPlacement?.belowTopY) ??
+        Math.max(inkBottomY, bottomHeadCenterY + headReach) + SIGN_GAP_PX
     );
-    inkTopY = Math.min(inkTopY, signsBottomY - signStackHeightPx(signs));
+    inkTopY = Math.min(inkTopY, reach.topY ?? inkTopY);
+    inkBottomY = Math.max(inkBottomY, reach.bottomY ?? inkBottomY);
   }
   const labelLeftX = (labelHead.cx - labelHead.halfWidth) * NOTE_SCALE;
   appendTechniqueLabels(
@@ -795,8 +804,8 @@ export const createChordSvg = ({
     noteHeadCenterX,
     noteHeadCenterY:
       noteHeadCenterY -
-      (signs !== null && !stemUp && articulationStemAnchorBeamLevels === null
-        ? (signPlacement?.articulationLiftPx ?? 0) / NOTE_SCALE
+      (marks !== null && !stemUp && articulationStemAnchorBeamLevels === null
+        ? (markPlacement?.articulationLiftPx ?? 0) / NOTE_SCALE
         : 0),
     stemAnchor:
       articulationStemAnchorBeamLevels !== null

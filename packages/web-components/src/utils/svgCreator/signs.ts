@@ -1,4 +1,3 @@
-import { signCenterOffsets } from '../../rules/signRules';
 import type { NoteSign } from '../../types/theory';
 import { SVG_NS } from '../consts';
 import {
@@ -19,22 +18,44 @@ function line(x1: number, y1: number, x2: number, y2: number): SVGLineElement {
   return element;
 }
 
-function circle(cx: number, cy: number, filled: boolean): SVGCircleElement {
+export function circle(
+  cx: number,
+  cy: number,
+  filled: boolean,
+  diameter = SIGN_CIRCLE_DIAMETER_PX
+): SVGCircleElement {
   const element = document.createElementNS(SVG_NS, 'circle');
   element.setAttribute('cx', `${cx}`);
   element.setAttribute('cy', `${cy}`);
   // The stroke is centred on the outline, so the ink keeps the full diameter.
-  element.setAttribute(
-    'r',
-    `${(SIGN_CIRCLE_DIAMETER_PX - SIGN_CIRCLE_STROKE_WIDTH_PX) / 2}`
-  );
+  element.setAttribute('r', `${(diameter - SIGN_CIRCLE_STROKE_WIDTH_PX) / 2}`);
   element.setAttribute('fill', filled ? 'currentColor' : 'none');
   element.setAttribute('stroke', 'currentColor');
   element.setAttribute('stroke-width', `${SIGN_CIRCLE_STROKE_WIDTH_PX}`);
   return element;
 }
 
-function createSignGlyph(sign: NoteSign, cx: number, cy: number): SVGElement {
+/** A circle with its right half filled (◑). */
+export function halfFilledCircle(
+  cx: number,
+  cy: number,
+  diameter = SIGN_CIRCLE_DIAMETER_PX
+): SVGElement[] {
+  const radius = diameter / 2;
+  const right = document.createElementNS(SVG_NS, 'path');
+  right.setAttribute(
+    'd',
+    `M ${cx} ${cy - radius} A ${radius} ${radius} 0 0 1 ${cx} ${cy + radius} Z`
+  );
+  right.setAttribute('fill', 'currentColor');
+  return [right, circle(cx, cy, false, diameter)];
+}
+
+export function createSignGlyph(
+  sign: NoteSign,
+  cx: number,
+  cy: number
+): SVGElement {
   const group = document.createElementNS(SVG_NS, 'g');
   group.classList.add('sign', `sign-${sign}`);
   const half = SIGN_CROSS_SIZE_PX / 2;
@@ -43,19 +64,9 @@ function createSignGlyph(sign: NoteSign, cx: number, cy: number): SVGElement {
     case 'filled':
       group.appendChild(circle(cx, cy, sign === 'filled'));
       break;
-    case 'half': {
-      const radius = SIGN_CIRCLE_DIAMETER_PX / 2;
-      const right = document.createElementNS(SVG_NS, 'path');
-      right.setAttribute(
-        'd',
-        `M ${cx} ${cy - radius} A ${radius} ${radius} 0 0 1 ${cx} ${
-          cy + radius
-        } Z`
-      );
-      right.setAttribute('fill', 'currentColor');
-      group.append(right, circle(cx, cy, false));
+    case 'half':
+      group.append(...halfFilledCircle(cx, cy));
       break;
-    }
     case 'plus':
       group.append(
         line(cx - half, cy, cx + half, cy),
@@ -69,19 +80,5 @@ function createSignGlyph(sign: NoteSign, cx: number, cy: number): SVGElement {
       );
       break;
   }
-  return group;
-}
-
-/** A note's signs, stacked upward from `bottomY` and centred on `centerX`. */
-export function createSignsSvg(
-  signs: readonly NoteSign[],
-  centerX: number,
-  bottomY: number
-): SVGGElement {
-  const group = document.createElementNS(SVG_NS, 'g');
-  group.classList.add('signs');
-  signCenterOffsets(signs).forEach((offset, index) => {
-    group.appendChild(createSignGlyph(signs[index], centerX, bottomY - offset));
-  });
   return group;
 }

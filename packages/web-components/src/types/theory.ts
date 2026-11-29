@@ -492,6 +492,15 @@ export type StemMark = 'cross' | 'multiphonic';
  */
 export type NoteSign = 'circle' | 'filled' | 'half' | 'plus' | 'cross';
 
+/** A key or hole in a fingering diagram: written `o`, `x` and `h`. */
+export type FingeringKey = 'open' | 'closed' | 'half';
+
+/**
+ * A fingering diagram's keys stacked top to bottom (`vertical`, most
+ * instruments) or left to right (`horizontal`, the flute).
+ */
+export type FingeringDirection = 'vertical' | 'horizontal';
+
 /** A note's size: `cue` draws it at ¾, as sung or optional notes. */
 export type NoteSize = 'normal' | 'cue';
 

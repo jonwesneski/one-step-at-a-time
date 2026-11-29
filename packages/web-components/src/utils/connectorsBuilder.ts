@@ -1050,13 +1050,17 @@ const shadowRects = (
     .filter((rect) => rect.width > 0 || rect.height > 0)
     .map((rect) => toRootSpace(rect, rootRect));
 
-// Root-space rects of an entry's articulation marks and signs, its grace
-// notes' included.
+// Root-space rects of an entry's articulation marks, signs and fingering, its
+// grace notes' included.
 const articulationRectsOf = (
   note: NoteLikeElementType,
   rootRect: DOMRect
 ): ObstacleRect[] =>
-  shadowRects(stemSourceOf(note), '.articulations, .signs', rootRect);
+  shadowRects(
+    stemSourceOf(note),
+    '.articulations, .signs, .fingering, .fingering-ref',
+    rootRect
+  );
 
 // Root-space rects of an entry's own heads and accidentals, with its stem and
 // tail for a slur that passes on the stem side.
@@ -1170,6 +1174,27 @@ const pickChordNoteBulge = (
   voiceSide: CurveBulge | null
 ): CurveBulge =>
   pickChordToneSide(yCoords, index, voiceSide ?? pickBulge(chord));
+
+// A chord's tone tied on its own fans out from the chord's middle, as the
+// chord's own ties do.
+const tieBulgeOf = (
+  note: NoteLikeElementType,
+  voiceSide: CurveBulge | null
+): CurveBulge => {
+  const chord = stemSourceOf(note);
+  const tone =
+    chord === note
+      ? -1
+      : Array.from(chord.querySelectorAll(NOTE_TAGS)).indexOf(note);
+  return tone < 0
+    ? voiceSide ?? pickBulge(note)
+    : pickChordNoteBulge(
+        chord,
+        (chord as unknown as ChordElementType).staffYCoordinates ?? [],
+        tone,
+        voiceSide
+      );
+};
 
 // The side of a tie's or slur's voice, from whichever of its notes shares its
 // staff with another voice (the rest of them may be in bars where it's alone).
@@ -2106,9 +2131,13 @@ export const buildConnectorSvgs = (
           ),
           voiceSide
         )
+      : pair.kind === 'tie'
+      ? tieBulgeOf(pair.start, voiceSide)
       : voiceSide ?? pickBulge(pair.start);
     const endBulge =
-      pair.kind === 'tie' ? voiceSide ?? pickBulge(pair.end) : startBulge;
+      pair.kind !== 'tie' || stemSourceOf(pair.start) !== pair.start
+        ? startBulge
+        : tieBulgeOf(pair.end, voiceSide);
     const style = pair.kind === 'slide' ? 'straight' : 'smooth';
     const label = CONNECTOR_LABELS[pair.kind];
 

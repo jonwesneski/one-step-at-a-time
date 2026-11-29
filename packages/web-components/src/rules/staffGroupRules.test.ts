@@ -1,4 +1,9 @@
-import { connectedBarlineGaps, resolveStaffGroups } from './staffGroupRules';
+import { STAFF_LABEL_WIDTH_PX } from '../utils/notationDimensions';
+import {
+  connectedBarlineGaps,
+  resolveStaffGroups,
+  staffLabelWidthPx,
+} from './staffGroupRules';
 
 describe('resolveStaffGroups', () => {
   it('pairs a grouped staff with its immediate next sibling', () => {
@@ -199,5 +204,15 @@ describe('connectedBarlineGaps', () => {
         [false, false]
       )
     ).toEqual([]);
+  });
+});
+
+describe('staffLabelWidthPx', () => {
+  it('keeps the usual width for short labels and widens for a long one', () => {
+    expect(staffLabelWidthPx(['r.h.', 'l.h.'])).toBe(STAFF_LABEL_WIDTH_PX);
+    expect(staffLabelWidthPx([])).toBe(STAFF_LABEL_WIDTH_PX);
+    const long = staffLabelWidthPx(['Flute', 'Clarinet 1 in B♭']);
+    expect(long).toBeGreaterThan(STAFF_LABEL_WIDTH_PX);
+    expect(long).toBe(staffLabelWidthPx(['Clarinet 1 in B♭']));
   });
 });

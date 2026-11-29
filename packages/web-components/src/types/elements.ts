@@ -1,4 +1,5 @@
 import type { ResolvedBend } from '../rules/glissandoRules';
+import type { NoteMarks } from '../rules/markStackRules';
 import type { ResolvedTrillPitch } from '../rules/trillRules';
 import type { VerticalBand } from '../rules/verticalSpaceRules';
 import type {
@@ -14,6 +15,7 @@ import type {
   ConventionalAccidentalType,
   DurationType,
   DynamicMarking,
+  FingeringDirection,
   GlissandoHint,
   GlissandoShape,
   GraceDuration,
@@ -86,11 +88,16 @@ export type GraceQuarterTonesType = (QuarterTone | null)[] | string | null;
 
 // A note's role in a unison with another voice (see rules/unisonRules.ts).
 /**
- * Where a staff puts a note's or chord's signs: the stack's bottom edge in
- * staff Y, and how far (px) an articulation above the head moves up to stand
- * under them.
+ * Where a staff puts a note's or chord's marks (signs, fingering): the bottom
+ * edge of the stack above and the top edge of the diagram below, in staff Y
+ * (null with none there), and how far (px) an articulation above the head
+ * moves up to stand under the stack.
  */
-export type SignPlacement = { bottomY: number; articulationLiftPx: number };
+export type MarkPlacement = {
+  aboveBottomY: number | null;
+  articulationLiftPx: number;
+  belowTopY: number | null;
+};
 
 export type UnisonPart = {
   // The other voice draws the shared head.
@@ -218,7 +225,12 @@ export interface INoteElement {
   /** A mark through the stem. */
   stemMark: StemMark | null;
   sign: NoteSign[] | null;
-  signPlacement: SignPlacement | null;
+  markPlacement: MarkPlacement | null;
+  fingering: string | null;
+  fingeringDirection: FingeringDirection;
+  fingeringPlacement: TextPlacement;
+  fingeringRef: string | null;
+  readonly marks: NoteMarks | null;
   // Own `size`, else the closest `<music-voice>`'s.
   size: NoteSize;
   crescendo: HairpinRole | null;
@@ -480,7 +492,12 @@ export interface IChordElement {
   /** A mark through the stem. */
   stemMark: StemMark | null;
   sign: NoteSign[] | null;
-  signPlacement: SignPlacement | null;
+  markPlacement: MarkPlacement | null;
+  fingering: string | null;
+  fingeringDirection: FingeringDirection;
+  fingeringPlacement: TextPlacement;
+  fingeringRef: string | null;
+  readonly marks: NoteMarks | null;
   // Own `size`, else the closest `<music-voice>`'s.
   size: NoteSize;
   crescendo: HairpinRole | null;

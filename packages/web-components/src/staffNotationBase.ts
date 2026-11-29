@@ -117,6 +117,15 @@ import {
   resolveCancellationNaturals,
   timeSignatureWidth,
 } from './rules/keySignatureChangeRules';
+import {
+  aboveMarkHeightsPx,
+  aboveStackPlacement,
+  belowMarksHeightPx,
+  belowStackTopY,
+  levelStackRows,
+  marksWidthPx,
+  stackHeightPx,
+} from './rules/markStackRules';
 import { computeAllowedElementCount } from './rules/measureRules';
 import {
   forcedStemUp,
@@ -153,11 +162,6 @@ import {
   describeReminderEquals,
 } from './rules/repeatWarningRules';
 import { restShiftClearOfBeam, restToYCoordinate } from './rules/restRules';
-import {
-  levelSignRows,
-  signStackHeightPx,
-  signStackPlacement,
-} from './rules/signRules';
 import {
   type BarSpacing,
   columnOffsetAt,
@@ -709,6 +713,25 @@ const isUnpitchedNote = (element: Element): boolean =>
 const staffYOfContainerY = (containerY: number): number =>
   containerY - STAFF_Y_PADDING + NOTE_HEAD_Y_OFFSET_CORRECTION;
 
+// How far (px) a note's widest mark, centred on its head, reaches past each
+// side of its box.
+const marksOverhangPx = (
+  element: NoteElementType | ChordElementType
+): { left: number; right: number } => {
+  const marks = element.marks;
+  if (marks === null) {
+    return { left: 0, right: 0 };
+  }
+  const half = marksWidthPx(marks) / 2;
+  const centerX = element.stemUp
+    ? NOTE_HEAD_CX_STEM_UP_PX
+    : NOTE_HEAD_CX_STEM_DOWN_PX;
+  return {
+    left: Math.max(0, half - centerX),
+    right: Math.max(0, centerX + half - NOTE_SVG_WIDTH),
+  };
+};
+
 // A staff Y's height in the transcription containers.
 const containerYOfStaffY = (staffY: number): number =>
   STAFF_Y_PADDING + staffY - NOTE_HEAD_Y_OFFSET_CORRECTION;
@@ -1080,9 +1103,11 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   // Every note and chord the last pass laid out: what it set on them (dot
   // rows, unison parts) is cleared once they leave.
   #crossVoiceElements = new Set<NoteElementType | ChordElementType>();
-  // Top (container Y) of each placed sign stack, and the elements placed.
-  #signTopYs = new Map<Element, number>();
-  #signedElements = new Set<NoteElementType | ChordElementType>();
+  // How far (container Y) each placed mark stack reaches above and below,
+  // and the elements placed.
+  #markTopYs = new Map<Element, number>();
+  #markBottomYs = new Map<Element, number>();
+  #markedElements = new Set<NoteElementType | ChordElementType>();
   // Px a unison on an entry's beat moves a part right, per voice and index:
   // the entry after it keeps clear of that (see #reserveUnisonRoom).
   #unisonReserves = new Map<VoiceKey, Map<number, number>>();
@@ -4645,10 +4670,14 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     state: VoiceRenderState,
     index: number
   ): number {
+    const element = state.elements[index];
     return (
       Math.max(
         this.#augmentationDotFootprint(state, index),
-        this.#headFootprint(state, index)
+        this.#headFootprint(state, index),
+        element.nodeName === MUSIC_REST_NODE
+          ? 0
+          : marksOverhangPx(element as NoteElementType | ChordElementType).right
       ) +
       (state.writtenTrillFootprints.get(index) ?? 0) +
       (state.trillFinishFootprints.get(index) ?? 0) +
@@ -4742,9 +4771,12 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
 
     // A head wider than the ellipse, or a displaced one, pushes everything
     // drawn left of it further left; alone, it may reach past its own box.
-    return extent > 0
-      ? extent + el.headLeftOverhangPx
-      : chordHeadsLeftReachPx(element);
+    return Math.max(
+      extent > 0
+        ? extent + el.headLeftOverhangPx
+        : chordHeadsLeftReachPx(element),
+      marksOverhangPx(el).left
+    );
   }
 
   // How far (px) an entry's own accidentals reach left of its box. A cue
@@ -5436,8 +5468,9 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       }
     }
 
-    // Signs go over the beams as drawn, before anything placed above them.
-    this.#layoutSigns();
+    // Signs and fingering go over the beams as drawn, before anything placed
+    // beside them.
+    this.#layoutMarks();
 
     // Bends and labels are placed once x is known, so the budgets count where
     // they really are.
@@ -7664,26 +7697,34 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     return top;
   }
 
-  // Places every signed note's or chord's sign stack above its own ink and
-  // the stave, and lines up the stacks of neighbouring entries in a voice.
-  #layoutSigns(): void {
-    this.#signTopYs.clear();
+  // Places every note's or chord's marks: the stack above (signs, a diagram
+  // above, the fingering reference) over its own ink and the stave, and a
+  // diagram below under them; then lines up the stacks of neighbouring entries
+  // in a voice.
+  #layoutMarks(): void {
+    this.#markTopYs.clear();
+    this.#markBottomYs.clear();
     const placed = new Set<NoteElementType | ChordElementType>();
     const staffTopLineY = containerYOfStaffY(STAFF_TOP_LINE_Y);
+    const staffBottomLineY = containerYOfStaffY(STAFF_BOTTOM_LINE_Y);
     for (const state of this.#voiceRenderStates.values()) {
       const lifts: number[] = [];
+      const marksOf = state.elements.map((element) =>
+        isNoteNodeName(element.nodeName) || isChordNodeName(element.nodeName)
+          ? (element as NoteElementType | ChordElementType).marks
+          : null
+      );
       const bottoms = state.elements.map((element, i): number | null => {
+        const marks = marksOf[i];
+        const inkTopY = this.#entryInkY(state, i, true, false);
         if (
-          !isNoteNodeName(element.nodeName) &&
-          !isChordNodeName(element.nodeName)
+          marks === null ||
+          inkTopY === null ||
+          aboveMarkHeightsPx(marks).length === 0
         ) {
           return null;
         }
         const noteOrChord = element as NoteElementType | ChordElementType;
-        const inkTopY = this.#entryInkY(state, i, true, false);
-        if (noteOrChord.sign === null || inkTopY === null) {
-          return null;
-        }
         const headEdgeY = this.#outerHeadEdgeY(state, i, true) ?? inkTopY;
         const headCenterY = headEdgeY + STAFF_Y_STEP;
         const scale = entryScale(element);
@@ -7691,7 +7732,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           !state.stemDirections[i] &&
           noteOrChord.articulationStemAnchorBeamLevels === null &&
           (noteOrChord.articulation !== null || noteOrChord.stress !== null);
-        const placement = signStackPlacement({
+        const placement = aboveStackPlacement({
           inkTopY,
           articulation: articulationAbove
             ? {
@@ -7718,40 +7759,60 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         lifts[i] = placement.articulationLiftPx;
         return placement.bottomY;
       });
-      levelSignRows(bottoms).forEach((bottomY, i) => {
-        if (bottomY === null) {
+      const tops = state.elements.map((_, i): number | null => {
+        const marks = marksOf[i];
+        const inkBottomY = this.#entryInkY(state, i, false, false);
+        return marks === null ||
+          inkBottomY === null ||
+          belowMarksHeightPx(marks) === 0
+          ? null
+          : belowStackTopY({ inkBottomY, staffBottomLineY });
+      });
+      const levelledBottoms = levelStackRows(bottoms, true);
+      const levelledTops = levelStackRows(tops, false);
+      state.elements.forEach((element, i) => {
+        const marks = marksOf[i];
+        const bottomY = levelledBottoms[i];
+        const topY = levelledTops[i];
+        if (marks === null || (bottomY === null && topY === null)) {
           return;
         }
-        const noteOrChord = state.elements[i] as
-          | NoteElementType
-          | ChordElementType;
-        noteOrChord.signPlacement = {
-          bottomY: staffYOfContainerY(bottomY),
+        const noteOrChord = element as NoteElementType | ChordElementType;
+        noteOrChord.markPlacement = {
+          aboveBottomY: bottomY === null ? null : staffYOfContainerY(bottomY),
           articulationLiftPx: lifts[i] ?? 0,
+          belowTopY: topY === null ? null : staffYOfContainerY(topY),
         };
-        this.#signTopYs.set(
-          noteOrChord,
-          bottomY - signStackHeightPx(noteOrChord.sign ?? [])
-        );
+        if (bottomY !== null) {
+          this.#markTopYs.set(
+            element,
+            bottomY - stackHeightPx(aboveMarkHeightsPx(marks))
+          );
+        }
+        if (topY !== null) {
+          this.#markBottomYs.set(element, topY + belowMarksHeightPx(marks));
+        }
         placed.add(noteOrChord);
       });
     }
-    for (const element of this.#signedElements) {
+    for (const element of this.#markedElements) {
       if (!placed.has(element)) {
-        element.signPlacement = null;
+        element.markPlacement = null;
       }
     }
-    this.#signedElements = placed;
+    this.#markedElements = placed;
   }
 
-  // Topmost Y (container) of a voice's signs; null with none.
-  #signTopY(state: VoiceRenderState): number | null {
+  // Outermost Y (container) a voice's marks reach toward one side; null with
+  // none.
+  #markReachY(state: VoiceRenderState, above: boolean): number | null {
+    const reaches = above ? this.#markTopYs : this.#markBottomYs;
     return outermostOrNull(
       state.elements.flatMap((element) => {
-        const top = this.#signTopYs.get(element);
-        return top === undefined ? [] : [top];
+        const y = reaches.get(element);
+        return y === undefined ? [] : [y];
       }),
-      true
+      above
     );
   }
 
@@ -7763,18 +7824,19 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     state: VoiceRenderState,
     i: number,
     above: boolean,
-    withSigns = true
+    withMarks = true
   ): number | null {
     const headEdgeY = this.#outerHeadEdgeY(state, i, above);
     if (headEdgeY === null) {
       return null;
     }
-    const signTopY =
-      above && withSigns ? this.#signTopYs.get(state.elements[i]) : undefined;
-    if (signTopY !== undefined) {
-      return Math.min(
-        signTopY,
-        this.#entryInkY(state, i, above, false) ?? signTopY
+    const markY = withMarks
+      ? (above ? this.#markTopYs : this.#markBottomYs).get(state.elements[i])
+      : undefined;
+    if (markY !== undefined) {
+      return outermost(
+        [markY, this.#entryInkY(state, i, above, false) ?? markY],
+        above
       );
     }
     const sign = above ? -1 : 1;
@@ -8362,7 +8424,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     // Signs under the line, in any voice.
     for (const state of this.#voiceRenderStates.values()) {
       for (const [i, x] of state.noteXPositions) {
-        const signTopY = this.#signTopYs.get(state.elements[i]);
+        const signTopY = this.#markTopYs.get(state.elements[i]);
         if (
           signTopY !== undefined &&
           x + NOTE_SVG_WIDTH >= startX &&
@@ -8898,7 +8960,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     const hasTrillSpan = resolveTrillSpans(state.elements).length > 0;
     if (hasTrillSpan) {
       for (const otherState of this.#voiceRenderStates.values()) {
-        const signTop = this.#signTopY(otherState);
+        const signTop = this.#markReachY(otherState, true);
         if (signTop === null) {
           continue;
         }
@@ -8934,9 +8996,9 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       }
     }
 
-    const signTop = this.#signTopY(state);
-    if (signTop !== null && signTop < 0) {
-      budget = Math.max(budget, Math.ceil(-signTop) + 2);
+    const marksTop = this.#markReachY(state, true);
+    if (marksTop !== null && marksTop < 0) {
+      budget = Math.max(budget, Math.ceil(-marksTop) + 2);
     }
 
     const breathMarkTop = this.#breathMarkTopY(voiceKey, state);
@@ -9040,12 +9102,16 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         this.#octaveSignVerticalOverflow(voiceKey, state, false)
       );
 
-      const arrowBottomY = this.#arrowAndBendReachY(state, false);
-      if (arrowBottomY !== null && arrowBottomY > STAFF_TRANSCRIPTION_HEIGHT) {
-        budget = Math.max(
-          budget,
-          Math.ceil(arrowBottomY - STAFF_TRANSCRIPTION_HEIGHT) + 2
-        );
+      for (const bottomY of [
+        this.#arrowAndBendReachY(state, false),
+        this.#markReachY(state, false),
+      ]) {
+        if (bottomY !== null && bottomY > STAFF_TRANSCRIPTION_HEIGHT) {
+          budget = Math.max(
+            budget,
+            Math.ceil(bottomY - STAFF_TRANSCRIPTION_HEIGHT) + 2
+          );
+        }
       }
 
       if (this.#dynamicsSidesInUse(voiceKey, state).has('below')) {

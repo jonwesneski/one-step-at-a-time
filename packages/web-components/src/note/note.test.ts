@@ -3614,7 +3614,11 @@ describe('signs', () => {
       .shadowRoot!.querySelector('.articulations line')!
       .getAttribute('y1');
     note.setAttribute('sign', 'plus');
-    note.signPlacement = { bottomY: note.staffY! - 40, articulationLiftPx: 12 };
+    note.markPlacement = {
+      aboveBottomY: note.staffY! - 40,
+      articulationLiftPx: 12,
+      belowTopY: null,
+    };
     const after = note
       .shadowRoot!.querySelector('.articulations line')!
       .getAttribute('y1');
@@ -3628,6 +3632,85 @@ describe('signs', () => {
     expect(Number(arm.getAttribute('y1'))).toBeCloseTo(
       headY - 40 - SIGN_CROSS_SIZE_PX / 2
     );
+  });
+});
+
+describe('fingering', () => {
+  it('round-trips its attributes, with defaults', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    expect(note.fingering).toBeNull();
+    expect(note.fingeringDirection).toBe('vertical');
+    expect(note.fingeringPlacement).toBe('above');
+    expect(note.fingeringRef).toBeNull();
+    expect(note.marks).toBeNull();
+    note.fingering = 'x,o|h';
+    note.fingeringDirection = 'horizontal';
+    note.fingeringPlacement = 'below';
+    note.fingeringRef = '3';
+    expect(note.getAttribute('fingering')).toBe('x,o|h');
+    expect(note.getAttribute('fingering-direction')).toBe('horizontal');
+    expect(note.getAttribute('fingering-placement')).toBe('below');
+    expect(note.getAttribute('fingering-ref')).toBe('3');
+    expect(note.marks?.fingeringBelow).toBe(true);
+    note.removeAttribute('fingering-direction');
+    expect(note.hasAttribute('fingering-direction')).toBe(false);
+  });
+
+  it('draws its diagram and reference standalone', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('fingering', 'x,x,o|x,h,o');
+    note.setAttribute('fingering-ref', '12');
+    document.body.appendChild(note);
+    const root = note.shadowRoot!;
+    expect(root.querySelectorAll('.fingering circle')).toHaveLength(6);
+    expect(root.querySelectorAll('.fingering path')).toHaveLength(1);
+    expect(root.querySelectorAll('.fingering .fingering-rule')).toHaveLength(1);
+    expect(root.querySelector('.fingering-ref text')?.textContent).toBe('12');
+    const diagramTop = Math.min(
+      ...Array.from(root.querySelectorAll('.fingering circle')).map((c) =>
+        Number(c.getAttribute('cy'))
+      )
+    );
+    expect(
+      Number(root.querySelector('.fingering-ref ellipse')!.getAttribute('cy'))
+    ).toBeLessThan(diagramTop);
+  });
+
+  it('warns about unknown keys, directions and placements', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('fingering', 'x,q');
+    note.setAttribute('fingering-direction', 'diagonal');
+    note.setAttribute('fingering-placement', 'beside');
+    const messages = warn.mock.calls.map(([message]) => String(message));
+    expect(messages.some((m) => m.includes('"q"'))).toBe(true);
+    expect(
+      messages.some((m) => m.includes('fingering-direction="diagonal"'))
+    ).toBe(true);
+    expect(
+      messages.some((m) => m.includes('fingering-placement="beside"'))
+    ).toBe(true);
+    expect(note.fingeringDirection).toBe('vertical');
+    warn.mockRestore();
+  });
+
+  it('asks the staff to lay out again when it changes', () => {
+    const note = renderNote(makeStaff(), 'G', 4);
+    const handler = jest.fn();
+    note.addEventListener(NOTE_EVENTS.NOTE_Y_CHANGE, handler);
+    for (const name of [
+      'fingering',
+      'fingering-direction',
+      'fingering-placement',
+      'fingering-ref',
+    ]) {
+      handler.mockClear();
+      note.setAttribute(
+        name,
+        name === 'fingering-placement' ? 'below' : 'horizontal'
+      );
+      expect(handler).toHaveBeenCalled();
+    }
   });
 });
 

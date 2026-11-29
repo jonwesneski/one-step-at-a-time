@@ -125,14 +125,14 @@ Specific to stringed instruments (violin, cello, guitar, etc.).
 | &#x2611; | Triple Tongue              | `T-K-T`                                     | Rapid triple articulation                                         |
 | &#x2611; | Flutter Tongue             | `flz.` or `flutter`                         | Roll the tongue while playing                                     |
 | &#x2611; | Growl                      | `growl`                                     | Sing into instrument while playing                                |
-| &#x2610; | Multiphonics               | Special notation                            | Produce multiple pitches simultaneously                           |
+| &#x2611; | Multiphonics               | Chords of crosses or diamonds, `M` on stem  | Produce multiple pitches simultaneously                           |
 | &#x2610; | Half-valve                 | `(+)` or special mark                       | Depress valve halfway for microtone/effect                        |
 | &#x2611; | Glissando                  | `gliss.`                                    | Slide between pitches (trombones especially)                      |
 | &#x2611; | Quasi Glissando            | `quasi gliss.` (`glissando-label`)          | Chromatic pitches written out where a smooth slide isn't possible |
 | &#x2611; | Chromatic Glissando        | `chrom.` (`glissando-label`)                | Semitones written in full, as measured or grace notes             |
 | &#x2611; | Pitch Bend / Lip Glissando | Line after the notehead (`bend`, `bend-to`) | Alter the pitch by embouchure or throat                           |
-| &#x2610; | Stopped (Horn)             | `+`                                         | Hand stops bell (French Horn)                                     |
-| &#x2610; | Open (Horn)                | `o`                                         | Remove hand from bell                                             |
+| &#x2611; | Stopped (Horn)             | `+` (`sign="plus"`)                         | Hand stops bell (French Horn)                                     |
+| &#x2611; | Open (Horn)                | `o` (`sign="circle"`)                       | Remove hand from bell                                             |
 | &#x2611; | Mute                       | `con sord.`                                 | Use a mute                                                        |
 | &#x2611; | Remove Mute                | `senza sord.`                               | Take off the mute                                                 |
 | &#x2610; | Sforzando Tongue           | `sfz` + note                                | Explosive tongued attack                                          |
@@ -143,6 +143,17 @@ Specific to stringed instruments (violin, cello, guitar, etc.).
 | &#x2611; | Phonemes                   | `phonemes="oo>ah>"`                         | Vowel shapes in brackets, `>` an arrow to the next                |
 | &#x2611; | Pitch Contour              | `bend-contour`                              | Approximate pitches as a freehand line after the note             |
 | &#x2610; | Circle-dot Notehead        | `⊙` (Berio)                                 | An alternative head for a sung or spoken pitch                    |
+| &#x2611; | Harmonic Circle            | `○` (`sign="circle"`)                       | A woodwind harmonic; two for a double harmonic                    |
+| &#x2611; | Key Slap                   | `+` (`sign="plus"`), or crossed heads       | Slap a key, with or without air                                   |
+| &#x2611; | Key Trill                  | `tr` with `trill-note` on the written pitch | Trill on one pitch with an alternative key                        |
+| &#x2611; | Double Trill               | Two wavy lines (`trill-line="double"`)      | Alternate two keys for one trill                                  |
+| &#x2611; | Headless Stem              | `notehead="none"`                           | Clapped keys or key clicks: a stem with no head                   |
+| &#x2611; | Plain Cross Notehead       | `notehead="x-plain"`                        | A cross never circled, for multiphonic pitches                    |
+| &#x2611; | Fingering Symbols          | `○ ● ◑` keys (`fingering`)                  | Open, closed and half-open keys at the note                       |
+| &#x2611; | Fingering Reference        | Framed numeral (`fingering-ref`)            | A fingering numbered in a chart elsewhere                         |
+| &#x2611; | Timbre Circles             | `○ ● ◑` (`sign`)                            | Finger for a bright, dark or in-between timbre                    |
+| &#x2610; | Transposing Instruments    | Transposed parts / concert pitch            | Written pitch and key worked out from the sounding ones           |
+| &#x2610; | Fingering Charts           | A chart or preface                          | Numbered fingerings defined once for the piece                    |
 
 ---
 
@@ -187,19 +198,20 @@ Specific to stringed instruments (violin, cello, guitar, etc.).
 
 These alter the rhythmic length of a note.
 
-|          | Name              | Notation                                 | Description                                             |
-| -------- | ----------------- | ---------------------------------------- | ------------------------------------------------------- |
-| &#x2611; | Dot               | `.` after note                           | Adds 50% of note's value                                |
-| &#x2611; | Double Dot        | `..` after note                          | Adds 75% of note's value                                |
-| &#x2611; | Triple Dot        | `...` after note                         | Adds 87.5% of note's value                              |
-| &#x2611; | Tie               | Curved line                              | Extends note across a barline                           |
-| &#x2611; | Tuplet / Triplet  | Bracket with number                      | Groups of notes in irregular rhythms                    |
-| &#x2611; | Beam Over Rests   | `beam-over` on a rest                    | The beam reaches over the rest; a lone note takes stubs |
-| &#x2611; | Tuplet Note Value | `note-value` (`5=♩`), `bracket="always"` | The ratio shown as a note value                         |
-| &#x2611; | Fermata           | `ð„`                                     | Hold the note longer than written                       |
-| &#x2610; | Short Fermata     | Pointed fermata                          | Shorter than normal fermata                             |
-| &#x2610; | Long Fermata      | Square fermata                           | Longer than normal fermata                              |
-| &#x2610; | Ad libitum        | `ad lib.`                                | At the performer's discretion                           |
+|          | Name                    | Notation                                 | Description                                                 |
+| -------- | ----------------------- | ---------------------------------------- | ----------------------------------------------------------- |
+| &#x2611; | Dot                     | `.` after note                           | Adds 50% of note's value                                    |
+| &#x2611; | Double Dot              | `..` after note                          | Adds 75% of note's value                                    |
+| &#x2611; | Triple Dot              | `...` after note                         | Adds 87.5% of note's value                                  |
+| &#x2611; | Tie                     | Curved line                              | Extends note across a barline                               |
+| &#x2611; | Tuplet / Triplet        | Bracket with number                      | Groups of notes in irregular rhythms                        |
+| &#x2611; | Beam Over Rests         | `beam-over` on a rest                    | The beam reaches over the rest; a lone note takes stubs     |
+| &#x2610; | Irregular Meter Beaming | Quavers beamed 3+2 or 2+3 in 5/8         | Beam groups follow the bar's grouping, not each quaver beat |
+| &#x2611; | Tuplet Note Value       | `note-value` (`5=♩`), `bracket="always"` | The ratio shown as a note value                             |
+| &#x2611; | Fermata                 | `ð„`                                     | Hold the note longer than written                           |
+| &#x2610; | Short Fermata           | Pointed fermata                          | Shorter than normal fermata                                 |
+| &#x2610; | Long Fermata            | Square fermata                           | Longer than normal fermata                                  |
+| &#x2610; | Ad libitum              | `ad lib.`                                | At the performer's discretion                               |
 
 ---
 
@@ -263,7 +275,7 @@ These alter the rhythmic length of a note.
 
 |          | Name             | Context        | Description                                            |
 | -------- | ---------------- | -------------- | ------------------------------------------------------ |
-| &#x2610; | Multiphonics     | Wind/Voice     | Produce multiple pitches at once                       |
+| &#x2611; | Multiphonics     | Wind/Voice     | Produce multiple pitches at once                       |
 | &#x2610; | Sprechstimme     | Voice          | Half-sung, half-spoken                                 |
 | &#x2610; | Cluster          | Keyboard       | Play a dense group of adjacent notes                   |
 | &#x2610; | Prepared Piano   | Piano          | Objects placed on strings to alter tone                |

@@ -18,6 +18,7 @@ import type {
   DurationType,
   DynamicMarking,
   EndingNumbering,
+  FingeringDirection,
   GlissandoHint,
   GlissandoShape,
   GraceArticulationsType,
@@ -104,6 +105,11 @@ type DrumNotationProps = {
   'stem-mark'?: StemMark;
   // Comma-separated NoteSign list, nearest the note first.
   sign?: string;
+  // Keys `o` / `x` / `h`, comma-separated, `|` between groups.
+  fingering?: string;
+  'fingering-direction'?: FingeringDirection;
+  'fingering-placement'?: TextPlacement;
+  'fingering-ref'?: string;
   size?: NoteSize;
   'stem-direction'?: StemDirection;
   'beam-group'?: string;
@@ -257,6 +263,10 @@ declare module 'react' {
         'accidental-reminder'?: boolean | AccidentalReminder;
         'stem-mark'?: StemMark;
         sign?: string;
+        fingering?: string;
+        'fingering-direction'?: FingeringDirection;
+        'fingering-placement'?: TextPlacement;
+        'fingering-ref'?: string;
         size?: NoteSize;
         crescendo?: HairpinRole;
         decrescendo?: HairpinRole;
@@ -349,6 +359,10 @@ declare module 'react' {
         'accidental-reminder'?: boolean | AccidentalReminder;
         'stem-mark'?: StemMark;
         sign?: string;
+        fingering?: string;
+        'fingering-direction'?: FingeringDirection;
+        'fingering-placement'?: TextPlacement;
+        'fingering-ref'?: string;
         size?: NoteSize;
         crescendo?: HairpinRole;
         decrescendo?: HairpinRole;

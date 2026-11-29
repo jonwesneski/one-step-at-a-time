@@ -2,6 +2,7 @@ import { pitchAccidental } from '../rules/accidentalRules';
 import { parseBendContour } from '../rules/bendContourRules';
 import { slurStyleWarning } from '../rules/connectorPlacementRules';
 import { swellAttributeWarning } from '../rules/dynamicsRules';
+import { fingeringWarning, parseFingeringRef } from '../rules/fingeringRules';
 import { resolveGlissandoLabel } from '../rules/glissandoLabelRules';
 import {
   bendConsistencyWarning,
@@ -15,6 +16,7 @@ import {
   buildGraceNoteDescriptors,
   GraceNoteDescriptor,
 } from '../rules/graceRules';
+import { resolveNoteMarks, type NoteMarks } from '../rules/markStackRules';
 import {
   graceNoteheadWarning,
   isHeadless,
@@ -44,9 +46,9 @@ import type {
   GraceOctavesType,
   GraceQuarterTonesType,
   IChordElement,
+  MarkPlacement,
   NoteElementType,
   NoteLetterOctave,
-  SignPlacement,
   TieValue,
 } from '../types/elements';
 import type {
@@ -60,6 +62,7 @@ import type {
   ConventionalAccidentalType,
   DurationType,
   DynamicMarking,
+  FingeringDirection,
   GlissandoHint,
   GlissandoShape,
   GraceDuration,
@@ -158,6 +161,7 @@ import {
 import {
   parseAccidentalReminder,
   parseDuration,
+  parseFingeringDirection,
   parseNoteSize,
   parseStemMark,
   parseTextPlacement,
@@ -210,6 +214,10 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {boolean} dynamic-reminder - Draws `dynamic` in brackets, "(f)", as a reminder, e.g. at the start of a repeated section. Needs `dynamic`.
  * @attr {AccidentalReminder} accidental-reminder - Shows every tone's accidental already in force as a reminder: bare or `bracketed` in parentheses, `plain` without. A slotted `<music-note>`'s own `accidental-reminder` marks just that tone, and its own `unpitched` makes that tone unpitched.
  * @attr {string} sign - Comma-separated signs above the chord, stacked upward in that order (see `<music-note>`), centred on its main head column.
+ * @attr {string} fingering - A fingering diagram at the note: keys `o` (open ○), `x` (closed ●) and `h` (half open ◑), comma-separated, `|` starting a new group (e.g. left hand | right hand): `fingering="x,x,o|x,h,o"`. Drawn above the note, over its signs, or below the stave with `fingering-placement="below"`; a short rule separates the groups. Unknown keys and empty groups are dropped with a warning.
+ * @attr {FingeringDirection} fingering-direction - `vertical` (default) stacks the keys top to bottom; `horizontal` runs them left to right (the flute), and the note keeps room for the diagram's width.
+ * @attr {TextPlacement} fingering-placement - `above` (default) or `below` the note.
+ * @attr {string} fingering-ref - A label in a circle (an ellipse when long) above the note, over its signs and diagram: a fingering numbered in a chart elsewhere.
  * @attr {StemMark} stem-mark - `cross` draws a small × through the stem, near its end; `multiphonic` an M (see `<music-note>`).
  * @attr {NoteSize} size - `cue` draws the chord at ¾ size (see `<music-note>`). Unset, a chord takes its `<music-voice>`'s `size`.
  * @attr {'start' | 'end'} crescendo - Start or end of a crescendo hairpin.
@@ -299,6 +307,10 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       'accidental-reminder',
       'stem-mark',
       'sign',
+      'fingering',
+      'fingering-direction',
+      'fingering-placement',
+      'fingering-ref',
       'size',
       'quarter-tone',
       'crescendo',
@@ -361,7 +373,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
   #stemExtension = 0;
   #dottedTieAcrossBarline = false;
   #trillSignExtraLift = 0;
-  #signPlacement: SignPlacement | null = null;
+  #markPlacement: MarkPlacement | null = null;
   #articulationStemAnchorBeamLevels: number | null = null;
   #augmentationDotRows: number[] | null = null;
   #noFlags = false;
@@ -480,21 +492,23 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
     this.#scheduleRender();
   }
 
-  // Where the staff puts this chord's signs; null standalone.
-  get signPlacement(): SignPlacement | null {
-    return this.#signPlacement;
+  // Where the staff puts this element's signs and fingering; null standalone.
+  get markPlacement(): MarkPlacement | null {
+    return this.#markPlacement;
   }
-  set signPlacement(v: SignPlacement | null) {
+  set markPlacement(v: MarkPlacement | null) {
+    const current = this.#markPlacement;
     if (
-      v === this.#signPlacement ||
+      v === current ||
       (v !== null &&
-        this.#signPlacement !== null &&
-        v.bottomY === this.#signPlacement.bottomY &&
-        v.articulationLiftPx === this.#signPlacement.articulationLiftPx)
+        current !== null &&
+        v.aboveBottomY === current.aboveBottomY &&
+        v.articulationLiftPx === current.articulationLiftPx &&
+        v.belowTopY === current.belowTopY)
     ) {
       return;
     }
-    this.#signPlacement = v;
+    this.#markPlacement = v;
     this.#scheduleRender();
   }
 
@@ -837,6 +851,66 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
     } else {
       this.setAttribute('sign', value.join(','));
     }
+  }
+
+  get fingering(): string | null {
+    return this.readAttribute('fingering');
+  }
+  set fingering(value: string | null) {
+    if (value === null) {
+      this.removeAttribute('fingering');
+    } else {
+      this.setAttribute('fingering', value);
+    }
+  }
+
+  get fingeringDirection(): FingeringDirection {
+    return (
+      parseFingeringDirection(this.readAttribute('fingering-direction')) ??
+      'vertical'
+    );
+  }
+  set fingeringDirection(value: FingeringDirection | null) {
+    if (value === null) {
+      this.removeAttribute('fingering-direction');
+    } else {
+      this.setAttribute('fingering-direction', value);
+    }
+  }
+
+  get fingeringPlacement(): TextPlacement {
+    return (
+      parseTextPlacement(this.readAttribute('fingering-placement')) ?? 'above'
+    );
+  }
+  set fingeringPlacement(value: TextPlacement | null) {
+    if (value === null) {
+      this.removeAttribute('fingering-placement');
+    } else {
+      this.setAttribute('fingering-placement', value);
+    }
+  }
+
+  get fingeringRef(): string | null {
+    return parseFingeringRef(this.readAttribute('fingering-ref'));
+  }
+  set fingeringRef(value: string | null) {
+    if (value === null) {
+      this.removeAttribute('fingering-ref');
+    } else {
+      this.setAttribute('fingering-ref', value);
+    }
+  }
+
+  // Signs and fingering, stacked outside the ink; null with none.
+  get marks(): NoteMarks | null {
+    return resolveNoteMarks({
+      sign: this.sign,
+      fingering: this.fingering,
+      fingeringDirection: this.fingeringDirection,
+      fingeringPlacement: this.fingeringPlacement,
+      fingeringRef: this.fingeringRef,
+    });
   }
 
   // The chord's own `size`, else its voice's.
@@ -1782,6 +1856,21 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         console.warn(`[music-chord] ${warning}`);
       }
     }
+    const fingeringProblem =
+      name === 'fingering'
+        ? fingeringWarning(newValue)
+        : name === 'fingering-direction' &&
+          newValue !== null &&
+          parseFingeringDirection(newValue) === null
+        ? `fingering-direction="${newValue}" isn't vertical or horizontal; drawing it vertical`
+        : name === 'fingering-placement' &&
+          newValue !== null &&
+          parseTextPlacement(newValue) === null
+        ? `fingering-placement="${newValue}" isn't above or below; drawing it above`
+        : null;
+    if (fingeringProblem !== null) {
+      console.warn(`[music-chord] ${fingeringProblem}`);
+    }
     if (
       name === 'breath-mark' &&
       newValue !== null &&
@@ -1965,6 +2054,10 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       name === 'accidental-reminder' ||
       name === 'stem-mark' ||
       name === 'sign' ||
+      name === 'fingering' ||
+      name === 'fingering-direction' ||
+      name === 'fingering-placement' ||
+      name === 'fingering-ref' ||
       name === 'size' ||
       name === 'arpeggio' ||
       name === 'arpeggio-for' ||
@@ -2270,8 +2363,8 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         trillFinishSlur: this.trillFinishSlur,
         tremoloStrokeCount: this.#tremoloStrokeCount(),
         stemMark: this.stemMark,
-        signs: this.sign,
-        signPlacement: this.#signPlacement,
+        marks: this.marks,
+        markPlacement: this.#markPlacement,
         tremoloTuplet: drawnTremoloTuplet(this.tremolo, this.tremoloTuplet),
         articulationRepeatCount: this.#repeatCount(),
         tremoloLabel: this.#drawnByStaff ? null : this.tremoloLabel,
@@ -2382,8 +2475,8 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         trillFinishSlur: this.trillFinishSlur,
         tremoloStrokeCount: this.#tremoloStrokeCount(),
         stemMark: this.stemMark,
-        signs: this.sign,
-        signPlacement: this.#signPlacement,
+        marks: this.marks,
+        markPlacement: this.#markPlacement,
         tremoloTuplet: drawnTremoloTuplet(this.tremolo, this.tremoloTuplet),
         articulationRepeatCount: this.#repeatCount(),
         tremoloLabel: this.#drawnByStaff ? null : this.tremoloLabel,

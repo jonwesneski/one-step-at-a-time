@@ -82,6 +82,7 @@ import type { VoiceRooms } from '../rules/spacingRules';
 import {
   connectedBarlineGaps,
   resolveStaffGroups,
+  staffLabelWidthPx,
 } from '../rules/staffGroupRules';
 import { barMinWidthCss, measureFlexValue } from '../rules/staffWidth';
 import {
@@ -980,20 +981,25 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
           }
 
           :host(.has-staff-label) {
-            --measure-decoration-width: ${
-              STAFF_LABEL_WIDTH_PX + STAFF_LABEL_LEFT_MARGIN_PX
-            }px;
+            --measure-decoration-width: calc(
+              var(--staff-label-width, ${STAFF_LABEL_WIDTH_PX}px) +
+                ${STAFF_LABEL_LEFT_MARGIN_PX}px
+            );
           }
 
           /* Combined reservation is summed, not jointly tuned — a v1
              simplification when a measure has both a brace/bracket and a
              staff label (see packages/web-components/CLAUDE.md). */
           :host(.has-group-connector.has-staff-label) {
-            --measure-decoration-width: ${
-              Math.max(BRACE_WIDTH_PX + BRACE_STAFF_GAP_PX, BRACKET_WIDTH_PX) +
-              STAFF_LABEL_WIDTH_PX +
-              STAFF_LABEL_LEFT_MARGIN_PX
-            }px;
+            --measure-decoration-width: calc(
+              var(--staff-label-width, ${STAFF_LABEL_WIDTH_PX}px) +
+                ${
+                  Math.max(
+                    BRACE_WIDTH_PX + BRACE_STAFF_GAP_PX,
+                    BRACKET_WIDTH_PX
+                  ) + STAFF_LABEL_LEFT_MARGIN_PX
+                }px
+            );
           }
 
           :host(.has-group-connector),
@@ -1017,7 +1023,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
 
           .staff-labels > * {
             position: absolute;
-            width: ${STAFF_LABEL_WIDTH_PX}px;
+            width: var(--staff-label-width, ${STAFF_LABEL_WIDTH_PX}px);
             text-align: right;
             font-size: ${STAFF_LABEL_FONT_SIZE}px;
             font-style: italic;
@@ -3930,6 +3936,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
 
       if (!isFirstInRow) {
         this.classList.remove('has-staff-label');
+        this.style.removeProperty('--staff-label-width');
         return;
       }
 
@@ -3942,8 +3949,13 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
       );
       this.classList.toggle('has-staff-label', hasAnyLabel);
       if (!hasAnyLabel) {
+        this.style.removeProperty('--staff-label-width');
         return;
       }
+      const labelWidthPx = staffLabelWidthPx(
+        staves.flatMap((staff) => (staff.label ? [staff.label] : []))
+      );
+      this.style.setProperty('--staff-label-width', `${labelWidthPx}px`);
 
       // With a brace/bracket too, the label sits left of it.
       const groupConnectorWidthPx = this.classList.contains(
@@ -3959,7 +3971,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
           el.classList.add('staff-label');
           el.style.left = `${-(
             groupConnectorWidthPx +
-            STAFF_LABEL_WIDTH_PX +
+            labelWidthPx +
             STAFF_LABEL_LEFT_MARGIN_PX
           )}px`;
           el.style.top = `${
