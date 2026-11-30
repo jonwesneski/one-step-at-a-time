@@ -4,8 +4,10 @@ import {
   YCoordinates,
 } from '../types/elements';
 import { ClefType, Note, Octave } from '../types/theory';
+import { CLEFS } from '../utils/consts';
 import {
   createBassClefSvg,
+  createCClefSvg,
   createTrebleClefSvg,
 } from '../utils/svgCreator/clefs';
 import {
@@ -20,7 +22,7 @@ export type ClefDefinition = {
   octaves: Octave[];
   sharpAccidentalNotes: NoteLetterOctave[];
   flatAccidentalNotes: NoteLetterOctave[];
-  /** The stave line the clef marks (treble G, bass F), counted from the top line. */
+  /** The stave line the clef marks (treble G, bass F, C clefs C4), counted from the top line. */
   referenceLineIndex: number;
   clefSvgFactory: () => string;
 };
@@ -65,7 +67,35 @@ export const CLEF_DEFINITIONS: Record<ClefType, ClefDefinition> = {
     referenceLineIndex: 1,
     clefSvgFactory: createBassClefSvg,
   },
+  alto: {
+    highestNote: 'D5',
+    lowestNote: 'D3',
+    octaves: [3, 4, 5],
+    sharpAccidentalNotes: ['F4', 'C4', 'G4', 'D4', 'A3', 'E4', 'B3'],
+    flatAccidentalNotes: ['B3', 'E4', 'A3', 'D4', 'G3', 'C4', 'F3'],
+    referenceLineIndex: 2,
+    clefSvgFactory: () => createCClefSvg(2),
+  },
+  // The first sharp sits low (F3), so none rise above the stave.
+  tenor: {
+    highestNote: 'B4',
+    lowestNote: 'B2',
+    octaves: [2, 3, 4],
+    sharpAccidentalNotes: ['F3', 'C4', 'G3', 'D4', 'A3', 'E4', 'B3'],
+    flatAccidentalNotes: ['B3', 'E4', 'A3', 'D4', 'G3', 'C4', 'F3'],
+    referenceLineIndex: 1,
+    clefSvgFactory: () => createCClefSvg(1),
+  },
 };
+
+/** Why a `clef` value isn't one of the clefs; null for a valid or absent one. */
+export function clefWarning(value: string | null): string | null {
+  return value === null || (CLEFS as readonly string[]).includes(value)
+    ? null
+    : `clef: unknown value "${value}"; use ${CLEFS.join(
+        ', '
+      )}. Drawing treble.`;
+}
 
 export type ClefRenderData = {
   yCoordinates: YCoordinates;

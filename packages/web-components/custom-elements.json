@@ -2248,7 +2248,7 @@
             {
               "name": "clef",
               "type": {
-                "text": "'treble' | 'bass'"
+                "text": "'treble' | 'bass' | 'alto' | 'tenor'"
               },
               "description": "Which clef to draw. Defaults to `treble`."
             }
@@ -21017,7 +21017,7 @@
             {
               "name": "clef",
               "type": {
-                "text": "'treble' | 'bass'"
+                "text": "'treble' | 'bass' | 'alto' | 'tenor'"
               },
               "description": "Clef for the staff. Defaults to `treble`."
             },

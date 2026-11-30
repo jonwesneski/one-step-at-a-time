@@ -1,4 +1,4 @@
-import { getClefRenderData } from '../rules/clefRules';
+import { clefWarning, getClefRenderData } from '../rules/clefRules';
 import type { KeySignatureState } from '../rules/keySignatureChangeRules';
 import { StaffNotationElementBase } from '../staffNotationBase';
 import type { YCoordinates } from '../types/elements';
@@ -14,7 +14,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
    * `<music-measure>` / `<music-composition>` or on its own.
    *
    * @customElement music-staff
-   * @attr {'treble' | 'bass'} clef - Clef for the staff. Defaults to `treble`.
+   * @attr {'treble' | 'bass' | 'alto' | 'tenor'} clef - Clef for the staff. Defaults to `treble`.
    * @attr {Note} key-sig - Key-signature tonic (e.g. `C`, `F#`, `Bb`). Inherited from a parent measure/composition when unset.
    * @attr {'major' | 'minor'} mode - Key-signature mode. Inherited when unset. Defaults to `major`.
    * @attr {TimeSignature} time - Beats per measure (e.g. `4/4`, `6/8`). Inherited when unset.
@@ -40,6 +40,20 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
 
     set clef(value: ClefType) {
       this.setAttribute('clef', value);
+    }
+
+    override attributeChangedCallback(
+      name: string,
+      oldValue: string | null,
+      newValue: string | null
+    ): void {
+      if (name === 'clef' && oldValue !== newValue) {
+        const warning = clefWarning(newValue);
+        if (warning !== null) {
+          console.warn(`[${MUSIC_STAFF}] ${warning}`);
+        }
+      }
+      super.attributeChangedCallback(name, oldValue, newValue);
     }
 
     protected override get ownClef(): ClefType {

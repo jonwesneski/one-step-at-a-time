@@ -37,6 +37,8 @@ afterEach(() => {
 const CLEF_RANGES: Record<ClefType, [NoteLetterOctave, NoteLetterOctave]> = {
   treble: ['C6', 'C4'],
   bass: ['E4', 'E2'],
+  alto: ['D5', 'D3'],
+  tenor: ['B4', 'B2'],
 };
 
 const MIDDLE_STAFF_Y = 50;
@@ -93,7 +95,7 @@ describe(MUSIC_STAFF, () => {
     expect(element.shadowRoot.innerHTML).not.toBe('');
   });
 
-  it.each<ClefType>(['treble', 'bass'])(
+  it.each<ClefType>(['treble', 'bass', 'alto', 'tenor'])(
     'renders a %s clef glyph in shadow DOM',
     (clef) => {
       const element = makeStaff(clef);
@@ -103,7 +105,7 @@ describe(MUSIC_STAFF, () => {
 });
 
 describe(`${MUSIC_STAFF} note head alignment`, () => {
-  it.each<ClefType>(['treble', 'bass'])(
+  it.each<ClefType>(['treble', 'bass', 'alto', 'tenor'])(
     'places the clef range boundary notes at the correct y (%s)',
     (clef) => {
       const [highest, lowest] = CLEF_RANGES[clef];
@@ -692,6 +694,70 @@ describe('invalid time', () => {
     document.body.innerHTML = '<music-staff time="4-4"></music-staff>';
     const staff = document.querySelector(MUSIC_STAFF) as StaffElementType;
     expect(staff.time).toBe('4/4');
+    warn.mockRestore();
+  });
+});
+
+describe(`${MUSIC_STAFF} C clefs`, () => {
+  const translateYs = (staff: any, selector: string): number[] =>
+    Array.from(staff.shadowRoot.querySelectorAll(selector)).map((glyph: any) =>
+      Number(
+        glyph.getAttribute('transform').match(/translate\([^,]+, ([^)]+)\)/)[1]
+      )
+    );
+
+  it("puts A3 on the tenor clef's middle line", () => {
+    expect(generateYCoordinates(...CLEF_RANGES.tenor).A3).toBe(MIDDLE_STAFF_Y);
+    const note = renderNote(makeStaff('tenor'), 'A3');
+    expect(note.style.top).toBe(expectedNoteTop('tenor', 'A3'));
+  });
+
+  it('takes the lowest octave on the staff for a note with none (C3 in tenor clef)', () => {
+    const staff = makeStaff('tenor');
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('duration', 'quarter');
+    note.setAttribute('note', 'C');
+    const slot = staff.shadowRoot.querySelector('slot');
+    slot.assignedElements = () => [note];
+    slot.dispatchEvent(new Event('slotchange'));
+    expect(note.style.top).toBe(expectedNoteTop('tenor', 'C3'));
+  });
+
+  it('draws a tenor-clef key of three sharps at F3, C4 and G3', () => {
+    const staff = makeStaff('tenor');
+    staff.setAttribute(COMMON_ATTRIBUTES.KEY_SIG, 'A');
+    const table = generateYCoordinates(...CLEF_RANGES.tenor);
+    expect(translateYs(staff, '.key-signature > svg')).toEqual([
+      table.F3,
+      table.C4,
+      table.G3,
+    ]);
+  });
+
+  it('cancels a key in tenor clef on tenor positions', () => {
+    const naturalYs = (clef: ClefType): number[] => {
+      const staff = makeStaff(clef);
+      staff.showDescribe = false;
+      staff.keyChangeAtBoundary = {
+        from: { keySig: 'D', mode: 'major' },
+        to: { keySig: 'C', mode: 'major' },
+      };
+      return translateYs(staff, '.cancellation-natural');
+    };
+    const tenor = generateYCoordinates(...CLEF_RANGES.tenor);
+    const treble = generateYCoordinates(...CLEF_RANGES.treble);
+    const [tenorF, tenorC] = naturalYs('tenor');
+    const [trebleF, trebleC] = naturalYs('treble');
+    expect(tenorF - trebleF).toBe(tenor.F3! - treble.F5!);
+    expect(tenorC - trebleC).toBe(tenor.C4! - treble.C5!);
+  });
+
+  it('warns about an unknown clef and draws treble', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const staff = makeStaff('treble');
+    staff.setAttribute('clef', 'baritone');
+    expect(staff.clef).toBe('treble');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"baritone"'));
     warn.mockRestore();
   });
 });

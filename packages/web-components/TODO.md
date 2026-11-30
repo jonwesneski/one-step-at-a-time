@@ -198,20 +198,21 @@ Specific to stringed instruments (violin, cello, guitar, etc.).
 
 These alter the rhythmic length of a note.
 
-|          | Name                    | Notation                                 | Description                                                 |
-| -------- | ----------------------- | ---------------------------------------- | ----------------------------------------------------------- |
-| &#x2611; | Dot                     | `.` after note                           | Adds 50% of note's value                                    |
-| &#x2611; | Double Dot              | `..` after note                          | Adds 75% of note's value                                    |
-| &#x2611; | Triple Dot              | `...` after note                         | Adds 87.5% of note's value                                  |
-| &#x2611; | Tie                     | Curved line                              | Extends note across a barline                               |
-| &#x2611; | Tuplet / Triplet        | Bracket with number                      | Groups of notes in irregular rhythms                        |
-| &#x2611; | Beam Over Rests         | `beam-over` on a rest                    | The beam reaches over the rest; a lone note takes stubs     |
-| &#x2610; | Irregular Meter Beaming | Quavers beamed 3+2 or 2+3 in 5/8         | Beam groups follow the bar's grouping, not each quaver beat |
-| &#x2611; | Tuplet Note Value       | `note-value` (`5=♩`), `bracket="always"` | The ratio shown as a note value                             |
-| &#x2611; | Fermata                 | `ð„`                                     | Hold the note longer than written                           |
-| &#x2610; | Short Fermata           | Pointed fermata                          | Shorter than normal fermata                                 |
-| &#x2610; | Long Fermata            | Square fermata                           | Longer than normal fermata                                  |
-| &#x2610; | Ad libitum              | `ad lib.`                                | At the performer's discretion                               |
+|          | Name                    | Notation                                 | Description                                                    |
+| -------- | ----------------------- | ---------------------------------------- | -------------------------------------------------------------- |
+| &#x2611; | Dot                     | `.` after note                           | Adds 50% of note's value                                       |
+| &#x2611; | Double Dot              | `..` after note                          | Adds 75% of note's value                                       |
+| &#x2611; | Triple Dot              | `...` after note                         | Adds 87.5% of note's value                                     |
+| &#x2611; | Tie                     | Curved line                              | Extends note across a barline                                  |
+| &#x2611; | Tuplet / Triplet        | Bracket with number                      | Groups of notes in irregular rhythms                           |
+| &#x2611; | Beam Over Rests         | `beam-over` on a rest                    | The beam reaches over the rest; a lone note takes stubs        |
+| &#x2610; | Irregular Meter Beaming | Quavers beamed 3+2 or 2+3 in 5/8         | Beam groups follow the bar's grouping, not each quaver beat    |
+| &#x2611; | Secondary Beam Breaks   | Inner beams broken, primary unbroken     | At each beat, and at each quaver in a beat of 32nds or shorter |
+| &#x2611; | Tuplet Note Value       | `note-value` (`5=♩`), `bracket="always"` | The ratio shown as a note value                                |
+| &#x2611; | Fermata                 | `ð„`                                     | Hold the note longer than written                              |
+| &#x2610; | Short Fermata           | Pointed fermata                          | Shorter than normal fermata                                    |
+| &#x2610; | Long Fermata            | Square fermata                           | Longer than normal fermata                                     |
+| &#x2610; | Ad libitum              | `ad lib.`                                | At the performer's discretion                                  |
 
 ---
 

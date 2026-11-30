@@ -11,6 +11,8 @@ import {
 const CLEF_RANGES: Record<ClefType, [NoteLetterOctave, NoteLetterOctave]> = {
   treble: ['C6', 'C4'],
   bass: ['E4', 'E2'],
+  alto: ['D5', 'D3'],
+  tenor: ['B4', 'B2'],
 };
 const STAFF_Y_PADDING = 8;
 

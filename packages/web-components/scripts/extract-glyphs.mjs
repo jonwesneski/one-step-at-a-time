@@ -67,6 +67,7 @@ const CODEPOINTS = {
   flag8thDown: 0xe241,
   augmentationDot: 0xe1e7,
   unpitchedPercussionClef1: 0xe069,
+  cClef: 0xe05c,
   breathMarkComma: 0xe4ce,
   breathMarkTick: 0xe4cf,
 };

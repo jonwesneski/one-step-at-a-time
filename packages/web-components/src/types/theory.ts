@@ -185,12 +185,10 @@ export type PercussionInstrument =
 export type VoiceNumber = 1 | 2 | 3;
 
 /**
- * Clef available on a staff.
- *
- * TODO: extend with 'alto' | 'tenor' | ... once CLEF_DEFINITIONS in
- * rules/clefRules.ts has data for them.
+ * Clef available on a staff. `alto` and `tenor` are the C clefs, marking
+ * middle C on the middle line and on the fourth line from the bottom.
  */
-export type ClefType = 'treble' | 'bass';
+export type ClefType = 'treble' | 'bass' | 'alto' | 'tenor';
 
 /**
  * Kind of connector joining grouped staves: `grand` draws a brace (piano/harp),

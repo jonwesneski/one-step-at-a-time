@@ -6,6 +6,7 @@ import { resolveEndBarline } from '../rules/barlineRules';
 import {
   BeamLineDescriptor,
   computeBeamLevelStructure,
+  secondaryBeamBreaks,
 } from '../rules/beamStructureRules';
 import { computeTremoloScaleByIndex } from '../rules/beatRules';
 import {
@@ -3256,8 +3257,26 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
         const beamCounts = memberGeometries.map(
           (g) => durationToFlagCountMap.get(g.element.duration) ?? 0
         );
-        const { secondaryBeams, fractionalBeams } =
-          computeBeamLevelStructure(beamCounts);
+        const staffOf = (staffIndex: number) =>
+          staves[staffIndex] as StaffElementBaseType & {
+            beatOffsetOf?: (element: Element) => number | null;
+          };
+        const [beats, beatType] = staffOf(memberGeometries[0].staffIndex)
+          .time.split('/')
+          .map(Number);
+        const { secondaryBeams, fractionalBeams } = computeBeamLevelStructure(
+          beamCounts,
+          secondaryBeamBreaks(
+            memberGeometries.map((g, i) => ({
+              offset: staffOf(g.staffIndex).beatOffsetOf?.(g.element) ?? null,
+              beamCount: beamCounts[i],
+            })),
+            [beats, beatType],
+            memberGeometries.some(
+              (g) => g.element.closest(MUSIC_TUPLET) !== null
+            )
+          )
+        );
         const segments = [...secondaryBeams, ...fractionalBeams];
         const groupSide = this.#secondaryBeamSide(
           segments,

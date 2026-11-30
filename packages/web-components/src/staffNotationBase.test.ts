@@ -3478,6 +3478,46 @@ describe('cue size', () => {
   });
 });
 
+describe('a clef change inside a beamed run', () => {
+  it('keeps one beam over the change, the notes after it in the new clef', () => {
+    const staff = document.createElement(MUSIC_STAFF) as any;
+    staff.setAttribute('clef', 'bass');
+    staff.setAttribute(COMMON_ATTRIBUTES.TIME, '2/4');
+    document.body.appendChild(staff);
+    const run = (pitches: string[]) =>
+      pitches
+        .map(
+          (pitch) =>
+            `<music-note note="${pitch.slice(0, -1)}" octave="${pitch.slice(
+              -1
+            )}" duration="thirtysecond"></music-note>`
+        )
+        .join('');
+    staff.innerHTML =
+      run(['Bb2', 'F3', 'Bb3', 'D4']) +
+      '<music-clef clef="tenor"></music-clef>' +
+      run(['D4', 'F4', 'G4', 'A4']) +
+      '<music-note note="C#" octave="5" duration="quarter"></music-note>';
+    const slot = staff.shadowRoot.querySelector('slot');
+    slot.assignedElements = () => Array.from(staff.children);
+    slot.dispatchEvent(new Event('slotchange'));
+
+    expect(staff.shadowRoot.querySelectorAll('.beam-group')).toHaveLength(1);
+    // One primary; the two inner beams break at the half beat.
+    expect(staff.shadowRoot.querySelectorAll('.beam-group .beam')).toHaveLength(
+      5
+    );
+    const notes = Array.from(staff.querySelectorAll(MUSIC_NOTE)) as any[];
+    for (const note of notes.slice(0, 8)) {
+      expect(note.noFlags).toBe(true);
+    }
+    // D4: above the bass stave's first ledger line, then in the tenor clef's
+    // top space.
+    expect(notes[3].staffY).toBe(15);
+    expect(notes[4].staffY).toBe(35);
+  });
+});
+
 describe('beam-over rests', () => {
   function renderStaff(markup: string): any {
     const staff = document.createElement(MUSIC_STAFF) as any;

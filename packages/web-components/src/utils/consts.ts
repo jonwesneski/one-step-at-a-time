@@ -585,7 +585,7 @@ export const ACCIDENTAL_TYPES: ConventionalAccidentalType[] = [
 
 export const QUARTER_TONES: QuarterTone[] = ['up', 'down'];
 
-export const CLEFS: ClefType[] = ['treble', 'bass'];
+export const CLEFS: ClefType[] = ['treble', 'bass', 'alto', 'tenor'];
 
 export const STAFF_GROUPS: StaffGroupType[] = ['grand', 'bracket'];
 

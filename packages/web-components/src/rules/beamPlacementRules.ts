@@ -77,6 +77,8 @@ export type KneedBeamNote = {
   highestHeadY: number;
   lowestHeadY: number;
   beamCount: number;
+  /** The secondary beams break between the previous note and this one. */
+  secondaryBreakBefore?: boolean;
 };
 
 export type KneedBeamPlacement = {
@@ -755,7 +757,8 @@ function kneedSecondarySide(
   nearestYs: readonly number[]
 ): DoubleStemmedBeamSegmentSide {
   const { secondaryBeams, fractionalBeams } = computeBeamLevelStructure(
-    notes.map((note) => note.beamCount)
+    notes.map((note) => note.beamCount),
+    new Set(notes.flatMap((note, i) => (note.secondaryBreakBefore ? [i] : [])))
   );
   const members: DoubleStemmedBeamMember[] = stemUps.map((stemUp) => ({
     staffIndex: stemUp ? 1 : 0,

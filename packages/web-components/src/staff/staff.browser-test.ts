@@ -2720,3 +2720,75 @@ test.describe('unpitched notes', () => {
     expect(back).toEqual(pitched);
   });
 });
+
+test.describe(`${MUSIC_STAFF} C clefs`, () => {
+  test('changing the clef from bass to tenor re-lays its notes and key signature', async ({
+    page,
+  }) => {
+    await page.evaluate(
+      ({ staffTag, noteTag }) => {
+        const host = document.getElementById('host');
+        if (host === null) {
+          throw new Error('host element missing');
+        }
+        host.innerHTML = '';
+        host.style.width = '600px';
+        const staff = document.createElement(staffTag);
+        staff.setAttribute('clef', 'bass');
+        staff.setAttribute('key-sig', 'A');
+        staff.setAttribute('time', '2/4');
+        for (const octave of ['4', '3']) {
+          const note = document.createElement(noteTag);
+          note.setAttribute('note', 'A');
+          note.setAttribute('octave', octave);
+          note.setAttribute('duration', 'quarter');
+          staff.appendChild(note);
+        }
+        host.appendChild(staff);
+      },
+      { staffTag: MUSIC_STAFF, noteTag: MUSIC_NOTE }
+    );
+    await waitForRedrawCycle(page);
+
+    const read = () =>
+      page.evaluate(
+        ({ staffTag, noteTag }) => {
+          const staff = document.querySelector(staffTag);
+          if (staff === null || staff.shadowRoot === null) {
+            throw new Error('staff not ready');
+          }
+          return {
+            tops: Array.from(document.querySelectorAll(noteTag)).map(
+              (note) => (note as HTMLElement).style.top
+            ),
+            keys: Array.from(
+              staff.shadowRoot.querySelectorAll('.key-signature > svg')
+            ).map((glyph) => glyph.getAttribute('transform')),
+            cClef: staff.shadowRoot.querySelector('.c-clef') !== null,
+          };
+        },
+        { staffTag: MUSIC_STAFF, noteTag: MUSIC_NOTE }
+      );
+
+    const bass = await read();
+    expect(bass.cClef).toBe(false);
+    expect(bass.keys).toHaveLength(3);
+
+    await page.evaluate((staffTag) => {
+      document.querySelector(staffTag)?.setAttribute('clef', 'tenor');
+    }, MUSIC_STAFF);
+    await waitForRedrawCycle(page);
+
+    const tenor = await read();
+    expect(tenor.cClef).toBe(true);
+    expect(tenor.keys).toHaveLength(3);
+    expect(tenor.keys).not.toEqual(bass.keys);
+    expect(tenor.tops).not.toEqual(bass.tops);
+
+    await page.evaluate((staffTag) => {
+      document.querySelector(staffTag)?.setAttribute('clef', 'bass');
+    }, MUSIC_STAFF);
+    await waitForRedrawCycle(page);
+    expect(await read()).toEqual(bass);
+  });
+});
