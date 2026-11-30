@@ -38,12 +38,16 @@ import {
 import { breathMarkBottomY, breathMarkCenterX } from './rules/breathMarkRules';
 import { CLEF_DEFINITIONS, getClefRenderData } from './rules/clefRules';
 import {
+  anchorYPastSharedEnd,
+  type CurvePoint,
+  curveReachAcross,
   type CurveSide,
   estimatedSlurReachY,
   pickSlurSide,
   SlurReachEntry,
   SlurSpan,
   slurSpans,
+  slurStaysAtHeads,
 } from './rules/connectorPlacementRules';
 import type { CrossStaffTremoloRole } from './rules/crossStaffTremoloRules';
 import { CrossStaffTupletRole } from './rules/crossStaffTupletRules';
@@ -120,10 +124,14 @@ import {
 import {
   aboveMarkHeightsPx,
   aboveStackPlacement,
+  type ArticulationSplit,
   belowMarksHeightPx,
   belowStackTopY,
+  fermataBottomY,
   levelStackRows,
   marksWidthPx,
+  type NoteMarks,
+  splitArticulationForSigns,
   stackHeightPx,
 } from './rules/markStackRules';
 import { computeAllowedElementCount } from './rules/measureRules';
@@ -162,6 +170,7 @@ import {
   describeReminderEquals,
 } from './rules/repeatWarningRules';
 import { restShiftClearOfBeam, restToYCoordinate } from './rules/restRules';
+import { signHeightPx } from './rules/signRules';
 import {
   type BarSpacing,
   columnOffsetAt,
@@ -382,6 +391,7 @@ import {
   COURTESY_CLEF_WIDTH_PX,
   CROSS_STAFF_TUPLET_BEAM_Y_EPSILON_PX,
   CUE_SCALE,
+  CURVE_MID_THICKNESS_PX,
   DYNAMIC_END_BARLINE_GAP_PX,
   DYNAMIC_END_NEXT_GAP_PX,
   DYNAMICS_ABOVE_BASELINE_Y,
@@ -432,6 +442,7 @@ import {
   REST_AFTER_DOWN_TAIL_EXTRA_ADVANCE_PX,
   REST_AFTER_UP_TAIL_EXTRA_ADVANCE_PX,
   REST_HALF_WIDTH_PX,
+  SIGN_GAP_PX,
   SLUR_ARTICULATION_CLEARANCE_PX,
   SLUR_BEYOND_BEAM_CLEARANCE_PX,
   SLUR_MAX_EXTRA_BULGE_PX,
@@ -473,6 +484,7 @@ import {
 import {
   articulationStackDepth,
   articulationStackNearDepth,
+  FERMATA_HALF_WIDTH,
 } from './utils/svgCreator/articulations';
 import {
   chordHeadExtentPx,
@@ -483,6 +495,10 @@ import {
 import { lineLabelBox } from './utils/svgCreator/curve';
 import { graceHeadsBottomY, graceInkTopY } from './utils/svgCreator/graceNotes';
 import { ledgerLineOverhangPx } from './utils/svgCreator/ledgerLines';
+import {
+  outsideArticulationHeightPx,
+  stackedFermataHeightPx,
+} from './utils/svgCreator/markStack';
 import {
   ACCIDENTAL_NOTE_GAP,
   cueLeftShiftPx,
@@ -898,6 +914,16 @@ type VoiceRenderState = {
   // The voice policy's stem direction; null for a pitch-driven track (a
   // single-voice staff, or the 'combined' track).
   direction: VoiceDirection | null;
+};
+
+// A slur over a voice's entries as the staff predicts it: entry indices of
+// its ends (null past the bar), whether it stays at the heads, and whether it
+// is a `slur-group` segment.
+type PredictedSlur = {
+  start: number | null;
+  end: number | null;
+  atHeads: boolean;
+  group: boolean;
 };
 
 // The notehead of a note, or a chord's first.
@@ -7698,10 +7724,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     return top;
   }
 
-  // Places every note's or chord's marks: the stack above (signs, a diagram
-  // above, the fingering reference) over its own ink and the stave, and a
-  // diagram below under them; then lines up the stacks of neighbouring entries
-  // in a voice.
+  // Places every note's or chord's marks: the stack above (signs, the stress
+  // marks outside them, a diagram above, the fingering reference) over its own
+  // ink and the stave, and a diagram below under them; then lines up the
+  // stacks of neighbouring entries in a voice. A short slur at the heads lifts
+  // its notes' stacks over it, and a fermata goes over the stack and every
+  // slur there. Slurs are drawn later by whichever level owns them, so their
+  // anchors and arcs are predicted here with the same rules.
   #layoutMarks(): void {
     this.#markTopYs.clear();
     this.#markBottomYs.clear();
@@ -7715,43 +7744,48 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           ? (element as NoteElementType | ChordElementType).marks
           : null
       );
-      const bottoms = state.elements.map((element, i): number | null => {
+      const splits = state.elements.map((_, i) =>
+        marksOf[i] === null ? null : this.#articulationSplit(state, i)
+      );
+      const heightsOf = state.elements.map((element, i): number[] => {
         const marks = marksOf[i];
+        const split = splits[i];
+        return marks === null || split === null
+          ? []
+          : aboveMarkHeightsPx(
+              marks,
+              outsideArticulationHeightPx({
+                split,
+                scale: entryScale(element),
+                unitPx: NOTE_SCALE,
+              })
+            );
+      });
+      const placements = state.elements.map((element, i): number | null => {
         const inkTopY = this.#entryInkY(state, i, true, false);
-        if (
-          marks === null ||
-          inkTopY === null ||
-          aboveMarkHeightsPx(marks).length === 0
-        ) {
+        const split = splits[i];
+        if (split === null || inkTopY === null || heightsOf[i].length === 0) {
           return null;
         }
         const noteOrChord = element as NoteElementType | ChordElementType;
-        const headEdgeY = this.#outerHeadEdgeY(state, i, true) ?? inkTopY;
-        const headCenterY = headEdgeY + STAFF_Y_STEP;
+        const headCenterY = this.#headCenterYAbove(state, i) ?? inkTopY;
         const scale = entryScale(element);
+        const { articulation, stress } = split.inside;
         const articulationAbove =
           !state.stemDirections[i] &&
           noteOrChord.articulationStemAnchorBeamLevels === null &&
-          (noteOrChord.articulation !== null || noteOrChord.stress !== null);
+          (articulation !== null || stress !== null);
         const placement = aboveStackPlacement({
           inkTopY,
           articulation: articulationAbove
             ? {
                 topY:
                   headCenterY -
-                  articulationStackDepth(
-                    noteOrChord.articulation,
-                    noteOrChord.stress,
-                    scale
-                  ) *
+                  articulationStackDepth(articulation, stress, scale) *
                     NOTE_SCALE,
                 bottomY:
                   headCenterY -
-                  articulationStackNearDepth(
-                    noteOrChord.articulation,
-                    noteOrChord.stress,
-                    scale
-                  ) *
+                  articulationStackNearDepth(articulation, stress, scale) *
                     NOTE_SCALE,
               }
             : null,
@@ -7759,6 +7793,40 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         });
         lifts[i] = placement.articulationLiftPx;
         return placement.bottomY;
+      });
+      const slurs = this.#predictedSlurs(state);
+      const headAnchor = (i: number): CurvePoint =>
+        this.#slurAnchorAtHeads(state, i, splits[i], lifts[i] ?? 0);
+      const bottoms = placements.map((bottomY, i): number | null => {
+        if (bottomY === null) {
+          return null;
+        }
+        const halfWidth = this.#aboveStackHalfWidthPx(marksOf[i]);
+        const centerX = this.#headCenterX(state, i);
+        let clearY = bottomY;
+        for (const slur of slurs) {
+          if (
+            !slur.atHeads ||
+            slur.start === null ||
+            slur.end === null ||
+            (slur.start !== i && slur.end !== i)
+          ) {
+            continue;
+          }
+          const reach = curveReachAcross(
+            headAnchor(slur.start),
+            headAnchor(slur.end),
+            'above',
+            DEFAULT_BULGE_HEIGHT,
+            centerX - halfWidth,
+            centerX + halfWidth
+          );
+          clearY = Math.min(
+            clearY,
+            reach - CURVE_MID_THICKNESS_PX / 2 - SIGN_GAP_PX
+          );
+        }
+        return clearY;
       });
       const tops = state.elements.map((_, i): number | null => {
         const marks = marksOf[i];
@@ -7771,6 +7839,27 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       });
       const levelledBottoms = levelStackRows(bottoms, true);
       const levelledTops = levelStackRows(tops, false);
+      const stackTops = levelledBottoms.map((bottomY, i) =>
+        bottomY === null ? null : bottomY - stackHeightPx(heightsOf[i])
+      );
+      const fermataBottoms = state.elements.map((element, i) => {
+        const split = splits[i];
+        const stackTopY = stackTops[i];
+        if (split === null || !split.fermata || stackTopY === null) {
+          return null;
+        }
+        const halfWidth = FERMATA_HALF_WIDTH * NOTE_SCALE * entryScale(element);
+        const centerX = this.#headCenterX(state, i);
+        return fermataBottomY(
+          stackTopY,
+          this.#slurReachesOver(state, i, slurs, {
+            headAnchor,
+            stackTops,
+            x0: centerX - halfWidth,
+            x1: centerX + halfWidth,
+          })
+        );
+      });
       state.elements.forEach((element, i) => {
         const marks = marksOf[i];
         const bottomY = levelledBottoms[i];
@@ -7779,16 +7868,28 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           return;
         }
         const noteOrChord = element as NoteElementType | ChordElementType;
+        const fermataY = fermataBottoms[i];
         noteOrChord.markPlacement = {
           aboveBottomY: bottomY === null ? null : staffYOfContainerY(bottomY),
           articulationLiftPx: lifts[i] ?? 0,
           belowTopY: topY === null ? null : staffYOfContainerY(topY),
+          fermataBottomY:
+            fermataY === null ? null : staffYOfContainerY(fermataY),
         };
-        if (bottomY !== null) {
+        const stackTopY = stackTops[i];
+        const split = splits[i];
+        if (fermataY !== null && split !== null) {
           this.#markTopYs.set(
             element,
-            bottomY - stackHeightPx(aboveMarkHeightsPx(marks))
+            fermataY -
+              stackedFermataHeightPx({
+                split,
+                scale: entryScale(element),
+                unitPx: NOTE_SCALE,
+              })
           );
+        } else if (stackTopY !== null) {
+          this.#markTopYs.set(element, stackTopY);
         }
         if (topY !== null) {
           this.#markBottomYs.set(element, topY + belowMarksHeightPx(marks));
@@ -7802,6 +7903,250 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       }
     }
     this.#markedElements = placed;
+  }
+
+  // Entry i's articulation, split around its marks; null for a rest.
+  #articulationSplit(
+    state: VoiceRenderState,
+    i: number
+  ): ArticulationSplit | null {
+    const element = state.elements[i];
+    if (
+      !isNoteNodeName(element.nodeName) &&
+      !isChordNodeName(element.nodeName)
+    ) {
+      return null;
+    }
+    const noteOrChord = element as NoteElementType | ChordElementType;
+    return splitArticulationForSigns({
+      articulation: noteOrChord.articulation ?? null,
+      stress: noteOrChord.stress ?? null,
+      marks: noteOrChord.marks,
+      articulationAbove:
+        !state.stemDirections[i] &&
+        noteOrChord.articulationStemAnchorBeamLevels === null,
+    });
+  }
+
+  // Container Y of entry i's top head's centre; null for a rest.
+  #headCenterYAbove(state: VoiceRenderState, i: number): number | null {
+    const edgeY = this.#outerHeadEdgeY(state, i, true);
+    return edgeY === null ? null : edgeY + STAFF_Y_STEP;
+  }
+
+  #aboveStackHalfWidthPx(marks: NoteMarks | null): number {
+    return marks === null
+      ? 0
+      : Math.max(marksWidthPx(marks), ...marks.signs.map(signHeightPx)) / 2;
+  }
+
+  // The x a slur end on entry i takes: its head's centre, as the connector
+  // builder reads it off the element's box.
+  #slurAnchorX(state: VoiceRenderState, i: number): number {
+    const element = state.elements[i];
+    return (
+      (state.noteXPositions.get(i) ?? 0) +
+      NOTE_SVG_WIDTH / 2 +
+      entryCenterShiftPx(element)
+    );
+  }
+
+  // Where a slur above ends on entry i at its heads, clear of the length marks
+  // under its signs.
+  #slurAnchorAtHeads(
+    state: VoiceRenderState,
+    i: number,
+    split: ArticulationSplit | null,
+    liftPx: number
+  ): CurvePoint {
+    const headCenterY = this.#headCenterYAbove(state, i) ?? 0;
+    let y = headCenterY - SLUR_NOTEHEAD_OFFSET_PX;
+    const inside = split?.inside ?? null;
+    if (
+      inside !== null &&
+      !state.stemDirections[i] &&
+      (inside.articulation !== null || inside.stress !== null)
+    ) {
+      const topY =
+        headCenterY -
+        articulationStackDepth(
+          inside.articulation,
+          inside.stress,
+          entryScale(state.elements[i])
+        ) *
+          NOTE_SCALE -
+        liftPx;
+      y = Math.min(y, topY - SLUR_ARTICULATION_CLEARANCE_PX);
+    }
+    return { x: this.#slurAnchorX(state, i), y };
+  }
+
+  // The slurs over a voice's entries that this staff can place: each `slur`
+  // pair, open where it continues past the bar, and each `slur-group` segment
+  // touching it. `atHeads` marks a short slur that stays at the heads.
+  #predictedSlurs(state: VoiceRenderState): PredictedSlur[] {
+    const slurs: PredictedSlur[] = [];
+    const isEntry = (i: number): boolean => {
+      const name = state.elements[i].nodeName;
+      return isNoteNodeName(name) || isChordNodeName(name);
+    };
+    const open: number[] = [];
+    const voiceSide = voiceSideOf(state);
+    state.elements.forEach((element, i) => {
+      if (!isEntry(i)) {
+        return;
+      }
+      const role = (element as NoteElementType | ChordElementType).slur;
+      if (role === 'start') {
+        open.push(i);
+        return;
+      }
+      if (role !== 'end') {
+        return;
+      }
+      const start = open.pop() ?? null;
+      let atHeads = false;
+      if (start !== null) {
+        let entriesBetween = 0;
+        for (let k = start + 1; k < i; k++) {
+          entriesBetween += isEntry(k) ? 1 : 0;
+        }
+        const passesStems =
+          state.stemDirections[start] || state.stemDirections[i];
+        atHeads = slurStaysAtHeads({
+          entriesBetween,
+          signsAbove: [start, i].some(
+            (k) =>
+              ((state.elements[k] as NoteElementType | ChordElementType).marks
+                ?.signs.length ?? 0) > 0
+          ),
+          side: voiceSide ?? (passesStems ? 'below' : 'above'),
+          passesStems,
+        });
+      }
+      slurs.push({ start, end: i, atHeads, group: false });
+    });
+    for (const start of open) {
+      slurs.push({ start, end: null, atHeads: false, group: false });
+    }
+    const root: ParentNode =
+      this.closest(MUSIC_COMPOSITION) ?? this.closest(MUSIC_MEASURE) ?? this;
+    const membersByGroup = new Map<string, Element[]>();
+    state.elements.forEach((element, i) => {
+      if (!isEntry(i)) {
+        return;
+      }
+      const groupId = (element as NoteElementType | ChordElementType).slurGroup;
+      if (groupId === null) {
+        return;
+      }
+      let members = membersByGroup.get(groupId);
+      if (members === undefined) {
+        members = Array.from(
+          root.querySelectorAll<Element>('[slur-group]')
+        ).filter(
+          (member) =>
+            member.getAttribute('slur-group') === groupId &&
+            (isNoteNodeName(member.nodeName) ||
+              isChordNodeName(member.nodeName))
+        );
+        membersByGroup.set(groupId, members);
+      }
+      const at = members.indexOf(element);
+      const previous = at > 0 ? members[at - 1] : null;
+      const next = at >= 0 && at < members.length - 1 ? members[at + 1] : null;
+      if (previous !== null) {
+        const p = state.elements.indexOf(
+          previous as NoteChordOrRestElementType
+        );
+        slurs.push({
+          start: p < 0 ? null : p,
+          end: i,
+          atHeads: false,
+          group: true,
+        });
+      }
+      if (
+        next !== null &&
+        !state.elements.includes(next as NoteChordOrRestElementType)
+      ) {
+        slurs.push({ start: i, end: null, atHeads: false, group: true });
+      }
+    });
+    return slurs;
+  }
+
+  // Where each slur over entry i reaches across [x0, x1] (container Y, above):
+  // a slur ending or starting there from its anchor, one passing over it from
+  // the arc between its ends. A slur continuing past the bar is taken as
+  // level with its anchor at the bar's edge.
+  #slurReachesOver(
+    state: VoiceRenderState,
+    i: number,
+    slurs: readonly PredictedSlur[],
+    context: {
+      headAnchor: (k: number) => CurvePoint;
+      stackTops: readonly (number | null)[];
+      x0: number;
+      x1: number;
+    }
+  ): number[] {
+    const { headAnchor, stackTops, x0, x1 } = context;
+    const markedAnchor = (k: number): CurvePoint => {
+      const atHeads = headAnchor(k);
+      const stackTopY = stackTops[k];
+      return {
+        x: atHeads.x,
+        y:
+          stackTopY === null
+            ? atHeads.y
+            : Math.min(atHeads.y, stackTopY - SLUR_ARTICULATION_CLEARANCE_PX),
+      };
+    };
+    const anchorOf = (slur: PredictedSlur, k: number): CurvePoint => {
+      const own = slur.atHeads ? headAnchor(k) : markedAnchor(k);
+      if (!slur.group) {
+        return own;
+      }
+      const inner = slurs.find(
+        (other) =>
+          !other.group &&
+          ((other.start === k && slur.start === k) ||
+            (other.end === k && slur.end === k))
+      );
+      if (inner === undefined) {
+        return own;
+      }
+      const innerY = (inner.atHeads ? headAnchor(k) : markedAnchor(k)).y;
+      return { x: own.x, y: anchorYPastSharedEnd(own.y, innerY, 'above') };
+    };
+    const leftEdgeX = this.describeEndX;
+    const rightEdgeX = this.describeEndX + this.#notesAreaEndX;
+    const reaches: number[] = [];
+    for (const slur of slurs) {
+      const { start, end } = slur;
+      const covers =
+        (start === null || start <= i) && (end === null || end >= i);
+      if (!covers || (start === null && end === null)) {
+        continue;
+      }
+      const bulge = DEFAULT_BULGE_HEIGHT + (slur.group ? BULGE_STEP_PX : 0);
+      const from =
+        start === null
+          ? { x: leftEdgeX, y: anchorOf(slur, end as number).y }
+          : anchorOf(slur, start);
+      const to =
+        end === null
+          ? { x: rightEdgeX, y: anchorOf(slur, start as number).y }
+          : anchorOf(slur, end);
+      let reach = curveReachAcross(from, to, 'above', bulge, x0, x1);
+      const stackTopY = stackTops[i];
+      if (start !== i && end !== i && stackTopY !== null) {
+        reach = Math.min(reach, stackTopY - SLUR_ARTICULATION_CLEARANCE_PX);
+      }
+      reaches.push(reach);
+    }
+    return reaches;
   }
 
   // Outermost Y (container) a voice's marks reach toward one side; null with
@@ -7870,10 +8215,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         reach = Math.max(reach, sign * (tip - headCenterY));
       }
     } else {
+      const inside = this.#articulationSplit(state, i)?.inside;
       reach = Math.max(
         reach,
-        articulationStackDepth(noteOrChord.articulation, noteOrChord.stress) *
-          NOTE_SCALE
+        articulationStackDepth(
+          inside?.articulation ?? null,
+          inside?.stress ?? null
+        ) * NOTE_SCALE
       );
     }
     return headCenterY + sign * reach;

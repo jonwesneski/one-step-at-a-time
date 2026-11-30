@@ -26,6 +26,7 @@ import {
   type ResolvedBend,
 } from '../../rules/glissandoRules';
 import { GraceNoteDescriptor } from '../../rules/graceRules';
+import { splitArticulationForSigns } from '../../rules/markStackRules';
 import { isHeadless } from '../../rules/noteheadRules';
 import {
   durationToBase,
@@ -301,6 +302,13 @@ export const createChordSvg = ({
     base,
     noFlags
   );
+  const articulationSplit = splitArticulationForSigns({
+    articulation: articulation ?? null,
+    stress: stress ?? null,
+    marks,
+    articulationAbove: !stemUp && articulationStemAnchorBeamLevels === null,
+  });
+  const ownArticulation = articulationSplit.inside;
   // Outermost ink (px) above the chord, for a standalone label.
   let inkTopY =
     topHeadCenterY -
@@ -310,7 +318,12 @@ export const createChordSvg = ({
     inkTopY = Math.min(
       inkTopY,
       topHeadCenterY -
-        articulationStackDepth(articulation, stress, scale) * NOTE_SCALE
+        articulationStackDepth(
+          ownArticulation.articulation,
+          ownArticulation.stress,
+          scale
+        ) *
+          NOTE_SCALE
     );
   }
   // A breath mark sits beside the stem, clear of whatever is above the heads.
@@ -333,7 +346,12 @@ export const createChordSvg = ({
     inkBottomY = Math.max(
       inkBottomY,
       bottomHeadCenterY +
-        articulationStackDepth(articulation, stress, scale) * NOTE_SCALE
+        articulationStackDepth(
+          ownArticulation.articulation,
+          ownArticulation.stress,
+          scale
+        ) *
+          NOTE_SCALE
     );
   } else if (!stemless && !noStem) {
     inkBottomY = Math.max(inkBottomY, stemOuterY);
@@ -405,7 +423,13 @@ export const createChordSvg = ({
       toLocal(markPlacement?.aboveBottomY) ??
         Math.min(inkTopY, topHeadCenterY - headReach) - SIGN_GAP_PX,
       toLocal(markPlacement?.belowTopY) ??
-        Math.max(inkBottomY, bottomHeadCenterY + headReach) + SIGN_GAP_PX
+        Math.max(inkBottomY, bottomHeadCenterY + headReach) + SIGN_GAP_PX,
+      {
+        split: articulationSplit,
+        scale,
+        unitPx: NOTE_SCALE,
+        fermataBottomY: toLocal(markPlacement?.fermataBottomY),
+      }
     );
     inkTopY = Math.min(inkTopY, reach.topY ?? inkTopY);
     inkBottomY = Math.max(inkBottomY, reach.bottomY ?? inkBottomY);
@@ -798,8 +822,7 @@ export const createChordSvg = ({
     scale
   );
   const articulationMarks = createArticulationMarks({
-    articulation,
-    stress,
+    ...ownArticulation,
     stemUp,
     noteHeadCenterX,
     noteHeadCenterY:

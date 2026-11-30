@@ -34,6 +34,7 @@ import {
 import {
   GLISSANDO_GAP_PX,
   GLISSANDO_OFF_LINE_PX,
+  NESTED_SLUR_END_STEP_PX,
   SLUR_ARTICULATION_CLEARANCE_PX,
   SLUR_NOTE_CLEARANCE_PX,
   SLUR_OBSTACLE_CLEARANCE_PX,
@@ -285,6 +286,41 @@ describe('collectConnectorPairs', () => {
     (console.warn as jest.Mock).mock.calls.filter(([message]) =>
       String(message).includes('breath-mark under a slur')
     );
+
+  it('nests a one-staff slur-group outside the slurs it spans', () => {
+    const measure = document.createElement(MUSIC_MEASURE);
+    const staff = document.createElement(MUSIC_STAFF);
+    const first = makeNote({ slur: 'start', 'slur-group': 'p' });
+    const second = makeNote({ slur: 'end' });
+    const third = makeNote({ 'slur-group': 'p' });
+    staff.append(first, second, third);
+    measure.append(staff);
+
+    const { pairs } = collectConnectorPairs(measure);
+    const phrase = pairs.find((pair) => pair.phrase);
+    const inner = pairs.find((pair) => pair.kind === 'slur' && !pair.phrase);
+    expect(inner?.nestingLevel).toBe(0);
+    expect(phrase?.nestingLevel).toBe(1);
+    expect(phrase?.start).toBe(first);
+    expect(phrase?.end).toBe(third);
+  });
+
+  it('leaves a slur-group over another staff unnested', () => {
+    const measure = document.createElement(MUSIC_MEASURE);
+    const upper = document.createElement(MUSIC_STAFF);
+    const lower = document.createElement(MUSIC_STAFF);
+    upper.append(
+      makeNote({ slur: 'start', 'slur-group': 'p' }),
+      makeNote({ slur: 'end' })
+    );
+    lower.append(makeNote({ 'slur-group': 'p' }));
+    measure.append(upper, lower);
+
+    const phrase = collectConnectorPairs(measure).pairs.find(
+      (pair) => pair.phrase
+    );
+    expect(phrase?.nestingLevel).toBe(0);
+  });
 
   it('pairs connectors and warns once about a breath mark a slur carries on past', () => {
     const root = document.createElement('div');
@@ -2109,6 +2145,127 @@ describe('buildConnectorSvgs', () => {
         svgs[1].querySelector('path')!.getAttribute('d')!
       );
       expect(secondPath.cy).toBeCloseTo(alone.cy, 5);
+    });
+
+    describe('beside signs', () => {
+      const addInk = (
+        note: Element,
+        className: string,
+        rect: { left: number; top: number; right: number; bottom: number }
+      ): void => {
+        const ink = document.createElement('div');
+        ink.classList.add(className);
+        jest.spyOn(ink, 'getBoundingClientRect').mockReturnValue({
+          ...rect,
+          width: rect.right - rect.left,
+          height: rect.bottom - rect.top,
+          x: rect.left,
+          y: rect.top,
+          toJSON: () => ({}),
+        } as DOMRect);
+        note.shadowRoot!.appendChild(ink);
+      };
+      const withSigns = (note: NoteElementType): void => {
+        Object.defineProperty(note, 'marks', {
+          get: () => ({
+            signs: ['circle'],
+            fingering: null,
+            fingeringBelow: false,
+            fingeringRef: null,
+          }),
+          configurable: true,
+        });
+      };
+      // A sign over the note, where an ordinary slur end would land.
+      const signOver = (note: NoteElementType, plainY: number): void => {
+        const left = note.getBoundingClientRect().left;
+        withSigns(note);
+        addInk(note, 'signs', {
+          left: left + 6,
+          right: left + 14,
+          top: plainY - 8,
+          bottom: plainY + 2,
+        });
+      };
+      const row = (lefts: number[]) => {
+        const notes = lefts.map((left) =>
+          makeLayoutNote({ stemUp: false, left })
+        );
+        document.createElement(MUSIC_STAFF).append(...notes);
+        return notes;
+      };
+
+      it('keeps a slur between neighbours at the heads, under their signs', () => {
+        const [start, end] = row([50, 150]);
+        const pair = slurBetween(start, end);
+        const plain = drawOne(pair);
+        signOver(start, plain.fromY);
+        const signed = drawOne(pair);
+        expect(signed.fromY).toBeCloseTo(plain.fromY, 5);
+        expect(signed.toY).toBeCloseTo(plain.toY, 5);
+      });
+
+      it('still clears the length marks under the signs', () => {
+        const [start, end] = row([50, 150]);
+        const pair = slurBetween(start, end);
+        const plain = drawOne(pair);
+        signOver(start, plain.fromY - 10);
+        addMarks(start, {
+          left: 52,
+          right: 68,
+          top: plain.fromY - 5,
+          bottom: plain.fromY + 2,
+        });
+        expect(drawOne(pair).fromY).toBeCloseTo(
+          plain.fromY - 5 - SLUR_ARTICULATION_CLEARANCE_PX,
+          5
+        );
+      });
+
+      it('encloses the signs once an entry stands between its ends', () => {
+        const [start, , end] = row([50, 150, 250]);
+        const pair = slurBetween(start, end);
+        const plain = drawOne(pair);
+        signOver(start, plain.fromY);
+        expect(drawOne(pair).fromY).toBeLessThan(plain.fromY - 8);
+      });
+
+      it('passes under a fermata on top of the marks', () => {
+        const [start, end] = row([50, 150]);
+        const pair = slurBetween(start, end);
+        const plain = drawOne(pair);
+        addInk(end, 'fermata-outside', {
+          left: 152,
+          right: 168,
+          top: plain.toY - 8,
+          bottom: plain.toY + 2,
+        });
+        expect(drawOne(pair).toY).toBeCloseTo(plain.toY, 5);
+      });
+
+      it('ends an outer slur past the inner one ending on the same note', () => {
+        const [first, second, third] = row([50, 150, 250]);
+        const inner = slurBetween(second, third);
+        const outer: ConnectorPair = {
+          ...slurBetween(first, third),
+          nestingLevel: 1,
+          phrase: true,
+        };
+        const [innerSvg, outerSvg] = buildConnectorSvgs([outer, inner], {
+          rootRect,
+          rowLeftOf: () => 0,
+        });
+        const innerPath = parsePath(
+          innerSvg.querySelector('path')!.getAttribute('d')!
+        );
+        const outerPath = parsePath(
+          outerSvg.querySelector('path')!.getAttribute('d')!
+        );
+        expect(outerPath.toY).toBeCloseTo(
+          innerPath.toY - NESTED_SLUR_END_STEP_PX,
+          5
+        );
+      });
     });
 
     describe('over the notes it spans', () => {

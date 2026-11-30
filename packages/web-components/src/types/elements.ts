@@ -90,13 +90,15 @@ export type GraceQuarterTonesType = (QuarterTone | null)[] | string | null;
 /**
  * Where a staff puts a note's or chord's marks (signs, fingering): the bottom
  * edge of the stack above and the top edge of the diagram below, in staff Y
- * (null with none there), and how far (px) an articulation above the head
- * moves up to stand under the stack.
+ * (null with none there), how far (px) an articulation above the head moves
+ * up to stand under the stack, and the bottom edge of a fermata on top of the
+ * stack (staff Y; null without one).
  */
 export type MarkPlacement = {
   aboveBottomY: number | null;
   articulationLiftPx: number;
   belowTopY: number | null;
+  fermataBottomY: number | null;
 };
 
 export type UnisonPart = {

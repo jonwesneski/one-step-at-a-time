@@ -3,6 +3,7 @@ import { isOnStaffLine } from '../rules/augmentationDotRules';
 import { breathMarkIndicesInsideSlurs } from '../rules/breathMarkRules';
 import {
   anchorYClearOfRects,
+  anchorYPastSharedEnd,
   arcEncloses,
   arcObstacleRects,
   computeNestingLevels,
@@ -25,6 +26,7 @@ import {
   segmentIntersectsRect,
   sliceConvexPolygon,
   slurAnchorKind,
+  slurStaysAtHeads,
   SlurStem,
   untiltedStemEndY,
   voiceCurveSide,
@@ -194,6 +196,8 @@ export type ConnectorPair = {
   label?: string;
   /** A tie or slur whose start element sets a dotted `tie-style` / `slur-style`. */
   dotted?: boolean;
+  /** A `slur-group` segment. */
+  phrase?: boolean;
 };
 
 export const collectNoteLikeElements = (
@@ -365,6 +369,7 @@ export const collectPhraseSlurPairs = (root: ParentNode): ConnectorPair[] => {
         end,
         nestingLevel: 0,
         dotted: isDottedSlur(start),
+        phrase: true,
       });
     }
   }
@@ -385,9 +390,44 @@ export const collectConnectorPairs = (
     ...collectArpeggioTiePairs(root),
     ...collectPhraseSlurPairs(root),
   ];
+  nestPhraseSlurs(pairs);
   warnBreathMarksInsideSlurs(byVoice, pairs);
   return { noteLikeElements, pairs };
 };
+
+const atOrBefore = (a: Element, b: Element): boolean =>
+  a === b ||
+  (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+// A `slur-group` segment on one staff is the outer slur over every ordinary
+// slur there that starts and ends within it, ends shared, so it is drawn after
+// them and keeps outside them.
+function nestPhraseSlurs(pairs: readonly ConnectorPair[]): void {
+  const slurs = pairs.filter((pair) => pair.kind === 'slur' && !pair.phrase);
+  for (const pair of pairs) {
+    if (!pair.phrase) {
+      continue;
+    }
+    const start = stemSourceOf(pair.start);
+    const end = stemSourceOf(pair.end);
+    const staffIndex = staffIndexOf(start);
+    if (staffIndexOf(end) !== staffIndex) {
+      continue;
+    }
+    const levels = slurs
+      .filter((slur) => {
+        const slurStart = stemSourceOf(slur.start);
+        const slurEnd = stemSourceOf(slur.end);
+        return (
+          staffIndexOf(slurStart) === staffIndex &&
+          atOrBefore(start, slurStart) &&
+          atOrBefore(slurEnd, end)
+        );
+      })
+      .map((slur) => slur.nestingLevel);
+    pair.nestingLevel = levels.length === 0 ? 0 : 1 + Math.max(...levels);
+  }
+}
 
 const breathMarkOf = (note: NoteLikeElementType): BreathMark | null =>
   isChordNodeName(note.parentElement?.tagName ?? '')
@@ -1047,14 +1087,18 @@ const shadowRects = (
     .map((rect) => toRootSpace(rect, rootRect));
 
 // Root-space rects of an entry's articulation marks, signs and fingering, its
-// grace notes' included.
+// grace notes' included; with `atHeads`, only the length marks under its
+// signs. A fermata on top of the marks is never one: slurs pass under it.
 const articulationRectsOf = (
   note: NoteLikeElementType,
-  rootRect: DOMRect
+  rootRect: DOMRect,
+  atHeads = false
 ): ObstacleRect[] =>
   shadowRects(
     stemSourceOf(note),
-    '.articulations, .signs, .fingering, .fingering-ref',
+    atHeads
+      ? '.articulations'
+      : '.articulations, .articulations-outside, .signs, .fingering, .fingering-ref',
     rootRect
   );
 
@@ -1071,21 +1115,31 @@ const noteInkRectsOf = (
     rootRect
   );
 
-// A slur encloses the marks on its own endpoints.
+// A slur encloses the marks on its own endpoints, or with `atHeads` only the
+// length marks under its signs.
 const clearOwnArticulations = (
   note: NoteLikeElementType,
   anchor: Anchor,
   side: CurveBulge,
-  rootRect: DOMRect
+  rootRect: DOMRect,
+  atHeads = false
 ): Anchor => ({
   ...anchor,
   y: anchorYClearOfRects(
     anchor,
     side,
-    articulationRectsOf(note, rootRect),
+    articulationRectsOf(note, rootRect, atHeads),
     SLUR_ARTICULATION_CLEARANCE_PX
   ),
 });
+
+const hasSignsAbove = (note: NoteLikeElementType): boolean =>
+  ((stemSourceOf(note) as unknown as NoteElementType).marks?.signs.length ??
+    0) > 0;
+
+const sameStaffElement = (pair: ConnectorPair): boolean =>
+  stemSourceOf(pair.start).closest(STAFF_TAGS) ===
+  stemSourceOf(pair.end).closest(STAFF_TAGS);
 
 const SLUR_ENTRY_SELECTOR = `${loneNoteSelector()}, ${CHORD_TAGS}`;
 
@@ -2036,6 +2090,9 @@ type DrawnSlur = {
   rowTop: number;
   /** Every note and chord it covers. */
   entries: readonly Element[];
+  /** The notes this arc's own ends sit on; null where it runs to a row edge. */
+  startNote: Element | null;
+  endNote: Element | null;
 };
 
 export const buildConnectorSvgs = (
@@ -2136,6 +2193,16 @@ export const buildConnectorSvgs = (
         : tieBulgeOf(pair.end, voiceSide);
     const style = pair.kind === 'slide' ? 'straight' : 'smooth';
     const label = CONNECTOR_LABELS[pair.kind];
+    const atHeads =
+      isStaffSlur &&
+      !pair.phrase &&
+      sameStaffElement(pair) &&
+      slurStaysAtHeads({
+        entriesBetween: covered.length - 2,
+        signsAbove: hasSignsAbove(pair.start) || hasSignsAbove(pair.end),
+        side: startBulge,
+        passesStems,
+      });
 
     // Laissez-vibrer: an open-ended tie curving forward off the notehead.
     if (pair.laissezVibrer) {
@@ -2392,7 +2459,7 @@ export const buildConnectorSvgs = (
         forceStemEnd || obscured
           ? computeStemEndAnchor(note, rootRect) ?? notehead
           : notehead;
-      return clearOwnArticulations(note, anchor, bulge, rootRect);
+      return clearOwnArticulations(note, anchor, bulge, rootRect, atHeads);
     };
 
     // The end of a slur over mixed stems, which may be on its note's stem side.
@@ -2515,11 +2582,14 @@ export const buildConnectorSvgs = (
         baseBulgeHeight + SLUR_MAX_EXTRA_BULGE_PX,
         beamRects
       );
+    const startNote = covered[0] ?? null;
+    const endNote = covered[covered.length - 1] ?? null;
     const recordSlur = (
       from: Anchor,
       to: Anchor,
       side: CurveBulge,
-      shape: EnclosingArc
+      shape: EnclosingArc,
+      ends: { start: boolean; end: boolean }
     ): void => {
       if (pair.kind === 'slur') {
         drawnSlurs.push({
@@ -2527,6 +2597,8 @@ export const buildConnectorSvgs = (
           staffIndex: pairStaffIndex,
           rowTop: from.rowTop,
           entries: covered,
+          startNote: ends.start ? startNote : null,
+          endNote: ends.end ? endNote : null,
         });
       }
     };
@@ -2546,6 +2618,33 @@ export const buildConnectorSvgs = (
         endAnchor = besideHead(pair.end, endAnchor, voiceSide, false, rootRect);
       }
       startAnchor = { ...startAnchor, x: Math.max(startAnchor.x, nudgedX) };
+    }
+    // An outer slur ending where an inner one ends keeps past its end.
+    if (isStaffSlur) {
+      for (const drawn of drawnSlurs) {
+        if (
+          drawn.staffIndex !== pairStaffIndex ||
+          drawn.arc.side !== startBulge
+        ) {
+          continue;
+        }
+        if (startNote !== null && drawn.startNote === startNote) {
+          startAnchor = {
+            ...startAnchor,
+            y: anchorYPastSharedEnd(
+              startAnchor.y,
+              drawn.arc.from.y,
+              startBulge
+            ),
+          };
+        }
+        if (endNote !== null && drawn.endNote === endNote) {
+          endAnchor = {
+            ...endAnchor,
+            y: anchorYPastSharedEnd(endAnchor.y, drawn.arc.to.y, endBulge),
+          };
+        }
+      }
     }
 
     if (sameRow(startAnchor, endAnchor)) {
@@ -2584,7 +2683,8 @@ export const buildConnectorSvgs = (
         startAnchor,
         endAnchor,
         startBulge,
-        enclosing ?? { bulgeHeight: beamClearingBulge ?? baseBulgeHeight }
+        enclosing ?? { bulgeHeight: beamClearingBulge ?? baseBulgeHeight },
+        { start: true, end: true }
       );
       continue;
     }
@@ -2632,13 +2732,15 @@ export const buildConnectorSvgs = (
       startAnchor,
       startRowEnd,
       startBulge,
-      startHalf ?? { bulgeHeight: rowBaseBulge }
+      startHalf ?? { bulgeHeight: rowBaseBulge },
+      { start: true, end: false }
     );
     recordSlur(
       endRowStart,
       endAnchor,
       endBulge,
-      endHalf ?? { bulgeHeight: rowBaseBulge }
+      endHalf ?? { bulgeHeight: rowBaseBulge },
+      { start: false, end: true }
     );
   }
 

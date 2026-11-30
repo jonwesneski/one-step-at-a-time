@@ -16,7 +16,11 @@ import {
   buildGraceNoteDescriptors,
   GraceNoteDescriptor,
 } from '../rules/graceRules';
-import { resolveNoteMarks, type NoteMarks } from '../rules/markStackRules';
+import {
+  markPlacementEquals,
+  resolveNoteMarks,
+  type NoteMarks,
+} from '../rules/markStackRules';
 import {
   graceNoteheadWarning,
   isHeadless,
@@ -500,11 +504,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
     const current = this.#markPlacement;
     if (
       v === current ||
-      (v !== null &&
-        current !== null &&
-        v.aboveBottomY === current.aboveBottomY &&
-        v.articulationLiftPx === current.articulationLiftPx &&
-        v.belowTopY === current.belowTopY)
+      (v !== null && current !== null && markPlacementEquals(v, current))
     ) {
       return;
     }

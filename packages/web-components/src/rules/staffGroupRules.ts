@@ -1,6 +1,7 @@
 import { StaffGroupType } from '../types/theory';
 import {
   STAFF_LABEL_FONT_SIZE,
+  STAFF_LABEL_LINE_HEIGHT_PX,
   STAFF_LABEL_WIDTH_PX,
 } from '../utils/notationDimensions';
 import { estimateTextWidthPx } from './techniqueTextRules';
@@ -127,12 +128,30 @@ export function resolveStaffGroups(
   return { groups, warnings };
 }
 
+/** A staff label's lines: `|` starts a new one. */
+export const staffLabelLines = (label: string): string[] => label.split('|');
+
 /**
  * Width (px) of the column the staff labels of a system share: the widest
- * label's estimated width, never less than `STAFF_LABEL_WIDTH_PX`.
+ * line's estimated width, never less than `STAFF_LABEL_WIDTH_PX`.
  */
 export const staffLabelWidthPx = (labels: readonly string[]): number =>
   Math.max(
     STAFF_LABEL_WIDTH_PX,
-    ...labels.map((label) => estimateTextWidthPx(label, STAFF_LABEL_FONT_SIZE))
+    ...labels
+      .flatMap(staffLabelLines)
+      .map((line) => estimateTextWidthPx(line, STAFF_LABEL_FONT_SIZE))
   );
+
+/**
+ * How far (px) a label centred on its stave reaches past it on each side; 0
+ * when it fits within the stave's height.
+ */
+export const staffLabelOverhangPx = (
+  label: string,
+  staveHeightPx: number
+): number =>
+  Math.max(
+    0,
+    staffLabelLines(label).length * STAFF_LABEL_LINE_HEIGHT_PX - staveHeightPx
+  ) / 2;

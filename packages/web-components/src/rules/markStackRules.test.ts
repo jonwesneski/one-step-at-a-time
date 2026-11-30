@@ -1,4 +1,5 @@
 import {
+  CURVE_MID_THICKNESS_PX,
   SIGN_GAP_PX,
   SIGN_STAFF_CLEARANCE_PX,
 } from '../utils/notationDimensions';
@@ -8,9 +9,11 @@ import {
   aboveStackPlacement,
   belowMarksHeightPx,
   belowStackTopY,
+  fermataBottomY,
   levelStackRows,
   marksWidthPx,
   resolveNoteMarks,
+  splitArticulationForSigns,
   stackCenterOffsets,
   stackHeightPx,
 } from './markStackRules';
@@ -133,5 +136,120 @@ describe('levelStackRows', () => {
       null,
       150,
     ]);
+  });
+});
+
+describe('splitArticulationForSigns', () => {
+  const signs = resolveNoteMarks({
+    sign: ['plus'],
+    fingering: null,
+    fingeringDirection: 'vertical',
+    fingeringPlacement: 'above',
+    fingeringRef: null,
+  });
+  const reference = resolveNoteMarks({
+    sign: null,
+    fingering: null,
+    fingeringDirection: 'vertical',
+    fingeringPlacement: 'above',
+    fingeringRef: '3',
+  });
+  const split = (
+    articulation: Parameters<
+      typeof splitArticulationForSigns
+    >[0]['articulation'],
+    marks = signs,
+    stress: 'stressed' | null = null
+  ) =>
+    splitArticulationForSigns({
+      articulation,
+      stress,
+      marks,
+      articulationAbove: true,
+    });
+
+  it.each([
+    ['staccato', 'staccato', null],
+    ['staccatissimo', 'staccatissimo', null],
+    ['tenuto', 'tenuto', null],
+    ['portato', 'portato', null],
+    ['tenuto-staccatissimo', 'tenuto-staccatissimo', null],
+    ['accent', null, 'accent'],
+    ['marcato', null, 'marcato'],
+    ['accent-staccato', 'staccato', 'accent'],
+    ['accent-staccatissimo', 'staccatissimo', 'accent'],
+    ['accent-tenuto', 'tenuto', 'accent'],
+    ['accent-portato', 'portato', 'accent'],
+    ['accent-tenuto-staccatissimo', 'tenuto-staccatissimo', 'accent'],
+    ['marcato-staccato', 'staccato', 'marcato'],
+    ['marcato-staccatissimo', 'staccatissimo', 'marcato'],
+    ['marcato-tenuto', 'tenuto', 'marcato'],
+    ['marcato-portato', 'portato', 'marcato'],
+    ['marcato-tenuto-staccatissimo', 'tenuto-staccatissimo', 'marcato'],
+  ] as const)(
+    'keeps the length marks of %s inside the signs, a stress mark outside',
+    (articulation, inside, outside) => {
+      const result = split(articulation);
+      expect(result.inside.articulation).toBe(inside);
+      expect(result.outside.articulation).toBe(outside);
+      expect(result.fermata).toBe(false);
+    }
+  );
+
+  it.each([
+    ['fermata', null, null],
+    ['accent-fermata', null, 'accent'],
+    ['marcato-fermata', null, 'marcato'],
+  ] as const)(
+    'puts the fermata of %s on top of the stack',
+    (articulation, inside, outside) => {
+      const result = split(articulation);
+      expect(result.inside.articulation).toBe(inside);
+      expect(result.outside.articulation).toBe(outside);
+      expect(result.fermata).toBe(true);
+    }
+  );
+
+  it('moves a stress mark outside the signs with the accent', () => {
+    const result = split(null, signs, 'stressed');
+    expect(result.inside.stress).toBeNull();
+    expect(result.outside.stress).toBe('stressed');
+  });
+
+  it('lifts a fermata over a fingering reference but leaves an accent under it', () => {
+    const result = split('accent-fermata', reference);
+    expect(result.inside.articulation).toBe('accent');
+    expect(result.outside.articulation).toBeNull();
+    expect(result.fermata).toBe(true);
+  });
+
+  it('splits nothing without marks above or below the head', () => {
+    expect(split('accent-fermata', null).inside.articulation).toBe(
+      'accent-fermata'
+    );
+    const below = splitArticulationForSigns({
+      articulation: 'accent-fermata',
+      stress: null,
+      marks: signs,
+      articulationAbove: false,
+    });
+    expect(below.inside.articulation).toBe('accent-fermata');
+    expect(below.fermata).toBe(false);
+  });
+
+  it('stacks tenuto, then plus, then accent', () => {
+    expect(aboveMarkHeightsPx(signs!, 7)).toEqual([signHeightPx('plus'), 7]);
+  });
+});
+
+describe('fermataBottomY', () => {
+  it('sits a gap above the stack', () => {
+    expect(fermataBottomY(100, [])).toBe(100 - SIGN_GAP_PX);
+  });
+
+  it('rises over a slur reaching higher than the stack', () => {
+    expect(fermataBottomY(100, [80, 120])).toBeCloseTo(
+      80 - CURVE_MID_THICKNESS_PX / 2 - SIGN_GAP_PX
+    );
   });
 });

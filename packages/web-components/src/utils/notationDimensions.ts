@@ -531,6 +531,13 @@ export const SLUR_ARTICULATION_CLEARANCE_PX = STAFF_LINE_SPACING * 0.4;
 export const SLUR_NESTED_CLEARANCE_PX = STAFF_LINE_SPACING * 0.3;
 
 /**
+ * How far (px) past the inner slur's end an outer slur ending on the same
+ * note ends, so the two never meet.
+ * = 1 × STAFF_LINE_SPACING
+ */
+export const NESTED_SLUR_END_STEP_PX = STAFF_LINE_SPACING;
+
+/**
  * How far (px) beside a stem, and short of its end, a slur's own end sits on
  * the stem side of a note.
  * = 0.6 and 0.5 × STAFF_LINE_SPACING
@@ -1388,6 +1395,12 @@ export const STAFF_LABEL_LEFT_MARGIN_PX = STAFF_LINE_SPACING * 0.5;
  * "Piano I". Starting value — tune visually in Storybook.
  */
 export const STAFF_LABEL_WIDTH_PX = STAFF_LINE_SPACING * 5;
+
+/**
+ * Line height (px) of a staff label broken into lines with `|`.
+ * = 1.2 × STAFF_LABEL_FONT_SIZE
+ */
+export const STAFF_LABEL_LINE_HEIGHT_PX = STAFF_LABEL_FONT_SIZE * 1.2;
 
 // ─── Measure number ─────────────────────────────────────────────────────────
 

@@ -1,5 +1,6 @@
 import type { ConnectorRole } from '../types/elements';
 import type { SlurStyle } from '../types/theory';
+import { NESTED_SLUR_END_STEP_PX } from '../utils/notationDimensions';
 
 export type CurveSide = 'above' | 'below';
 
@@ -18,6 +19,69 @@ export const oppositeSide = (side: CurveSide): CurveSide =>
   side === 'above' ? 'below' : 'above';
 
 // ─── Same-staff ties and slurs ───────────────────────────────────────────────
+
+/**
+ * True for a same-staff slur that stays at the heads under its notes' signs:
+ * on the heads' side above the stave (`side` above, no stems in its way), with
+ * no entry between its ends, and signs above at least one end. A longer slur
+ * encloses the signs.
+ */
+export function slurStaysAtHeads({
+  entriesBetween,
+  signsAbove,
+  side,
+  passesStems,
+}: {
+  entriesBetween: number;
+  signsAbove: boolean;
+  side: CurveSide;
+  passesStems: boolean;
+}): boolean {
+  return entriesBetween === 0 && signsAbove && side === 'above' && !passesStems;
+}
+
+/**
+ * Y of a slur's end on a note where an inner slur already ends in the same
+ * direction: its own anchor, or past the inner slur's end on `side`.
+ */
+export const anchorYPastSharedEnd = (
+  y: number,
+  innerY: number,
+  side: CurveSide
+): number =>
+  side === 'above'
+    ? Math.min(y, innerY - NESTED_SLUR_END_STEP_PX)
+    : Math.max(y, innerY + NESTED_SLUR_END_STEP_PX);
+
+/**
+ * The outermost y a quadratic curve reaches over [x0, x1]; outside its span
+ * an end counts as its own y.
+ */
+export function curveReachAcross(
+  from: CurvePoint,
+  to: CurvePoint,
+  side: CurveSide,
+  bulgeHeight: number,
+  x0: number,
+  x1: number
+): number {
+  const left = Math.max(x0, Math.min(from.x, to.x));
+  const right = Math.min(x1, Math.max(from.x, to.x));
+  const ys: number[] = [];
+  if (left > right) {
+    ys.push(Math.abs(x0 - from.x) < Math.abs(x0 - to.x) ? from.y : to.y);
+  } else {
+    const samples = 8;
+    for (let k = 0; k <= samples; k++) {
+      const x = left + ((right - left) * k) / samples;
+      ys.push(
+        quadraticCurveYAtX(from, to, side, bulgeHeight, x) ??
+          (Math.abs(x - from.x) <= Math.abs(x - to.x) ? from.y : to.y)
+      );
+    }
+  }
+  return side === 'above' ? Math.min(...ys) : Math.max(...ys);
+}
 
 /** Ties and same-staff slurs curve away from the stem; tab has no stems. */
 export function pickStemSide({

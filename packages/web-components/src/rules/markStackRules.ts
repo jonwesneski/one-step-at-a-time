@@ -1,9 +1,13 @@
+import type { MarkPlacement } from '../types/elements';
 import type {
+  ArticulationType,
   FingeringDirection,
   NoteSign,
+  StressType,
   TextPlacement,
 } from '../types/theory';
 import {
+  CURVE_MID_THICKNESS_PX,
   SIGN_GAP_PX,
   SIGN_LEVEL_TOLERANCE_PX,
   SIGN_STAFF_CLEARANCE_PX,
@@ -70,12 +74,17 @@ export function resolveNoteMarks(input: {
 }
 
 /**
- * The items above a note, nearest it first: its signs, then a fingering
+ * The items above a note, nearest it first: its signs, then the stress marks
+ * moved outside them (`outsideHeightPx`, 0 with none), then a fingering
  * diagram, then the circled fingering reference.
  */
-export function aboveMarkHeightsPx(marks: NoteMarks): number[] {
+export function aboveMarkHeightsPx(
+  marks: NoteMarks,
+  outsideHeightPx = 0
+): number[] {
   return [
     ...marks.signs.map(signHeightPx),
+    ...(outsideHeightPx > 0 ? [outsideHeightPx] : []),
     ...(marks.fingering === null || marks.fingeringBelow
       ? []
       : [marks.fingering.height]),
@@ -88,6 +97,105 @@ export function aboveMarkHeightsPx(marks: NoteMarks): number[] {
 /** Height (px) of the diagram below a note; 0 with none. */
 export const belowMarksHeightPx = (marks: NoteMarks): number =>
   marks.fingering !== null && marks.fingeringBelow ? marks.fingering.height : 0;
+
+/** An articulation and stress, either of which may be absent. */
+export type ArticulationPart = {
+  articulation: ArticulationType | null;
+  stress: StressType | null;
+};
+
+/**
+ * Where an articulation above the head goes beside a note's marks: length
+ * marks stay `inside`, nearest the head; accents, marcatos and stress marks go
+ * `outside` the signs; a fermata goes on top of everything.
+ */
+export type ArticulationSplit = {
+  inside: ArticulationPart;
+  outside: ArticulationPart;
+  fermata: boolean;
+};
+
+const ACCENT_PREFIXES = ['accent', 'marcato'] as const;
+
+/**
+ * Splits an articulation drawn above the head (`articulationAbove`) around the
+ * note's marks. Stress marks leave only for signs; a fermata leaves for any
+ * stack above. Below the head, or with nothing to stand outside, it stays
+ * whole.
+ */
+export function splitArticulationForSigns({
+  articulation,
+  stress,
+  marks,
+  articulationAbove,
+}: ArticulationPart & {
+  marks: NoteMarks | null;
+  articulationAbove: boolean;
+}): ArticulationSplit {
+  const whole: ArticulationSplit = {
+    inside: { articulation, stress },
+    outside: { articulation: null, stress: null },
+    fermata: false,
+  };
+  if (!articulationAbove || marks === null) {
+    return whole;
+  }
+  const hasSigns = marks.signs.length > 0;
+  const hasStack = aboveMarkHeightsPx(marks).length > 0;
+  const accent =
+    ACCENT_PREFIXES.find(
+      (prefix) =>
+        articulation === prefix || articulation?.startsWith(`${prefix}-`)
+    ) ?? null;
+  const rest =
+    articulation === null
+      ? null
+      : accent === null
+      ? articulation
+      : articulation.slice(accent.length + 1) || null;
+  const fermata = hasStack && rest === 'fermata';
+  const accentOutside = hasSigns && accent !== null;
+  const length = fermata ? null : rest;
+  const insideAccent = accentOutside ? null : accent;
+  const inside =
+    insideAccent !== null && length !== null
+      ? `${insideAccent}-${length}`
+      : insideAccent ?? length;
+  return {
+    inside: {
+      articulation: inside as ArticulationType | null,
+      stress: hasSigns ? null : stress,
+    },
+    outside: {
+      articulation: accentOutside ? accent : null,
+      stress: hasSigns ? stress : null,
+    },
+    fermata,
+  };
+}
+
+/**
+ * Y of a fermata's bottom edge over a note's marks (Y grows downward): a gap
+ * above the stack's top and above every slur's spine there (`slurYs`, each
+ * already the curve's highest point across the fermata's width).
+ */
+export const fermataBottomY = (
+  stackTopY: number,
+  slurYs: readonly number[]
+): number =>
+  Math.min(
+    stackTopY - SIGN_GAP_PX,
+    ...slurYs.map((y) => y - CURVE_MID_THICKNESS_PX / 2 - SIGN_GAP_PX)
+  );
+
+export const markPlacementEquals = (
+  a: MarkPlacement,
+  b: MarkPlacement
+): boolean =>
+  a.aboveBottomY === b.aboveBottomY &&
+  a.articulationLiftPx === b.articulationLiftPx &&
+  a.belowTopY === b.belowTopY &&
+  a.fermataBottomY === b.fermataBottomY;
 
 /** Width (px) of a note's widest mark, centred on its head. */
 export const marksWidthPx = (marks: NoteMarks): number =>

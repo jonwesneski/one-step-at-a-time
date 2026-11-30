@@ -3573,6 +3573,42 @@ describe('signs', () => {
     expect(centerY(plus)).toBeLessThan(centerY(circle));
   });
 
+  it('draws an accent over its plus and a fermata on top, standalone', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.stemUp = false;
+    note.setAttribute('articulation', 'accent-fermata');
+    note.setAttribute('sign', 'plus');
+    document.body.appendChild(note);
+    const root = note.shadowRoot!;
+    const bottomOf = (selector: string) =>
+      Number(
+        root
+          .querySelector(selector)!
+          .getAttribute('transform')!
+          .match(/^translate\(\S+ (\S+)\)/)![1]
+      );
+    const plusY = Number(
+      root.querySelector('.signs .sign line:last-child')!.getAttribute('y1')
+    );
+    expect(root.querySelector('.articulations')).toBeNull();
+    expect(root.querySelector('.articulations-outside .accent')).not.toBeNull();
+    expect(bottomOf('.articulations-outside')).toBeLessThan(plusY);
+    expect(bottomOf('.fermata-outside')).toBeLessThan(
+      bottomOf('.articulations-outside')
+    );
+  });
+
+  it('keeps its articulation under the head when its stem is up', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('articulation', 'accent');
+    note.setAttribute('sign', 'plus');
+    document.body.appendChild(note);
+    expect(
+      note.shadowRoot!.querySelector('.articulations .accent')
+    ).not.toBeNull();
+    expect(note.shadowRoot!.querySelector('.articulations-outside')).toBeNull();
+  });
+
   it('warns about unknown entries and about a sign on a chord’s note', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const note = document.createElement(MUSIC_NOTE) as NoteElementType;
@@ -3618,6 +3654,7 @@ describe('signs', () => {
       aboveBottomY: note.staffY! - 40,
       articulationLiftPx: 12,
       belowTopY: null,
+      fermataBottomY: null,
     };
     const after = note
       .shadowRoot!.querySelector('.articulations line')!

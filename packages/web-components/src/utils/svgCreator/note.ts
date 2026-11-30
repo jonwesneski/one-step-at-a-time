@@ -15,6 +15,7 @@ import {
   resolveNoteDotStaffY,
 } from '../../rules/augmentationDotRules';
 import { layoutBends, type ResolvedBend } from '../../rules/glissandoRules';
+import { splitArticulationForSigns } from '../../rules/markStackRules';
 import {
   forcedStemUp,
   isHeadless,
@@ -526,12 +527,18 @@ export const createNoteSvg = ({
     }
   }
 
+  const articulationSplit = splitArticulationForSigns({
+    articulation: articulation ?? null,
+    stress: stress ?? null,
+    marks,
+    articulationAbove: !stemUp && articulationStemAnchorBeamLevels === null,
+  });
+  const ownArticulation = articulationSplit.inside;
   // Articulation marks live inside the note's scaled <g> (alongside the
   // notehead), so they move/scale with the notehead group — unlike accidentals,
   // which are appended to the outer <svg> below.
   const articulationMarks = createArticulationMarks({
-    articulation,
-    stress,
+    ...ownArticulation,
     stemUp,
     noteHeadCenterX: Number(headXStartStr),
     noteHeadCenterY:
@@ -567,7 +574,12 @@ export const createNoteSvg = ({
     inkTopY = Math.min(
       inkTopY,
       headCenterPxY -
-        articulationStackDepth(articulation, stress, scale) * NOTE_SCALE
+        articulationStackDepth(
+          ownArticulation.articulation,
+          ownArticulation.stress,
+          scale
+        ) *
+          NOTE_SCALE
     );
   }
   // A breath mark sits beside the stem, clear of whatever is above the head.
@@ -581,7 +593,12 @@ export const createNoteSvg = ({
     inkBottomY = Math.max(
       inkBottomY,
       headCenterPxY +
-        articulationStackDepth(articulation, stress, scale) * NOTE_SCALE
+        articulationStackDepth(
+          ownArticulation.articulation,
+          ownArticulation.stress,
+          scale
+        ) *
+          NOTE_SCALE
     );
   } else if (!stemless && !noStem) {
     inkBottomY = Math.max(inkBottomY, stemTipY * NOTE_SCALE);
@@ -659,7 +676,13 @@ export const createNoteSvg = ({
       toLocal(markPlacement?.aboveBottomY) ??
         Math.min(inkTopY, headCenterPxY - headReach) - SIGN_GAP_PX,
       toLocal(markPlacement?.belowTopY) ??
-        Math.max(inkBottomY, headCenterPxY + headReach) + SIGN_GAP_PX
+        Math.max(inkBottomY, headCenterPxY + headReach) + SIGN_GAP_PX,
+      {
+        split: articulationSplit,
+        scale,
+        unitPx: NOTE_SCALE,
+        fermataBottomY: toLocal(markPlacement?.fermataBottomY),
+      }
     );
     inkTopY = Math.min(inkTopY, reach.topY ?? inkTopY);
     inkBottomY = Math.max(inkBottomY, reach.bottomY ?? inkBottomY);

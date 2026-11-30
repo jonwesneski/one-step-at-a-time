@@ -1823,6 +1823,82 @@ describe('staffNotationBase signs', () => {
     expect(tenutoY(signed)).toBeLessThan(tenutoY(plain));
   });
 
+  it('keeps a slur between neighbours at the heads and lifts their signs over it', () => {
+    const bar = (slur: boolean) =>
+      renderNotes(
+        '<music-rest duration="eighth"></music-rest>' +
+          `<music-note note="E" octave="5" duration="eighth" sign="circle" ${
+            slur ? 'slur="start"' : ''
+          }></music-note>` +
+          `<music-note note="E" octave="5" duration="quarter" ${
+            slur ? 'slur="end"' : ''
+          }></music-note>` +
+          '<music-rest duration="half"></music-rest>'
+      );
+    const [slurred] = notesOf(bar(true));
+    const [plain] = notesOf(bar(false));
+    expect(slurred.markPlacement.aboveBottomY).toBeLessThan(
+      plain.markPlacement.aboveBottomY
+    );
+  });
+
+  it('raises a level row with the signs a short slur lifts', () => {
+    const bottomsOf = (slur: boolean) =>
+      notesOf(
+        renderNotes(
+          ['E5', 'F5', 'G5']
+            .map(
+              (pitch, i) =>
+                `<music-note note="${pitch[0]}" octave="${
+                  pitch[1]
+                }" duration="quarter" stem-direction="down" sign="plus" ${
+                  slur && i < 2 ? `slur="${i === 0 ? 'start' : 'end'}"` : ''
+                }></music-note>`
+            )
+            .join('') + '<music-rest duration="quarter"></music-rest>'
+        )
+      ).map((note) => note.markPlacement.aboveBottomY);
+    const slurred = bottomsOf(true);
+    expect(new Set(slurred).size).toBe(1);
+    expect(slurred[2]).toBeLessThan(bottomsOf(false)[2]);
+  });
+
+  it('draws an accent outside a plus, and a tenuto inside it', () => {
+    const staff = renderNotes(
+      '<music-note note="B" octave="4" duration="half" stem-direction="down" sign="plus" articulation="accent-tenuto"></music-note>' +
+        '<music-rest duration="half"></music-rest>'
+    );
+    const [note] = notesOf(staff);
+    const root = note.shadowRoot;
+    expect(root.querySelector('.articulations-outside .accent')).not.toBeNull();
+    expect(root.querySelector('.articulations .accent')).toBeNull();
+    expect(root.querySelector('.articulations line')).not.toBeNull();
+  });
+
+  it('puts a fermata over the signs and over the slur ending on it', () => {
+    const bar = (slur: boolean) =>
+      renderNotes(
+        `<music-note note="E" octave="5" duration="half" stem-direction="down" sign="circle" ${
+          slur ? 'slur="start"' : ''
+        }></music-note>` +
+          `<music-note note="E" octave="5" duration="half" stem-direction="down" sign="circle" articulation="fermata" ${
+            slur ? 'slur="end"' : ''
+          }></music-note>`
+      );
+    const [, slurred] = notesOf(bar(true));
+    const [, plain] = notesOf(bar(false));
+    expect(plain.markPlacement.fermataBottomY).toBeLessThan(
+      plain.markPlacement.aboveBottomY
+    );
+    expect(slurred.markPlacement.fermataBottomY).toBeLessThan(
+      plain.markPlacement.fermataBottomY
+    );
+    expect(
+      slurred.shadowRoot.querySelector('.fermata-outside .fermata')
+    ).not.toBeNull();
+    expect(slurred.shadowRoot.querySelector('.articulations')).toBeNull();
+  });
+
   it('forgets its placement when the sign is removed', () => {
     const staff = renderNotes(
       '<music-note note="G" octave="4" duration="quarter" sign="circle"></music-note>'
