@@ -32,7 +32,8 @@ export function isNoteheadPath(path: EventTarget[]): boolean {
 // The natural pitch a notehead lands on after being dragged `deltaY` px
 // vertically (negative = up = higher pitch). Snaps to the nearest diatonic staff
 // step, clamps to the clef's range, and skips steps already taken by other notes
-// of the same chord (`occupiedSteps`). Accidentals are not modelled — vertical
+// of the same chord (`occupiedSteps`). With `allowedSteps` (a drum staff's
+// instrument positions) it lands on the nearest free one of those. Accidentals are not modelled — vertical
 // position is diatonic, matching the removed library behaviour.
 export function pitchAfterVerticalDrag(params: {
   value: Note;
@@ -40,11 +41,29 @@ export function pitchAfterVerticalDrag(params: {
   clef: StaffRangeKey;
   deltaY: number;
   occupiedSteps?: number[];
+  allowedSteps?: readonly number[];
 }): { value: Note; octave: Octave } {
-  const { value, octave, clef, deltaY, occupiedSteps = [] } = params;
+  const {
+    value,
+    octave,
+    clef,
+    deltaY,
+    occupiedSteps = [],
+    allowedSteps,
+  } = params;
   const range = CLEF_RANGES[clef];
   const fromStep = step(value[0].toUpperCase(), octave);
   const rawStep = fromStep - Math.round(deltaY / STAFF_Y_STEP);
+  if (allowedSteps) {
+    const free = allowedSteps.filter((s) => !occupiedSteps.includes(s));
+    return stepToPitch(
+      free.reduce(
+        (best, s) =>
+          Math.abs(s - rawStep) < Math.abs(best - rawStep) ? s : best,
+        fromStep
+      )
+    );
+  }
   let target = Math.max(range.lowStep, Math.min(range.highStep, rawStep));
 
   if (target !== fromStep && occupiedSteps.includes(target)) {

@@ -185,6 +185,30 @@ export function setTupletPlacement(
   };
 }
 
+export function setTupletNotation(
+  structure: CompositionStructure,
+  tupletIds: readonly string[],
+  patch: Partial<Pick<NormalizedTuplet, 'noteValue' | 'bracket'>>
+): CompositionStructure {
+  const tupletsById = { ...structure.tupletsById };
+  let changed = false;
+  for (const id of tupletIds) {
+    const tuplet = tupletsById[id];
+    if (!tuplet) {
+      continue;
+    }
+    const next = { ...tuplet, ...patch };
+    if (
+      (next.noteValue ?? null) !== (tuplet.noteValue ?? null) ||
+      (next.bracket ?? null) !== (tuplet.bracket ?? null)
+    ) {
+      tupletsById[id] = next;
+      changed = true;
+    }
+  }
+  return changed ? { ...structure, tupletsById } : structure;
+}
+
 // Cross-staff tuplets (`tuplet-group`): one tuplet indication over a line
 // passed between the hands, with no shared beam. Mirrors the library's
 // rules/crossStaffTupletRules.ts#resolveCrossStaffTupletGroups — one tuplet

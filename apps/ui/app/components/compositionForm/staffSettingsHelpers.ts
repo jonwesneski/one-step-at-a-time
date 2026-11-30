@@ -28,7 +28,8 @@ export function staffSettingsOf(staff: NormalizedStaff): StaffSettings {
 export type NewStaff =
   | { type: 'treble' | 'bass' }
   | { type: 'vocal'; voiceType: VocalType }
-  | { type: 'guitar-tab' };
+  | { type: 'guitar-tab' }
+  | { type: 'percussion' };
 
 // The staff at the same index in every measure: one part across the piece.
 export function staffTrackIds(
@@ -138,7 +139,13 @@ export function notationPartsNear(
     ...new Set(
       (measure?.staffIds ?? [])
         .map((id) => structure.stavesById[id])
-        .filter((staff) => staff && staff.type !== 'guitar-tab' && staff.part)
+        .filter(
+          (staff) =>
+            staff &&
+            staff.type !== 'guitar-tab' &&
+            staff.type !== 'percussion' &&
+            staff.part
+        )
         .map((staff) => staff.part as string)
     ),
   ];
@@ -177,7 +184,12 @@ export function pruneInvalidTabLinks(
 ): CompositionStructure {
   const parts = new Set(
     Object.values(structure.stavesById)
-      .filter((staff) => staff.type !== 'guitar-tab' && staff.part)
+      .filter(
+        (staff) =>
+          staff.type !== 'guitar-tab' &&
+          staff.type !== 'percussion' &&
+          staff.part
+      )
       .map((staff) => staff.part)
   );
   let stavesById: CompositionStructure['stavesById'] | null = null;

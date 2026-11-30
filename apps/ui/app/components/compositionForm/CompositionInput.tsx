@@ -24,6 +24,7 @@ import {
   upsertConnector,
 } from './connectorsHelpers';
 import { applyEntryUpdate } from './entryEditsHelpers';
+import { sanitizeEntryMarkings } from './markingsHelpers';
 import { MeasureInput } from './MeasureInput';
 import { pruneInvalidNotationLinks } from './notationLinksHelpers';
 import { rebar } from './rebarHelpers';
@@ -464,7 +465,9 @@ export function CompositionInput() {
       record(removeConnector(s, existing.id));
       return;
     }
-    record(upsertConnector(s, startEntryId, endEntryId, kind));
+    record(
+      sanitizeEntryMarkings(upsertConnector(s, startEntryId, endEntryId, kind))
+    );
   }
 
   function setTuplet(entryIds: string[], ratio: TupletRatio | null) {

@@ -11,7 +11,12 @@ interface AddStaffInputProps {
 const VOCAL_PREFIX = 'vocal:';
 
 function parseNewStaff(value: string): NewStaff | null {
-  if (value === 'treble' || value === 'bass' || value === 'guitar-tab') {
+  if (
+    value === 'treble' ||
+    value === 'bass' ||
+    value === 'guitar-tab' ||
+    value === 'percussion'
+  ) {
     return { type: value };
   }
   if (value.startsWith(VOCAL_PREFIX)) {
@@ -48,6 +53,7 @@ export function AddStaffInput({ measureId }: AddStaffInputProps) {
           </option>
         ))}
       </optgroup>
+      <option value="percussion">Percussion</option>
       <option value="guitar-tab">Guitar tab</option>
     </Select>
   );

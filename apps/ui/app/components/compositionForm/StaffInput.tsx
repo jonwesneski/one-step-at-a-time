@@ -1,6 +1,10 @@
 import { Select } from '@/design-system';
 import '@one-step-at-a-time/web-components';
 import type { TimeSignature } from '@one-step-at-a-time/web-components';
+import {
+  DRUM_CHORD_ATTRIBUTES,
+  DRUM_NOTE_ATTRIBUTES,
+} from '@one-step-at-a-time/web-components';
 import { useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { AddBarlineInput } from './AddBarlineInput';
@@ -22,6 +26,7 @@ import {
   serializeMarkings,
 } from './markingsHelpers';
 import { remainingDuration } from './measureCapacityHelpers';
+import { drumAttributes } from './percussionHelpers';
 import { StaffSettingsInput } from './StaffSettingsInput';
 import type {
   CompositionFormValues,
@@ -36,6 +41,7 @@ import {
 } from './useCompositionStructure';
 import { useEntryDrag } from './useEntryDrag';
 import { VoiceInput } from './VoiceInput';
+import { serializeTechniqueText } from './windsHelpers';
 
 interface StaffInputProps {
   staffId: string;
@@ -51,8 +57,6 @@ export function StaffInput({
   const { watch } = useFormContext<CompositionFormValues>();
   const staff = watch(`stavesById.${staffId}`);
   const entriesById = watch('entriesById');
-  const keySig = watch('keySig');
-  const mode = watch('mode');
   const {
     session,
     selectStaff,
@@ -147,8 +151,10 @@ export function StaffInput({
         'lv-label': letRing['lv-label'],
         'tie-style': connector?.['tie-style'] ?? letRing['tie-style'],
         slur: connector?.slur,
+        'slur-style': connector?.['slur-style'],
         glissando: connector?.glissando,
         'glissando-hint': connector?.['glissando-hint'],
+        'glissando-shape': connector?.['glissando-shape'],
         crescendo: connector?.crescendo,
         decrescendo: connector?.decrescendo,
         for: connector?.for,
@@ -169,6 +175,40 @@ export function StaffInput({
       };
       const setRef = (el: HTMLElement | null) => registerEntryRef(entry.id, el);
 
+      if (staff.type === 'percussion') {
+        if (entry.type === 'note') {
+          return (
+            <music-drum-note
+              key={entry.id}
+              ref={setRef}
+              {...drumAttributes(
+                { ...marks, id: entry.id, duration: entry.duration },
+                DRUM_NOTE_ATTRIBUTES
+              )}
+              instrument={entry.instrument ?? undefined}
+            />
+          );
+        }
+        return (
+          <music-drum-chord
+            key={entry.id}
+            ref={setRef}
+            {...drumAttributes(
+              { ...marks, id: entry.id, duration: entry.duration },
+              DRUM_CHORD_ATTRIBUTES
+            )}
+          >
+            {entry.notes.map((n, j) => (
+              <music-drum-note
+                key={j}
+                instrument={n.instrument ?? undefined}
+                notehead={n.notehead ?? undefined}
+              />
+            ))}
+          </music-drum-chord>
+        );
+      }
+
       if (entry.type === 'note') {
         return (
           <music-note
@@ -177,7 +217,13 @@ export function StaffInput({
             ref={setRef}
             note={entry.value}
             octave={entry.octave ?? undefined}
-            duration={entry.duration}
+            // Written on the run note too: a duration of its own outranks
+            // the wrapper's `run-duration`.
+            duration={
+              (entry.arpeggioId &&
+                structure.arpeggiosById[entry.arpeggioId]?.runDuration) ||
+              entry.duration
+            }
             {...marks}
           />
         );
@@ -219,7 +265,7 @@ export function StaffInput({
           fret={entry.fret}
           string={entry.string}
           duration={entry.duration}
-          tie={connector?.tie}
+          tie={connector?.tie === 'continue' ? undefined : connector?.tie}
           slur={connector?.slur}
           hammer-on={connector?.['hammer-on']}
           pull-off={connector?.['pull-off']}
@@ -247,6 +293,8 @@ export function StaffInput({
           ref={(el: HTMLElement | null) => registerEntryRef(entry.id, el)}
           duration={entry.duration}
           hidden={entry.hidden || undefined}
+          beam-over={entry.beamOver || undefined}
+          {...serializeTechniqueText(entry.techniqueText)}
           beam-group={entry.beamGroupId ?? undefined}
           rest-staff-side={entry.restStaffSide ?? undefined}
           className={entryClass}
@@ -280,6 +328,7 @@ export function StaffInput({
         <music-arpeggio
           key={wrapper.id}
           unmatched={arpeggio?.unmatched ?? undefined}
+          run-duration={arpeggio?.runDuration ?? undefined}
           lv-label={arpeggio?.lvLabel || undefined}
         >
           {children}
@@ -315,13 +364,19 @@ export function StaffInput({
           key={run.tupletId}
           ratio={tuplet?.ratio}
           placement={tuplet?.placement ?? undefined}
+          note-value={tuplet?.noteValue ?? undefined}
+          bracket={tuplet?.bracket ?? undefined}
           tuplet-group={tuplet?.crossStaffGroupId ?? undefined}
         >
           {runNodes}
         </music-tuplet>
       );
     });
-    return <music-voice key={voiceId}>{nodes}</music-voice>;
+    return (
+      <music-voice key={voiceId} size={voice.size ?? undefined}>
+        {nodes}
+      </music-voice>
+    );
   });
 
   const sharedStaffAttributes = {
@@ -330,8 +385,6 @@ export function StaffInput({
     label: staff.label ?? undefined,
     part: staff.part ?? undefined,
     className: staffClass,
-    'key-sig': keySig,
-    mode,
     time: timeSignature,
     onClick: (e: React.MouseEvent) => selectStaff(measureId, staffId, e),
   };
@@ -370,6 +423,13 @@ export function StaffInput({
             </music-lyrics>
           ))}
         </music-staff-vocal>
+      ) : staff.type === 'percussion' ? (
+        <music-staff-percussion
+          ref={(el: HTMLElement | null) => registerStaffRef(staffId, el)}
+          {...sharedStaffAttributes}
+        >
+          {voiceNodes}
+        </music-staff-percussion>
       ) : (
         <music-staff
           ref={(el: HTMLElement | null) => registerStaffRef(staffId, el)}
@@ -406,7 +466,11 @@ export function StaffInput({
               content: (
                 <>
                   {voiceSelector}
-                  <AddNoteInput onAdd={add} remainingBeats={remainingBeats} />
+                  <AddNoteInput
+                    onAdd={add}
+                    remainingBeats={remainingBeats}
+                    isDrum={staff.type === 'percussion'}
+                  />
                 </>
               ),
             },
@@ -415,7 +479,11 @@ export function StaffInput({
               content: (
                 <>
                   {voiceSelector}
-                  <AddChordInput onAdd={add} remainingBeats={remainingBeats} />
+                  <AddChordInput
+                    onAdd={add}
+                    remainingBeats={remainingBeats}
+                    isDrum={staff.type === 'percussion'}
+                  />
                 </>
               ),
             },
@@ -430,7 +498,10 @@ export function StaffInput({
             },
             // A vocal staff's clef follows its voice type, so it takes no
             // clef changes.
-            ...(staff.type === 'vocal'
+            // A percussion staff's neutral clef never changes.
+            ...(staff.type === 'percussion'
+              ? []
+              : staff.type === 'vocal'
               ? [
                   {
                     label: 'Lyrics',

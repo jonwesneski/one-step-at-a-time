@@ -172,9 +172,9 @@ describe('serializeChordTone', () => {
       serializeChordTone({
         value: 'C',
         notehead: 'x',
-        accidentalReminder: true,
+        accidentalReminder: 'bracketed',
       })
-    ).toEqual({ notehead: 'x', 'accidental-reminder': true });
+    ).toEqual({ notehead: 'x', 'accidental-reminder': 'bracketed' });
   });
 });
 
@@ -203,5 +203,15 @@ describe('sanitizeEntryMarkings', () => {
     expect(sanitizeEntryMarkings(shortened).entriesById.n1).toMatchObject({
       tremolo: null,
     });
+  });
+});
+
+describe('sanitizeMarkings woodwind marks', () => {
+  it('clears a bend on a glissando start', () => {
+    const entry = note({ bend: 'up', quarterTone: 'up' });
+    const result = sanitizeMarkings(entry as NoteEntry, {
+      startsGlissando: true,
+    });
+    expect(result).toMatchObject({ bend: null, quarterTone: 'up' });
   });
 });

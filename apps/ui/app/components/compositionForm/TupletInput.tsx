@@ -1,6 +1,14 @@
 import { Button, Checkbox, Select } from '@/design-system';
-import type { TupletRatio } from '@one-step-at-a-time/web-components';
-import { TUPLET_RATIOS } from '@one-step-at-a-time/web-components';
+import type {
+  DurationType,
+  TupletBracket,
+  TupletRatio,
+} from '@one-step-at-a-time/web-components';
+import {
+  DURATIONS,
+  TUPLET_BRACKETS,
+  TUPLET_RATIOS,
+} from '@one-step-at-a-time/web-components';
 import { useState } from 'react';
 import { useCompositionFormSession } from './CompositionFormSessionContext';
 import { OptionalSelect } from './entryControls';
@@ -10,11 +18,12 @@ import {
   crossStaffTupletCandidate,
   crossStaffTupletOf,
   setCrossStaffTuplet,
+  setTupletNotation,
   setTupletPlacement,
   tupletCandidate,
   tupletOfEntries,
 } from './tupletsHelpers';
-import type { CompositionStructure } from './types';
+import type { CompositionStructure, NormalizedTuplet } from './types';
 import { TUPLET_PLACEMENT_OPTIONS } from './types';
 
 const RATIO_LABEL: Partial<Record<TupletRatio, string>> = {
@@ -24,6 +33,39 @@ const RATIO_LABEL: Partial<Record<TupletRatio, string>> = {
   '6': '6 (sextuplet)',
   '7': '7 (septuplet)',
 };
+
+const NOTE_VALUE_OPTIONS = DURATIONS.filter(
+  (duration) => !duration.endsWith('hundredtwentyeighth')
+);
+
+// How the tuplets' number is drawn; a cross-staff pair takes both together.
+function TupletNotationFields({ tuplets }: { tuplets: NormalizedTuplet[] }) {
+  const { editStructure } = useCompositionFormSession();
+  const ids = tuplets.map((tuplet) => tuplet.id);
+
+  return (
+    <>
+      <OptionalSelect<DurationType>
+        label="Ratio as a note value, e.g. 5=♩"
+        options={NOTE_VALUE_OPTIONS}
+        value={tuplets[0].noteValue}
+        noneLabel="number only"
+        onChange={(noteValue) =>
+          editStructure((s) => setTupletNotation(s, ids, { noteValue }))
+        }
+      />
+      <OptionalSelect<TupletBracket>
+        label="Bracket"
+        options={TUPLET_BRACKETS.filter((bracket) => bracket !== 'auto')}
+        value={tuplets[0].bracket}
+        noneLabel="auto"
+        onChange={(bracket) =>
+          editStructure((s) => setTupletNotation(s, ids, { bracket }))
+        }
+      />
+    </>
+  );
+}
 
 interface TupletInputProps {
   structure: CompositionStructure;
@@ -99,6 +141,7 @@ export function TupletInput({ structure }: TupletInputProps) {
           noneLabel="auto"
         />
       )}
+      {current && <TupletNotationFields tuplets={[current]} />}
       {current && (
         <Button
           type="button"
@@ -183,6 +226,7 @@ function CrossStaffTupletFields({
           noneLabel="auto"
         />
       )}
+      {current && <TupletNotationFields tuplets={[...current]} />}
       {current && (
         <Button
           type="button"

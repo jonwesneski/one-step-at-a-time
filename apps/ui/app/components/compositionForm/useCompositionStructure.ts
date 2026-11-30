@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import type { ConnectorEntryAttributes } from './connectorsHelpers';
 import { resolveConnectorAttributes } from './connectorsHelpers';
+import { effectiveKeys, type MeasureKey } from './keySignaturesHelpers';
 import type { OctaveEntryAttributes } from './octaveHelpers';
 import { resolveOctaveAttributes } from './octaveHelpers';
 import { effectiveTimeSignatures } from './timeSignaturesHelpers';
@@ -66,6 +67,18 @@ export function useConnectorAttributes(): Map<
 export function useOctaveAttributes(): Map<string, OctaveEntryAttributes> {
   const structure = useCompositionStructure();
   return useMemo(() => resolveOctaveAttributes(structure), [structure]);
+}
+
+// Effective key of every measure, keyed by measure id.
+export function useMeasureKeys(): Map<string, MeasureKey> {
+  const { control } = useFormContext<CompositionFormValues>();
+  const keySig = useWatch({ control, name: 'keySig' });
+  const mode = useWatch({ control, name: 'mode' });
+  const structure = useCompositionStructure();
+  return useMemo(() => {
+    const keys = effectiveKeys(structure, { keySig, mode });
+    return new Map(structure.measureOrder.map((id, i) => [id, keys[i]]));
+  }, [structure, keySig, mode]);
 }
 
 // Effective time signature of every measure, keyed by measure id.

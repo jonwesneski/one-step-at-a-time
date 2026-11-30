@@ -1,5 +1,7 @@
 import type {
   GlissandoHint,
+  GlissandoShape,
+  SlurStyle,
   TieStyle,
 } from '@one-step-at-a-time/web-components';
 import { effectiveClefOfEntry, resolveEntryOctaves } from './clefsHelpers';
@@ -25,7 +27,8 @@ import { isMarkerEntry } from './types';
 export type ConnectorEndpoints = { startEntryId: string; endEntryId: string };
 
 export type ConnectorEntryAttributes = {
-  tie?: ConnectorRole;
+  // `continue`: the middle of a tie chain, tied into and on.
+  tie?: ConnectorRole | 'continue';
   slur?: ConnectorRole;
   crescendo?: ConnectorRole;
   decrescendo?: ConnectorRole;
@@ -34,7 +37,9 @@ export type ConnectorEntryAttributes = {
   'pull-off'?: ConnectorRole;
   slide?: ConnectorRole;
   'tie-style'?: TieStyle;
+  'slur-style'?: SlurStyle;
   'glissando-hint'?: GlissandoHint;
+  'glissando-shape'?: GlissandoShape;
   id?: string;
   for?: string;
 };
@@ -293,6 +298,16 @@ export function resolveConnectorAttributes(
     result.set(entryId, { ...result.get(entryId), ...next });
   };
 
+  // A tab note's tie takes only `start` / `end`.
+  const patchTieRole = (entryId: string, value: ConnectorRole) => {
+    const previous = result.get(entryId)?.tie;
+    const continues =
+      previous !== undefined &&
+      previous !== value &&
+      structure.entriesById[entryId]?.type !== 'guitar-note';
+    patch(entryId, { tie: continues ? 'continue' : value });
+  };
+
   const interleaves = (a: Span, b: Span) =>
     a.startIndex < b.startIndex &&
     b.startIndex < a.endIndex &&
@@ -304,13 +319,26 @@ export function resolveConnectorAttributes(
       [connector.kind]: value,
     });
 
-    patch(connector.startEntryId, role('start'));
-    patch(connector.endEntryId, role('end'));
-    if (connector.kind === 'tie' && connector.style) {
+    if (connector.kind === 'tie') {
+      patchTieRole(connector.startEntryId, 'start');
+      patchTieRole(connector.endEntryId, 'end');
+    } else {
+      patch(connector.startEntryId, role('start'));
+      patch(connector.endEntryId, role('end'));
+    }
+    if (connector.style && connector.kind === 'tie') {
       patch(connector.startEntryId, { 'tie-style': connector.style });
     }
-    if (connector.kind === 'glissando' && connector.hint) {
-      patch(connector.startEntryId, { 'glissando-hint': connector.hint });
+    if (connector.style && connector.kind === 'slur') {
+      patch(connector.startEntryId, { 'slur-style': connector.style });
+    }
+    if (connector.kind === 'glissando') {
+      if (connector.hint) {
+        patch(connector.startEntryId, { 'glissando-hint': connector.hint });
+      }
+      if (connector.shape) {
+        patch(connector.startEntryId, { 'glissando-shape': connector.shape });
+      }
     }
 
     // Hairpins take only the role attribute: tie/slur get the id/for LIFO-stack
@@ -497,11 +525,12 @@ export function removeConnector(
   };
 }
 
-// Sets a tie's style or a glissando's hint; unchanged when it already has it.
+// Sets a tie's or slur's style, or a glissando's hint and shape; unchanged when
+// it already has them.
 export function setConnectorOptions(
   structure: CompositionStructure,
   connectorId: string,
-  options: Pick<NormalizedConnector, 'style' | 'hint'>
+  options: Pick<NormalizedConnector, 'style' | 'hint' | 'shape'>
 ): CompositionStructure {
   const connector = structure.connectorsById[connectorId];
   if (!connector) {
@@ -510,7 +539,8 @@ export function setConnectorOptions(
   const next = { ...connector, ...options };
   if (
     (next.style ?? null) === (connector.style ?? null) &&
-    (next.hint ?? null) === (connector.hint ?? null)
+    (next.hint ?? null) === (connector.hint ?? null) &&
+    (next.shape ?? null) === (connector.shape ?? null)
   ) {
     return structure;
   }

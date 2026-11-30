@@ -1,5 +1,9 @@
 import { Button, Checkbox } from '@/design-system';
-import { ARPEGGIO_UNMATCHED_MODES } from '@one-step-at-a-time/web-components';
+import type { DurationType } from '@one-step-at-a-time/web-components';
+import {
+  ARPEGGIO_UNMATCHED_MODES,
+  DURATIONS,
+} from '@one-step-at-a-time/web-components';
 import type { ArpeggioCandidate } from './arpeggiosHelpers';
 import { arpeggioOf, setArpeggio, updateArpeggio } from './arpeggiosHelpers';
 import { useCompositionFormSession } from './CompositionFormSessionContext';
@@ -53,6 +57,13 @@ export function ArpeggioRunInput({
       className="flex flex-col gap-2 p-3"
       onClick={(e) => e.stopPropagation()}
     >
+      <OptionalSelect<DurationType>
+        label="Every run note’s value"
+        options={DURATIONS}
+        value={existing.runDuration}
+        noneLabel="each note’s own"
+        onChange={(runDuration) => update({ runDuration })}
+      />
       <OptionalSelect<Unmatched>
         label="A run note not in the chord"
         options={ARPEGGIO_UNMATCHED_MODES}

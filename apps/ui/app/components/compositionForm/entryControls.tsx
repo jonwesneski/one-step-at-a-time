@@ -1,17 +1,22 @@
 import { Button, Checkbox, Select } from '@/design-system';
 import type {
+  AccidentalReminder,
   DurationType,
   Note,
   Octave,
+  PercussionInstrument,
 } from '@one-step-at-a-time/web-components';
 import {
+  ACCIDENTAL_REMINDERS,
   ARTICULATIONS,
   DURATIONS,
   DYNAMICS,
   NOTES,
   OCTAVES,
+  PERCUSSION_INSTRUMENTS,
   STRESSES,
 } from '@one-step-at-a-time/web-components';
+import { drumPosition, type DrumPosition } from './percussionHelpers';
 import type { ChordNote, EntryMarkings } from './types';
 import { STEM_DIRECTION_OPTIONS } from './types';
 
@@ -100,6 +105,40 @@ export function DurationSelect({
 
 const NONE = 'none';
 
+export function InstrumentSelect({
+  value,
+  onChange,
+  taken = [],
+  className,
+}: {
+  value: PercussionInstrument;
+  onChange: (position: DrumPosition) => void;
+  // A drum chord's other instruments.
+  taken?: readonly (PercussionInstrument | null | undefined)[];
+  className?: string;
+}) {
+  return (
+    <Select
+      aria-label="Instrument"
+      className={className}
+      value={value}
+      onChange={(e) =>
+        onChange(drumPosition(e.target.value as PercussionInstrument))
+      }
+    >
+      {PERCUSSION_INSTRUMENTS.map((instrument) => (
+        <option
+          key={instrument}
+          value={instrument}
+          disabled={taken.includes(instrument)}
+        >
+          {instrument}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
 export function OptionalSelect<T extends string>({
   label,
   options,
@@ -144,6 +183,7 @@ export function MarkingsFields({
   showStemDirection = true,
   canTakeLoco = false,
   isChord = false,
+  isDrum = false,
 }: {
   markings: EntryMarkings;
   onChange: (patch: EntryMarkings) => void;
@@ -151,6 +191,7 @@ export function MarkingsFields({
   showStemDirection?: boolean;
   canTakeLoco?: boolean;
   isChord?: boolean;
+  isDrum?: boolean;
 }) {
   return (
     <>
@@ -195,15 +236,18 @@ export function MarkingsFields({
           noneLabel="auto"
         />
       )}
-      <Checkbox
-        label={
-          isChord
-            ? 'Accidental reminders on every tone, e.g. (♮)'
-            : 'Accidental reminder, e.g. (♮)'
-        }
-        checked={markings.accidentalReminder ?? false}
-        onChange={(e) => onChange({ accidentalReminder: e.target.checked })}
-      />
+      {!isDrum && (
+        <OptionalSelect<AccidentalReminder>
+          label={
+            isChord
+              ? 'Accidental reminders on every tone'
+              : 'Accidental reminder'
+          }
+          options={ACCIDENTAL_REMINDERS}
+          value={markings.accidentalReminder}
+          onChange={(accidentalReminder) => onChange({ accidentalReminder })}
+        />
+      )}
       {canTakeLoco && (
         <Checkbox
           label="(loco) reminder"
@@ -218,10 +262,15 @@ export function MarkingsFields({
 export function ChordNoteRows({
   notes,
   onChange,
+  isDrum = false,
 }: {
   notes: ChordNote[];
   onChange: (notes: ChordNote[]) => void;
+  isDrum?: boolean;
 }) {
+  const unusedInstrument = PERCUSSION_INSTRUMENTS.find(
+    (instrument) => !notes.some((note) => note.instrument === instrument)
+  );
   const setNote = (index: number, next: Partial<ChordNote>) => {
     onChange(notes.map((n, i) => (i === index ? { ...n, ...next } : n)));
   };
@@ -230,23 +279,48 @@ export function ChordNoteRows({
     <div className="flex flex-col gap-2">
       {notes.map((note, i) => (
         <div key={i} className="flex items-center gap-1.5">
-          <PitchSelect
-            className="flex-1"
-            value={note.value}
-            onChange={(value) => setNote(i, { value })}
-          />
-          <OctaveSelect
-            value={note.octave}
-            onChange={(octave) => setNote(i, { octave })}
-          />
-          <Checkbox
-            label="(♮)"
-            title="Accidental reminder on this tone"
-            checked={note.accidentalReminder ?? false}
-            onChange={(e) =>
-              setNote(i, { accidentalReminder: e.target.checked })
-            }
-          />
+          {isDrum && note.instrument ? (
+            <InstrumentSelect
+              className="flex-1"
+              value={note.instrument}
+              taken={notes
+                .filter((_, idx) => idx !== i)
+                .map((other) => other.instrument)}
+              onChange={(position) => setNote(i, position)}
+            />
+          ) : (
+            <>
+              <PitchSelect
+                className="flex-1"
+                value={note.value}
+                onChange={(value) => setNote(i, { value })}
+              />
+              <OctaveSelect
+                value={note.octave}
+                onChange={(octave) => setNote(i, { octave })}
+              />
+              <Select
+                aria-label="Accidental reminder on this tone"
+                title="Accidental reminder on this tone"
+                value={note.accidentalReminder ?? NONE}
+                onChange={(e) =>
+                  setNote(i, {
+                    accidentalReminder:
+                      e.target.value === NONE
+                        ? null
+                        : (e.target.value as AccidentalReminder),
+                  })
+                }
+              >
+                <option value={NONE}>no reminder</option>
+                {ACCIDENTAL_REMINDERS.map((reminder) => (
+                  <option key={reminder} value={reminder}>
+                    {reminder}
+                  </option>
+                ))}
+              </Select>
+            </>
+          )}
           {notes.length > 1 && (
             <Button
               type="button"
@@ -261,7 +335,15 @@ export function ChordNoteRows({
       <Button
         type="button"
         variant="secondary"
-        onClick={() => onChange([...notes, { value: 'C' }])}
+        disabled={isDrum && !unusedInstrument}
+        onClick={() =>
+          onChange([
+            ...notes,
+            isDrum && unusedInstrument
+              ? drumPosition(unusedInstrument)
+              : { value: 'C' },
+          ])
+        }
       >
         + Add Note
       </Button>

@@ -73,7 +73,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
     }
 
     set placement(value: TupletPlacement | null) {
-      if (value === null) {
+      if (value == null) {
         this.removeAttribute('placement');
       } else {
         this.setAttribute('placement', value);
@@ -96,8 +96,12 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
       return parseTupletBracket(this.getAttribute('bracket')) ?? 'auto';
     }
 
-    set bracket(value: TupletBracket) {
-      this.setAttribute('bracket', value);
+    set bracket(value: TupletBracket | null | undefined) {
+      if (value == null) {
+        this.removeAttribute('bracket');
+      } else {
+        this.setAttribute('bracket', value);
+      }
     }
 
     get flatElements(): NoteChordOrRestElementType[] {

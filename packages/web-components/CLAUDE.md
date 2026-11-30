@@ -4,6 +4,10 @@
 
 `@one-step-at-a-time/web-components` is a Web Components library for rendering music notation in the browser. All musical elements are custom HTML elements built with TypeScript and SVG. There are no framework dependencies — it runs natively in any browser or framework (React types are declared for JSX compatibility).
 
+## Framework Property Writes
+
+React 19 sets a custom element's property, not its attribute, when the element has a property of that name, and writes `undefined` when a prop is cleared. So a setter whose property shares its attribute's name (every unhyphenated one) treats `undefined` like `null` (`value == null` removes the attribute) and accepts the attribute's string form (`sign` takes its comma-separated string).
+
 ## Composable and Standalone Elements
 
 Elements are designed to be used **in isolation or composed together**. You do not need the full hierarchy to use any given element. **"Standalone" means an element is used without its usual parent element** — e.g. a staff without a `<music-composition>`, or a note without a staff:

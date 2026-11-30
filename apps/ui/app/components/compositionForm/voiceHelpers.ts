@@ -29,6 +29,29 @@ export function staffEntryIds(staff: NormalizedStaff): string[] {
 
 // Appends a new empty voice to `staffId`. A no-op (warns) past MAX_VOICES,
 // mirroring the library's own cap.
+export function setVoiceSize(
+  structure: CompositionStructure,
+  staffId: string,
+  voiceId: string,
+  size: NormalizedVoice['size']
+): CompositionStructure {
+  const staff = structure.stavesById[staffId];
+  const voice = staff?.voicesById[voiceId];
+  if (!staff || !voice || (voice.size ?? null) === (size ?? null)) {
+    return structure;
+  }
+  return {
+    ...structure,
+    stavesById: {
+      ...structure.stavesById,
+      [staffId]: {
+        ...staff,
+        voicesById: { ...staff.voicesById, [voiceId]: { ...voice, size } },
+      },
+    },
+  };
+}
+
 export function addVoiceToStaff(
   structure: CompositionStructure,
   staffId: string

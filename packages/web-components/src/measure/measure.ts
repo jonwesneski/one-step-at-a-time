@@ -682,7 +682,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
     }
 
     set number(value: number | null) {
-      if (value === null) {
+      if (value == null) {
         this.removeAttribute('number');
       } else {
         this.setAttribute('number', value.toString());
@@ -694,7 +694,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
     }
 
     set barline(value: MeasureEndBarline | null) {
-      if (value === null) {
+      if (value == null) {
         this.removeAttribute('barline');
       } else {
         this.setAttribute('barline', value);
@@ -714,7 +714,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
     }
 
     set ending(value: readonly number[] | null) {
-      if (value === null) {
+      if (value == null) {
         this.removeAttribute('ending');
       } else {
         this.setAttribute('ending', value.join(','));

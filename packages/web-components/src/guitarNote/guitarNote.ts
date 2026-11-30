@@ -98,7 +98,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
       return parseConnectorRole(this.getAttribute('tie'));
     }
     set tie(value: ConnectorRole | null) {
-      if (value === null) {
+      if (value == null) {
         this.removeAttribute('tie');
       } else {
         this.setAttribute('tie', value);
@@ -109,7 +109,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
       return parseConnectorRole(this.getAttribute('slur'));
     }
     set slur(value: ConnectorRole | null) {
-      if (value === null) {
+      if (value == null) {
         this.removeAttribute('slur');
       } else {
         this.setAttribute('slur', value);
@@ -142,7 +142,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
       return parseConnectorRole(this.getAttribute('slide'));
     }
     set slide(value: ConnectorRole | null) {
-      if (value === null) {
+      if (value == null) {
         this.removeAttribute('slide');
       } else {
         this.setAttribute('slide', value);

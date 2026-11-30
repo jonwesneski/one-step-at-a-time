@@ -366,6 +366,13 @@ describe('upsertConnector / removeConnector / connectorBetween', () => {
 });
 
 describe('resolveConnectorAttributes', () => {
+  it('writes `continue` on the middle of a tie chain', () => {
+    let structure = upsertConnector(buildStructure(), 'e1', 'e2', 'tie');
+    structure = upsertConnector(structure, 'e2', 'e3', 'tie');
+    const attrs = resolveConnectorAttributes(structure);
+    expect(attrs.get('e2')).toEqual({ tie: 'continue' });
+  });
+
   it('assigns start/end roles with no explicit pairing for a lone span', () => {
     const structure = upsertConnector(buildStructure(), 'e1', 'e3', 'slur');
     const attrs = resolveConnectorAttributes(structure);
