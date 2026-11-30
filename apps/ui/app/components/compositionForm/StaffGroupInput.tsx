@@ -16,6 +16,7 @@ const STAFF_TYPE_LABEL: Record<StaffType, string> = {
   treble: 'Treble',
   bass: 'Bass',
   vocal: 'Vocal',
+  percussion: 'Percussion',
   'guitar-tab': 'Guitar tab',
 };
 

@@ -120,6 +120,10 @@ export function GraceInput({ entry }: { entry: GraceHost }) {
                     articulations: grace.articulations?.filter(
                       (_, idx) => idx !== i
                     ),
+                    noteheads: grace.noteheads?.filter((_, idx) => idx !== i),
+                    quarterTones: grace.quarterTones?.filter(
+                      (_, idx) => idx !== i
+                    ),
                   })
                 }
               >

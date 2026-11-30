@@ -12,11 +12,13 @@ function NoteheadSelect({
   value,
   onChange,
   allowTriangles,
+  allowHeadless = true,
   defaultLabel,
 }: {
   value: NoteheadType | null | undefined;
   onChange: (value: NoteheadType | null) => void;
   allowTriangles: boolean;
+  allowHeadless?: boolean;
   defaultLabel: string;
 }) {
   return (
@@ -29,7 +31,9 @@ function NoteheadSelect({
       }
     >
       <option value={DEFAULT}>{defaultLabel}</option>
-      {NOTEHEADS.filter((h) => h !== 'normal').map((head) => (
+      {NOTEHEADS.filter(
+        (h) => h !== 'normal' && (allowHeadless || h !== 'none')
+      ).map((head) => (
         <option
           key={head}
           value={head}
@@ -42,7 +46,13 @@ function NoteheadSelect({
   );
 }
 
-export function NoteheadInput({ entry }: { entry: NoteEntry | ChordEntry }) {
+export function NoteheadInput({
+  entry,
+  isDrum = false,
+}: {
+  entry: NoteEntry | ChordEntry;
+  isDrum?: boolean;
+}) {
   const { updateEntry } = useCompositionFormSession();
   const grace = entry.grace;
 
@@ -58,7 +68,9 @@ export function NoteheadInput({ entry }: { entry: NoteEntry | ChordEntry }) {
         <NoteheadSelect
           value={entry.notehead}
           allowTriangles={entry.type === 'note' && !entry.beamGroupId}
-          defaultLabel="normal"
+          allowHeadless={!isDrum}
+          // A drum's own head follows its instrument.
+          defaultLabel={isDrum ? 'the instrument’s' : 'normal'}
           onChange={(notehead) => updateEntry({ ...entry, notehead })}
         />
       </label>
@@ -75,12 +87,12 @@ export function NoteheadInput({ entry }: { entry: NoteEntry | ChordEntry }) {
           {entry.notes.map((tone, i) => (
             <div key={i} className="flex items-center gap-2">
               <span className="w-12 text-sm text-fg">
-                {tone.value}
-                {tone.octave ?? ''}
+                {tone.instrument ?? `${tone.value}${tone.octave ?? ''}`}
               </span>
               <NoteheadSelect
                 value={tone.notehead}
                 allowTriangles={false}
+                allowHeadless={!isDrum}
                 defaultLabel="same as chord"
                 onChange={(notehead) =>
                   updateEntry({

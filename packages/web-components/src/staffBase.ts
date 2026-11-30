@@ -218,7 +218,7 @@ export abstract class StaffElementBase extends _MaybeHTMLElement {
   }
 
   set group(value: StaffGroupType | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('group');
     } else {
       this.setAttribute('group', value);
@@ -242,7 +242,7 @@ export abstract class StaffElementBase extends _MaybeHTMLElement {
   }
 
   set label(value: string | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('label');
     } else {
       this.setAttribute('label', value);
@@ -256,7 +256,7 @@ export abstract class StaffElementBase extends _MaybeHTMLElement {
   }
 
   set part(value: string | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('part');
     } else {
       this.setAttribute('part', value);

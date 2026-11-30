@@ -30,6 +30,11 @@ export type {
   EndingMeasureInput,
 } from './rules/endingRules';
 export {
+  DRUM_CHORD_ATTRIBUTES,
+  DRUM_NOTE_ATTRIBUTES,
+  PERCUSSION_INSTRUMENT_MAP,
+} from './rules/percussionRules';
+export {
   durationToBase,
   durationToDotCount,
   durationToFactor,
@@ -44,6 +49,7 @@ export type {
   GraceOctavesType,
   GraceQuarterTonesType,
   GuitarFret,
+  StaffPosition,
   TieValue,
 } from './types/elements';
 export * from './types/theory';
@@ -66,6 +72,8 @@ export {
   DURATIONS,
   DYNAMICS,
   ENDING_NUMBERINGS,
+  FINGERING_DIRECTIONS,
+  FLUTTER_TONGUE_LABELS,
   GLISSANDO_HINTS,
   GLISSANDO_LABELS,
   GLISSANDO_SHAPES,
@@ -77,6 +85,7 @@ export {
   MODES,
   NOTEHEADS,
   NOTES,
+  NOTE_SIGNS,
   NOTE_SIZES,
   OCTAVES,
   OCTAVE_CONTINUATION_MODES,

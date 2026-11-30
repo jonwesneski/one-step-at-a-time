@@ -43,6 +43,27 @@ export type RebarResult = {
 export const REBAR_REPEATS_REASON =
   'This passage has repeats or endings inside it, which rewriting would lose. Change the signature only, or remove them first.';
 
+export const REBAR_KEY_CHANGE_REASON =
+  'This passage changes key partway through, which rewriting would lose. Change the signature only, or remove the key change first.';
+
+// Why a rewrite of the measures in [startIndex, endIndex) can't go ahead.
+export function rebarBlockedReason(
+  structure: CompositionStructure,
+  startIndex: number,
+  endIndex: number
+): string | null {
+  if (rebarWouldDropRepeats(structure, startIndex, endIndex)) {
+    return REBAR_REPEATS_REASON;
+  }
+  const changesKey = structure.measureOrder
+    .slice(startIndex + 1, endIndex)
+    .some((id) => {
+      const measure = structure.measuresById[id];
+      return Boolean(measure?.keySig || measure?.mode);
+    });
+  return changesKey ? REBAR_KEY_CHANGE_REASON : null;
+}
+
 // Re-flows one time signature region into measures of its (already-updated) time
 // signature: the note stream of each staff index is concatenated and re-sliced,
 // notes that cross a new barline are split into a tie chain, and measures are
@@ -70,8 +91,9 @@ export function rebar(
   const regionMeasures = regionMeasureIds.map(
     (id) => structure.measuresById[id]
   );
-  if (rebarWouldDropRepeats(structure, startIndex, endIndex)) {
-    return { structure, rebarred: false, reason: REBAR_REPEATS_REASON };
+  const blockedReason = rebarBlockedReason(structure, startIndex, endIndex);
+  if (blockedReason) {
+    return { structure, rebarred: false, reason: blockedReason };
   }
   // Rebar keeps the region's outer repeat marks: the first bar's start repeat
   // and the last bar's end barline.
@@ -91,7 +113,11 @@ export function rebar(
   // count across measures is not supported" constraint. Warn and no-op
   // (rather than silently guessing which measure's voice count is "right")
   // when it differs, same as the staffCount===0 no-op above.
-  const staffTemplate: { settings: StaffSettings; voiceCount: number }[] = [];
+  const staffTemplate: {
+    settings: StaffSettings;
+    voiceCount: number;
+    voiceSizes: NormalizedVoice['size'][];
+  }[] = [];
   for (let si = 0; si < staffCount; si++) {
     const staffCandidates = regionMeasures
       .map((m) => structure.stavesById[m.staffIds[si]])
@@ -111,6 +137,8 @@ export function rebar(
         ? staffSettingsOf(src)
         : { type: 'treble', group: null, groupId: null },
       voiceCount: src?.voiceOrder.length ?? 1,
+      voiceSizes:
+        src?.voiceOrder.map((voiceId) => src.voicesById[voiceId].size) ?? [],
     });
   }
 
@@ -157,6 +185,7 @@ export function rebar(
         voicesById[voiceId] = {
           id: voiceId,
           entryIds: perStaffVoiceMeasures[si][vi][mi] ?? [],
+          ...(tpl.voiceSizes[vi] ? { size: tpl.voiceSizes[vi] } : {}),
         };
       }
       const regionLyrics =
@@ -183,6 +212,8 @@ export function rebar(
       id: measureId,
       staffIds,
       time: mi === 0 && startIndex > 0 ? timeSignature : null,
+      keySig: mi === 0 ? firstRegionMeasure?.keySig ?? null : null,
+      mode: mi === 0 ? firstRegionMeasure?.mode ?? null : null,
       repeatStart: mi === 0 ? firstRegionMeasure?.repeatStart : undefined,
       barline:
         mi === newMeasureCount - 1 ? lastRegionMeasure?.barline ?? null : null,
@@ -346,6 +377,9 @@ function reflowStaff(
         flush();
       }
     }
+    if (segmentIds.length > 1) {
+      moveEndMarks(entriesById, entry.id, segmentIds[segmentIds.length - 1]);
+    }
     for (let i = 1; i < segmentIds.length; i++) {
       newTies.push({
         id: crypto.randomUUID(),
@@ -368,6 +402,47 @@ function reflowStaff(
   return measures;
 }
 
+// What a note does as it ends goes with the last piece of a split one.
+function moveEndMarks(
+  entriesById: Record<string, MusicEntry>,
+  firstId: string,
+  lastId: string
+): void {
+  const first = entriesById[firstId];
+  const last = entriesById[lastId];
+  if (
+    (first.type !== 'note' && first.type !== 'chord') ||
+    (last.type !== 'note' && last.type !== 'chord')
+  ) {
+    return;
+  }
+  const { breathMark, dynamicEnd, bend } = first;
+  const bendFields =
+    first.type === 'note'
+      ? {
+          bendTo: first.bendTo,
+          bendToQuarterTone: first.bendToQuarterTone,
+          bendContour: first.bendContour,
+        }
+      : {};
+  entriesById[firstId] = {
+    ...first,
+    breathMark: null,
+    dynamicEnd: null,
+    bend: null,
+    ...(first.type === 'note'
+      ? { bendTo: null, bendToQuarterTone: null, bendContour: null }
+      : {}),
+  };
+  entriesById[lastId] = {
+    ...last,
+    ...(breathMark ? { breathMark } : {}),
+    ...(dynamicEnd ? { dynamicEnd } : {}),
+    ...(bend ? { bend } : {}),
+    ...bendFields,
+  };
+}
+
 function bareSegment(
   entry: TimedEntry,
   duration: DurationType,
@@ -379,6 +454,10 @@ function bareSegment(
       type: 'note',
       value: entry.value,
       octave: entry.octave,
+      quarterTone: entry.quarterTone,
+      unpitched: entry.unpitched,
+      instrument: entry.instrument,
+      size: entry.size,
       duration,
     };
   }
@@ -386,7 +465,14 @@ function bareSegment(
     return {
       id,
       type: 'chord',
-      notes: entry.notes.map((note) => ({ ...note })),
+      notes: entry.notes.map((note) => ({
+        ...note,
+        bend: null,
+        bendTo: null,
+        bendToQuarterTone: null,
+        bendContour: null,
+      })),
+      size: entry.size,
       duration,
     };
   }

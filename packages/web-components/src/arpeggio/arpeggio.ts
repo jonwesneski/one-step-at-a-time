@@ -72,8 +72,12 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
         ? (raw as 'lv' | 'skip')
         : 'lv';
     }
-    set unmatched(value: 'lv' | 'skip') {
-      this.setAttribute('unmatched', value);
+    set unmatched(value: 'lv' | 'skip' | null | undefined) {
+      if (value == null) {
+        this.removeAttribute('unmatched');
+      } else {
+        this.setAttribute('unmatched', value);
+      }
     }
 
     get lvLabel(): boolean {

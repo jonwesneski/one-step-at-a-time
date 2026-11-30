@@ -2,8 +2,7 @@ import { Button } from '@/design-system';
 import type { PendingTimeSignatureChange } from './CompositionFormSessionContext';
 import { useCompositionFormSession } from './CompositionFormSessionContext';
 import { remainingDuration } from './measureCapacityHelpers';
-import { REBAR_REPEATS_REASON } from './rebarHelpers';
-import { rebarWouldDropRepeats } from './repeatsHelpers';
+import { rebarBlockedReason } from './rebarHelpers';
 import {
   effectiveTimeSignatures,
   timeSignatureRegionAt,
@@ -29,7 +28,8 @@ export function TimeSignatureChangeDialog() {
       ? 'the previous measure’s time signature'
       : `${pending.timeSig}`;
   const overflow = signatureOnlyOverflowCount(structure, pending);
-  const rewriteBlocked = rewriteWouldDropRepeats(structure, pending);
+  const blockedReason = rewriteBlockedReason(structure, pending);
+  const rewriteBlocked = blockedReason !== null;
   const movesLyrics = rewriteMovesLyrics(structure, pending);
 
   return (
@@ -62,7 +62,7 @@ export function TimeSignatureChangeDialog() {
             Rewrite the music
           </Button>
           {rewriteBlocked && (
-            <p className="text-xs text-fg-muted">{REBAR_REPEATS_REASON}</p>
+            <p className="text-xs text-fg-muted">{blockedReason}</p>
           )}
           {!rewriteBlocked && movesLyrics && (
             <p className="text-xs text-fg-muted">
@@ -121,12 +121,12 @@ function rewriteRegion(
   return { next, ...timeSignatureRegionAt(next, index) };
 }
 
-export function rewriteWouldDropRepeats(
+export function rewriteBlockedReason(
   structure: CompositionStructure,
   pending: PendingTimeSignatureChange
-): boolean {
+): string | null {
   const { next, startIndex, endIndex } = rewriteRegion(structure, pending);
-  return rebarWouldDropRepeats(next, startIndex, endIndex);
+  return rebarBlockedReason(next, startIndex, endIndex);
 }
 
 // Lyrics after the region's first bar, which a rewrite moves onto it.

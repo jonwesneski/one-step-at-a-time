@@ -5,16 +5,28 @@ import type {
   Octave,
 } from '@one-step-at-a-time/web-components';
 import { useState } from 'react';
-import { DurationSelect, OctaveSelect, PitchSelect } from './entryControls';
+import {
+  DurationSelect,
+  InstrumentSelect,
+  OctaveSelect,
+  PitchSelect,
+} from './entryControls';
 import { durationFits, fittingDurations } from './measureCapacityHelpers';
+import { drumPosition } from './percussionHelpers';
 import type { DraftMusicEntry } from './types';
 
 interface AddNoteInputProps {
   onAdd: (entry: DraftMusicEntry) => void;
   remainingBeats: number;
+  isDrum?: boolean;
 }
 
-export function AddNoteInput({ onAdd, remainingBeats }: AddNoteInputProps) {
+export function AddNoteInput({
+  onAdd,
+  remainingBeats,
+  isDrum = false,
+}: AddNoteInputProps) {
+  const [drum, setDrum] = useState(() => drumPosition('snare'));
   const [value, setValue] = useState<Note>('C');
   const [octave, setOctave] = useState<Octave | null>(null);
   const [duration, setDuration] = useState<DurationType>('quarter');
@@ -28,8 +40,18 @@ export function AddNoteInput({ onAdd, remainingBeats }: AddNoteInputProps) {
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center gap-1.5">
-        <PitchSelect className="flex-1" value={value} onChange={setValue} />
-        <OctaveSelect value={octave} onChange={setOctave} />
+        {isDrum ? (
+          <InstrumentSelect
+            className="flex-1"
+            value={drum.instrument}
+            onChange={setDrum}
+          />
+        ) : (
+          <>
+            <PitchSelect className="flex-1" value={value} onChange={setValue} />
+            <OctaveSelect value={octave} onChange={setOctave} />
+          </>
+        )}
       </div>
       <DurationSelect
         value={duration}
@@ -39,7 +61,13 @@ export function AddNoteInput({ onAdd, remainingBeats }: AddNoteInputProps) {
       <Button
         type="button"
         disabled={!canAdd}
-        onClick={() => onAdd({ type: 'note', value, octave, duration })}
+        onClick={() =>
+          onAdd({
+            type: 'note',
+            ...(isDrum ? drum : { value, octave }),
+            duration,
+          })
+        }
       >
         Add
       </Button>

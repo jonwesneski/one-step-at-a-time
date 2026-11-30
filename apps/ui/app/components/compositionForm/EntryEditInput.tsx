@@ -9,6 +9,7 @@ import { useCompositionFormSession } from './CompositionFormSessionContext';
 import {
   ChordNoteRows,
   DurationSelect,
+  InstrumentSelect,
   LaissezVibrerFields,
   MarkingsFields,
   OctaveSelect,
@@ -30,6 +31,7 @@ interface EntryEditInputProps {
   canShareDynamic: boolean;
   canTakeLoco: boolean;
   isTieEndpoint: boolean;
+  isDrum: boolean;
 }
 
 const labelClass = 'text-xs font-medium text-fg-muted';
@@ -43,6 +45,7 @@ export function EntryEditInput({
   canShareDynamic,
   canTakeLoco,
   isTieEndpoint,
+  isDrum,
 }: EntryEditInputProps) {
   const { updateEntry, moveEntryToVoice } = useCompositionFormSession();
 
@@ -51,7 +54,17 @@ export function EntryEditInput({
       className="flex flex-col gap-2 p-3"
       onClick={(e) => e.stopPropagation()}
     >
-      {entry.type === 'note' && (
+      {entry.type === 'note' && isDrum && entry.instrument && (
+        <label className="flex flex-col gap-0.5">
+          <span className={labelClass}>Instrument</span>
+          <InstrumentSelect
+            value={entry.instrument}
+            onChange={(position) => updateEntry({ ...entry, ...position })}
+          />
+        </label>
+      )}
+
+      {entry.type === 'note' && !isDrum && (
         <div className="flex gap-2">
           <label className="flex flex-1 flex-col gap-0.5">
             <span className={labelClass}>Pitch</span>
@@ -77,6 +90,7 @@ export function EntryEditInput({
           <span className={labelClass}>Notes</span>
           <ChordNoteRows
             notes={entry.notes}
+            isDrum={isDrum}
             onChange={(notes) => updateEntry({ ...entry, notes })}
           />
         </div>
@@ -120,6 +134,7 @@ export function EntryEditInput({
           canTakeLoco={canTakeLoco}
           showStemDirection={!entry.beamGroupId}
           isChord={entry.type === 'chord'}
+          isDrum={isDrum}
         />
       )}
 
@@ -132,6 +147,18 @@ export function EntryEditInput({
           noneLabel="auto"
         />
       )}
+
+      {entry.type === 'rest' &&
+        !entry.beamGroupId &&
+        isBeamableDuration(entry.duration) && (
+          <Checkbox
+            label="Beam over this rest"
+            checked={entry.beamOver ?? false}
+            onChange={(e) =>
+              updateEntry({ ...entry, beamOver: e.target.checked })
+            }
+          />
+        )}
 
       {entry.type === 'rest' && (
         <Checkbox

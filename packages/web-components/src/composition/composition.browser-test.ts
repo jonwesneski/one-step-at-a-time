@@ -97,7 +97,7 @@ test.describe(`${MUSIC_COMPOSITION} responsive layout`, () => {
           throw new Error('overlay missing');
         }
         const paths = Array.from(
-          overlay.querySelectorAll('path')
+          overlay.querySelectorAll('path:not(.connector-ink)')
         ) as SVGPathElement[];
         const notes = Array.from(
           composition.querySelectorAll(noteTag)
@@ -142,7 +142,7 @@ test.describe(`${MUSIC_COMPOSITION} responsive layout`, () => {
           throw new Error('overlay missing');
         }
         const paths = Array.from(
-          overlay.querySelectorAll('path')
+          overlay.querySelectorAll('path:not(.connector-ink)')
         ) as SVGPathElement[];
         const notes = Array.from(
           composition.querySelectorAll(noteTag)
@@ -220,7 +220,7 @@ test.describe(`${MUSIC_COMPOSITION} responsive layout`, () => {
       if (overlay === null) {
         throw new Error('overlay missing');
       }
-      return overlay.querySelectorAll('path').length;
+      return overlay.querySelectorAll('path:not(.connector-ink)').length;
     }, MUSIC_COMPOSITION);
     expect(baseline).toBe(1);
 
@@ -257,7 +257,7 @@ test.describe(`${MUSIC_COMPOSITION} responsive layout`, () => {
       if (overlay === null) {
         throw new Error('overlay missing');
       }
-      return overlay.querySelectorAll('path').length;
+      return overlay.querySelectorAll('path:not(.connector-ink)').length;
     }, MUSIC_COMPOSITION);
     expect(afterAdd).toBeGreaterThan(baseline);
 
@@ -275,7 +275,7 @@ test.describe(`${MUSIC_COMPOSITION} responsive layout`, () => {
       if (overlay === null) {
         throw new Error('overlay missing');
       }
-      return overlay.querySelectorAll('path').length;
+      return overlay.querySelectorAll('path:not(.connector-ink)').length;
     }, MUSIC_COMPOSITION);
     expect(afterResize).toBe(afterAdd);
   });
@@ -1648,7 +1648,7 @@ test.describe(`${MUSIC_COMPOSITION} responsive layout`, () => {
         }
         const wrapperRect = wrapper.getBoundingClientRect();
         const paths = Array.from(
-          overlay.querySelectorAll('path')
+          overlay.querySelectorAll('path:not(.connector-ink)')
         ) as SVGPathElement[];
         const notes = Array.from(
           composition.querySelectorAll(noteTag)
@@ -1709,7 +1709,7 @@ test.describe(`${MUSIC_COMPOSITION} responsive layout`, () => {
           throw new Error('overlay missing');
         }
         const paths = Array.from(
-          overlay.querySelectorAll('path')
+          overlay.querySelectorAll('path:not(.connector-ink)')
         ) as SVGPathElement[];
 
         const parseSegment = (d: string) => {
@@ -1977,7 +1977,7 @@ test.describe(`${MUSIC_COMPOSITION} responsive layout`, () => {
       return {
         segments: groups.map((g) => {
           const paths = Array.from(
-            g.querySelectorAll('path')
+            g.querySelectorAll('path:not(.connector-ink)')
           ) as SVGPathElement[];
           return {
             top: parseLine(paths[0]?.getAttribute('d') ?? ''),
@@ -2854,7 +2854,9 @@ test.describe(`${MUSIC_COMPOSITION} cross-staff slurs (grand staff)`, () => {
           '.connectors-overlay'
         );
         const paths = overlay
-          ? (Array.from(overlay.querySelectorAll('path')) as SVGPathElement[])
+          ? (Array.from(
+              overlay.querySelectorAll('path:not(.connector-ink)')
+            ) as SVGPathElement[])
           : [];
         const start = document.getElementById('slur-start');
         const end = document.querySelector('[for="slur-start"]');
@@ -3359,7 +3361,7 @@ test.describe(`${MUSIC_COMPOSITION} row spacing for connectors`, () => {
         }
         const paths = Array.from(
           composition.shadowRoot.querySelectorAll(
-            '.connectors-overlay .connector path'
+            '.connectors-overlay .connector path:not(.connector-ink)'
           )
         );
         const measures = Array.from(
@@ -3794,18 +3796,16 @@ async function snapshotCompositionHairpins(
         '.connectors-overlay .hairpin'
       ) ?? []
     ).map((hairpin) =>
-      Array.from(hairpin.querySelectorAll<SVGPathElement>('path')).map(
-        (path) => {
-          const [, x1, y1, , x2, y2] = (path.getAttribute('d') ?? '').split(
-            ' '
-          );
-          const matrix = path.getScreenCTM();
-          return [
-            toRoot(Number(x1), Number(y1), matrix),
-            toRoot(Number(x2), Number(y2), matrix),
-          ] as [Point, Point];
-        }
-      )
+      Array.from(
+        hairpin.querySelectorAll<SVGPathElement>('path:not(.connector-ink)')
+      ).map((path) => {
+        const [, x1, y1, , x2, y2] = (path.getAttribute('d') ?? '').split(' ');
+        const matrix = path.getScreenCTM();
+        return [
+          toRoot(Number(x1), Number(y1), matrix),
+          toRoot(Number(x2), Number(y2), matrix),
+        ] as [Point, Point];
+      })
     );
     const gaps = Array.from(composition.querySelectorAll('music-measure')).map(
       (measure) => {
@@ -4065,7 +4065,9 @@ test.describe(`${MUSIC_COMPOSITION} first paint`, () => {
           const paths = Array.from(
             document
               .querySelector(compositionTag)
-              ?.shadowRoot?.querySelectorAll('.connectors-overlay path') ?? []
+              ?.shadowRoot?.querySelectorAll(
+                '.connectors-overlay path:not(.connector-ink)'
+              ) ?? []
           ).map((path) => path.getAttribute('d') ?? '');
           if (paths.length > 0) {
             record.firstPaths = paths;
@@ -4091,7 +4093,9 @@ test.describe(`${MUSIC_COMPOSITION} first paint`, () => {
         settledPaths: Array.from(
           document
             .querySelector(compositionTag)
-            ?.shadowRoot?.querySelectorAll('.connectors-overlay path') ?? []
+            ?.shadowRoot?.querySelectorAll(
+              '.connectors-overlay path:not(.connector-ink)'
+            ) ?? []
         ).map((path) => path.getAttribute('d') ?? ''),
       }),
       MUSIC_COMPOSITION

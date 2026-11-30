@@ -442,7 +442,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
   }
 
   set note(value: Note | null | undefined) {
-    if (value === null || value === undefined) {
+    if (value == null || value === undefined) {
       this.removeAttribute('note');
     } else {
       this.setAttribute('note', value);
@@ -608,7 +608,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseTieValue(this.readAttribute('tie'));
   }
   set tie(value: TieValue | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('tie');
     } else {
       this.setAttribute('tie', value);
@@ -663,7 +663,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseConnectorRole(this.readAttribute('slur'));
   }
   set slur(value: ConnectorRole | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('slur');
     } else {
       this.setAttribute('slur', value);
@@ -674,7 +674,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseConnectorRole(this.readAttribute('glissando'));
   }
   set glissando(value: ConnectorRole | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('glissando');
     } else {
       this.setAttribute('glissando', value);
@@ -760,7 +760,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseBendShape(this.readAttribute('bend'));
   }
   set bend(value: BendShape | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('bend');
     } else {
       this.setAttribute('bend', value);
@@ -806,7 +806,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseDynamicMarking(this.readAttribute('dynamic'));
   }
   set dynamic(value: DynamicMarking | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('dynamic');
     } else {
       this.setAttribute('dynamic', value);
@@ -852,7 +852,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       : parseUnpitched(this.readAttribute('unpitched'));
   }
   set unpitched(value: UnpitchedPlacement | boolean | null) {
-    if (value === null || value === false) {
+    if (value == null || value === false) {
       this.removeAttribute('unpitched');
     } else {
       this.setAttribute(
@@ -876,11 +876,15 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
   get sign(): NoteSign[] | null {
     return parseSigns(this.readAttribute('sign'));
   }
-  set sign(value: NoteSign[] | null) {
-    if (value === null || value.length === 0) {
+  // React sets the property, so the attribute's own string form is taken too.
+  set sign(value: NoteSign[] | string | null) {
+    if (value == null || value.length === 0) {
       this.removeAttribute('sign');
     } else {
-      this.setAttribute('sign', value.join(','));
+      this.setAttribute(
+        'sign',
+        typeof value === 'string' ? value : value.join(',')
+      );
     }
   }
 
@@ -888,7 +892,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return this.readAttribute('fingering');
   }
   set fingering(value: string | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('fingering');
     } else {
       this.setAttribute('fingering', value);
@@ -949,7 +953,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return resolveNoteSize(this.readAttribute('size'), this);
   }
   set size(value: NoteSize | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('size');
     } else {
       this.setAttribute('size', value);
@@ -964,7 +968,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseConnectorRole(this.readAttribute('crescendo'));
   }
   set crescendo(value: HairpinRole | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('crescendo');
     } else {
       this.setAttribute('crescendo', value);
@@ -975,7 +979,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseConnectorRole(this.readAttribute('decrescendo'));
   }
   set decrescendo(value: HairpinRole | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('decrescendo');
     } else {
       this.setAttribute('decrescendo', value);
@@ -994,7 +998,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseArticulation(this.readAttribute('articulation'));
   }
   set articulation(value: ArticulationType | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('articulation');
     } else {
       this.setAttribute('articulation', value);
@@ -1005,7 +1009,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseStress(this.readAttribute('stress'));
   }
   set stress(value: StressType | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('stress');
     } else {
       this.setAttribute('stress', value);
@@ -1016,7 +1020,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseArpeggio(this.readAttribute('arpeggio'));
   }
   set arpeggio(value: ArpeggioType | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('arpeggio');
     } else {
       this.setAttribute('arpeggio', value);
@@ -1074,7 +1078,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
   }
 
   set notehead(value: NoteheadType | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('notehead');
     } else {
       this.setAttribute('notehead', value);
@@ -1140,7 +1144,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseTremolo(this.readAttribute('tremolo'));
   }
   set tremolo(value: TremoloValue | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('tremolo');
     } else {
       this.setAttribute('tremolo', String(value));
@@ -1202,7 +1206,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return parseSwellShape(this.readAttribute('swell'));
   }
   set swell(value: SwellShape | boolean | null) {
-    if (value === null || value === false) {
+    if (value == null || value === false) {
       this.removeAttribute('swell');
     } else {
       this.setAttribute('swell', value === true ? '' : value);
@@ -1213,7 +1217,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     return this.readAttribute('phonemes');
   }
   set phonemes(value: string | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('phonemes');
     } else {
       this.setAttribute('phonemes', value);
@@ -1371,7 +1375,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     ) as ConnectorRole | null;
   }
   set arpeggiate(value: ConnectorRole | null) {
-    if (value === null) {
+    if (value == null) {
       this.removeAttribute('arpeggiate');
     } else {
       this.setAttribute('arpeggiate', value);

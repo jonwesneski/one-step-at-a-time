@@ -1,10 +1,12 @@
 import { Radio } from '@/design-system';
 import type {
   GlissandoHint,
+  GlissandoShape,
   TieStyle,
 } from '@one-step-at-a-time/web-components';
 import {
   GLISSANDO_HINTS,
+  GLISSANDO_SHAPES,
   TIE_STYLES,
 } from '@one-step-at-a-time/web-components';
 import { useCompositionFormSession } from './CompositionFormSessionContext';
@@ -16,6 +18,7 @@ import {
   TECHNIQUE_KINDS,
 } from './connectorsHelpers';
 import { OptionalSelect } from './entryControls';
+import { staffOfEntry } from './entryLocationHelpers';
 import type { CompositionStructure, ConnectorKind, MusicEntry } from './types';
 
 const TIE_SLUR: ConnectorKind[] = ['tie', 'slur'];
@@ -85,6 +88,8 @@ export function ConnectorInput({
   // A tab note takes ties, slurs and guitar techniques; no hairpins or
   // glissandi.
   const isTab = structure.entriesById[startEntryId]?.type === 'guitar-note';
+  const isDrum =
+    staffOfEntry(structure, startEntryId)?.staffType === 'percussion';
   const technique = connectorBetween(
     structure,
     startEntryId,
@@ -171,9 +176,9 @@ export function ConnectorInput({
           onChange={() => setTieSlur('slur')}
         />
         {tieReason && <div className="text-sm text-fg-subtle">{tieReason}</div>}
-        {tieSlur?.kind === 'tie' && (
+        {tieSlur && !isTab && (
           <OptionalSelect<TieStyle>
-            label="Tie style"
+            label={tieSlur.kind === 'tie' ? 'Tie style' : 'Slur style'}
             options={TIE_STYLES.filter((style) => style !== 'solid')}
             value={tieSlur.style}
             noneLabel="solid"
@@ -220,46 +225,68 @@ export function ConnectorInput({
         </>
       ) : (
         <>
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-xs font-medium text-fg-muted mb-1">
-              Glissando
-            </legend>
-            <Radio
-              name="glissando"
-              label="None"
-              checked={!glissando}
-              onChange={() =>
-                onSetConnector(startEntryId, endEntryId, null, GLISSANDO)
-              }
-            />
-            <Radio
-              name="glissando"
-              label="Glissando"
-              checked={Boolean(glissando)}
-              disabled={selectionEntryCount !== 2 && !glissando}
-              onChange={() =>
-                onSetConnector(startEntryId, endEntryId, 'glissando', GLISSANDO)
-              }
-            />
-            {selectionEntryCount !== 2 && !glissando && (
-              <div className="text-sm text-fg-subtle">
-                Select exactly two notes for a glissando.
-              </div>
-            )}
-            {glissando && (
-              <OptionalSelect<GlissandoHint>
-                label="Text above the line"
-                options={GLISSANDO_HINTS}
-                value={glissando.hint}
-                noneLabel="none"
-                onChange={(hint) =>
-                  editStructure((s) =>
-                    setConnectorOptions(s, glissando.id, { hint })
+          {!isDrum && (
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="text-xs font-medium text-fg-muted mb-1">
+                Glissando
+              </legend>
+              <Radio
+                name="glissando"
+                label="None"
+                checked={!glissando}
+                onChange={() =>
+                  onSetConnector(startEntryId, endEntryId, null, GLISSANDO)
+                }
+              />
+              <Radio
+                name="glissando"
+                label="Glissando"
+                checked={Boolean(glissando)}
+                disabled={selectionEntryCount !== 2 && !glissando}
+                onChange={() =>
+                  onSetConnector(
+                    startEntryId,
+                    endEntryId,
+                    'glissando',
+                    GLISSANDO
                   )
                 }
               />
-            )}
-          </fieldset>
+              {selectionEntryCount !== 2 && !glissando && (
+                <div className="text-sm text-fg-subtle">
+                  Select exactly two notes for a glissando.
+                </div>
+              )}
+              {glissando && (
+                <OptionalSelect<GlissandoHint>
+                  label="Text above the line"
+                  options={GLISSANDO_HINTS}
+                  value={glissando.hint}
+                  noneLabel="none"
+                  onChange={(hint) =>
+                    editStructure((s) =>
+                      setConnectorOptions(s, glissando.id, { hint })
+                    )
+                  }
+                />
+              )}
+              {glissando && (
+                <OptionalSelect<GlissandoShape>
+                  label="Line shape"
+                  options={GLISSANDO_SHAPES.filter(
+                    (shape) => shape !== 'straight'
+                  )}
+                  value={glissando.shape}
+                  noneLabel="straight"
+                  onChange={(shape) =>
+                    editStructure((s) =>
+                      setConnectorOptions(s, glissando.id, { shape })
+                    )
+                  }
+                />
+              )}
+            </fieldset>
+          )}
 
           <fieldset className="flex flex-col gap-1.5">
             <legend className="text-xs font-medium text-fg-muted mb-1">

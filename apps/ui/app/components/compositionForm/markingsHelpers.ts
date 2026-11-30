@@ -1,14 +1,23 @@
 import type {
+  AccidentalReminder,
   ArpeggioType,
   ArticulationType,
   BaseDurationType,
+  BreathMark,
   ConnectorRole,
   ConventionalAccidentalType,
   DurationType,
   DynamicMarking,
+  FingeringDirection,
   HairpinKind,
   Note,
   NoteheadType,
+  NoteSize,
+  QuarterTone,
+  StemMark,
+  SwellShape,
+  TextPlacement,
+  TextStyle,
   TieStyle,
   TremoloLabel,
   TremoloValue,
@@ -18,15 +27,24 @@ import type {
 } from '@one-step-at-a-time/web-components';
 import {
   durationToBase,
+  FLUTTER_TONGUE_LABELS,
   TREMOLO_VALUES,
 } from '@one-step-at-a-time/web-components';
+import { isBeamableDuration } from './beamGroupHelpers';
 import { joinAligned } from './graceHelpers';
 import type {
   ChordEntry,
   ChordNote,
   CompositionStructure,
   NoteEntry,
+  ToneMarks,
 } from './types';
+import {
+  serializeSigns,
+  serializeTechniqueText,
+  serializeToneMarks,
+  type ToneAttributes,
+} from './windsHelpers';
 
 // Note/chord markings beyond the basics (noteheads, single-note tremolo,
 // trills, the arpeggio sign, reminders): serialised to their `<music-note>` /
@@ -104,10 +122,55 @@ function withoutTriangle(
   return isTriangle(notehead) ? null : notehead ?? null;
 }
 
+const ORDINARY_LABELS: readonly TremoloLabel[] = ['ord', 'nat', 'norm'];
+
+export function isTremoloOnlyLabel(label: TremoloLabel): boolean {
+  return (
+    !FLUTTER_TONGUE_LABELS.includes(label) && !ORDINARY_LABELS.includes(label)
+  );
+}
+
+// The pitch marks the library would ignore, cleared from a note or a chord's
+// tone; null when it keeps them all.
+function sanitizedToneMarks<T extends ToneMarks>(
+  tone: T,
+  {
+    notehead,
+    canBend,
+  }: { notehead: NoteheadType | null | undefined; canBend: boolean }
+): T | null {
+  const patch: ToneMarks = {};
+  if (!canBend || isTriangle(notehead)) {
+    if (tone.bend || tone.bendTo || tone.bendContour) {
+      Object.assign(patch, { bend: null, bendTo: null, bendContour: null });
+    }
+  } else if (tone.bendContour && tone.bend) {
+    patch.bend = null;
+  }
+  if (tone.unpitched && isTriangle(notehead)) {
+    patch.unpitched = null;
+  }
+  const unpitched = tone.unpitched && !isTriangle(notehead);
+  if (unpitched && tone.bendTo) {
+    patch.bendTo = null;
+  }
+  if (tone.quarterTone && (unpitched || notehead === 'none')) {
+    patch.quarterTone = null;
+  }
+  const bendTo = patch.bendTo === null ? null : tone.bendTo;
+  if (tone.bendToQuarterTone && !bendTo) {
+    patch.bendToQuarterTone = null;
+  }
+  return Object.keys(patch).length > 0 ? { ...tone, ...patch } : null;
+}
+
 // Clears whatever another edit has left meaningless (a reminder with no
 // dynamic, strokes a shorter value can no longer carry, …). Returns the same
 // object when nothing changes.
-export function sanitizeMarkings<T extends MarkedEntry>(entry: T): T {
+export function sanitizeMarkings<T extends MarkedEntry>(
+  entry: T,
+  { startsGlissando = false }: { startsGlissando?: boolean } = {}
+): T {
   const next: T = { ...entry };
   let changed = false;
   const clear = <K extends keyof T>(key: K, value: T[K]) => {
@@ -170,13 +233,67 @@ export function sanitizeMarkings<T extends MarkedEntry>(entry: T): T {
   if (next.trill?.finish && next.trill.finish.notes.length === 0) {
     clear('trill', { ...next.trill, finish: null });
   }
+  if (next.dynamicText && !next.dynamic) {
+    clear('dynamicText', null);
+  }
+  if (
+    next.tremolo &&
+    next.tremoloLabel &&
+    ORDINARY_LABELS.includes(next.tremoloLabel)
+  ) {
+    clear('tremoloLabel', null);
+  }
+  const canBend = !startsGlissando && !next.tremoloId;
+  if (next.type === 'note') {
+    const note = sanitizedToneMarks(next as NoteEntry, {
+      notehead: next.notehead,
+      canBend,
+    });
+    if (note) {
+      return sanitizeMarkings(note as T, { startsGlissando });
+    }
+  } else {
+    if (next.bend && !canBend) {
+      clear('bend', null);
+    }
+    const tones = next.notes.map((tone: ChordNote) =>
+      sanitizedToneMarks(tone, {
+        notehead: tone.notehead ?? next.notehead,
+        canBend,
+      })
+    );
+    if (tones.some(Boolean)) {
+      (next as ChordEntry).notes = next.notes.map(
+        (tone: ChordNote, i: number) => tones[i] ?? tone
+      );
+      changed = true;
+    }
+  }
   return changed ? next : entry;
 }
 
-export type MarkingAttributes = {
+export type MarkingAttributes = ToneAttributes & {
   notehead?: NoteheadType;
+  'breath-mark'?: BreathMark;
+  swell?: SwellShape;
+  'dynamic-end'?: DynamicMarking;
+  'dynamic-text'?: string;
+  'glissando-label'?: string;
+  'technique-text'?: string;
+  'technique-text-placement'?: TextPlacement;
+  'technique-text-style'?: TextStyle;
+  'stem-mark'?: StemMark;
+  size?: NoteSize;
+  phonemes?: string;
+  sign?: string;
+  fingering?: string;
+  'fingering-direction'?: FingeringDirection;
+  'fingering-placement'?: TextPlacement;
+  'fingering-ref'?: string;
+  'trill-quarter-tone'?: QuarterTone;
+  'trill-finish-quarter-tone'?: string;
   'dynamic-reminder'?: boolean;
-  'accidental-reminder'?: boolean;
+  'accidental-reminder'?: AccidentalReminder;
   tremolo?: TremoloValue;
   'tremolo-tuplet'?: number;
   'tremolo-label'?: TremoloLabel;
@@ -204,9 +321,34 @@ export function serializeMarkings(entry: MarkedEntry): MarkingAttributes {
   const trill = entry.trill;
   const finish = trill?.finish;
   return {
+    ...(entry.type === 'note'
+      ? serializeToneMarks(entry)
+      : { bend: entry.bend ?? undefined }),
+    'breath-mark': entry.breathMark ?? undefined,
+    swell: entry.swell ?? undefined,
+    'dynamic-end': entry.dynamicEnd ?? undefined,
+    'dynamic-text': entry.dynamicText || undefined,
+    'glissando-label': entry.glissandoLabel || undefined,
+    ...serializeTechniqueText(entry.techniqueText),
+    'stem-mark': entry.stemMark ?? undefined,
+    size: entry.size ?? undefined,
+    phonemes: entry.phonemes || undefined,
+    sign: serializeSigns(entry.signs),
+    fingering: entry.fingering || undefined,
+    'fingering-direction': entry.fingering
+      ? entry.fingeringDirection ?? undefined
+      : undefined,
+    'fingering-placement': entry.fingering
+      ? entry.fingeringPlacement ?? undefined
+      : undefined,
+    'fingering-ref': entry.fingeringRef || undefined,
+    'trill-quarter-tone': trill?.quarterTone ?? undefined,
+    'trill-finish-quarter-tone': finish
+      ? joinAligned(finish.quarterTones, finish.notes.length)
+      : undefined,
     notehead: entry.notehead ?? undefined,
     'dynamic-reminder': entry.dynamicReminder || undefined,
-    'accidental-reminder': entry.accidentalReminder || undefined,
+    'accidental-reminder': entry.accidentalReminder ?? undefined,
     tremolo: entry.tremolo ?? undefined,
     'tremolo-tuplet': entry.tremoloTuplet ?? undefined,
     'tremolo-label': entry.tremoloLabel ?? undefined,
@@ -232,13 +374,14 @@ export function serializeMarkings(entry: MarkedEntry): MarkingAttributes {
 }
 
 // Per-tone attributes for a chord's child `<music-note>`s.
-export function serializeChordTone(tone: ChordNote): {
+export function serializeChordTone(tone: ChordNote): ToneAttributes & {
   notehead?: NoteheadType;
-  'accidental-reminder'?: boolean;
+  'accidental-reminder'?: AccidentalReminder;
 } {
   return {
+    ...serializeToneMarks(tone),
     notehead: tone.notehead ?? undefined,
-    'accidental-reminder': tone.accidentalReminder || undefined,
+    'accidental-reminder': tone.accidentalReminder ?? undefined,
   };
 }
 
@@ -249,11 +392,29 @@ export function sanitizeEntryMarkings(
   structure: CompositionStructure
 ): CompositionStructure {
   let entriesById: CompositionStructure['entriesById'] | null = null;
+  const glissandoStarts = new Set(
+    Object.values(structure.connectorsById)
+      .filter((connector) => connector.kind === 'glissando')
+      .map((connector) => connector.startEntryId)
+  );
   for (const entry of Object.values(structure.entriesById)) {
+    if (entry.type === 'rest') {
+      // Only a flagged value, outside a cross-staff beam, can be beamed over.
+      if (
+        entry.beamOver &&
+        (entry.beamGroupId || !isBeamableDuration(entry.duration))
+      ) {
+        entriesById ??= { ...structure.entriesById };
+        entriesById[entry.id] = { ...entry, beamOver: false };
+      }
+      continue;
+    }
     if (entry.type !== 'note' && entry.type !== 'chord') {
       continue;
     }
-    const sanitized = sanitizeMarkings(entry);
+    const sanitized = sanitizeMarkings(entry, {
+      startsGlissando: glissandoStarts.has(entry.id),
+    });
     if (sanitized !== entry) {
       entriesById ??= { ...structure.entriesById };
       entriesById[entry.id] = sanitized;

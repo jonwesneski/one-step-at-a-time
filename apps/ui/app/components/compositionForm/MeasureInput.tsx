@@ -15,6 +15,7 @@ import { CrossStaffBeamInput } from './CrossStaffBeamInput';
 import { canShareDynamic, sharedStemCandidate } from './crossStaffHelpers';
 import { DockedTabPanel } from './DockedTabPanel';
 import { EntryEditInput } from './EntryEditInput';
+import { flattenEntryOrder } from './entryLocationHelpers';
 import { GraceInput } from './GraceInput';
 import { GuitarNoteEditInput } from './GuitarNoteInput';
 import { MeasureBasicInput } from './MeasureBasicInput';
@@ -50,9 +51,15 @@ import type { CompositionFormValues } from './types';
 import { isSingleEntrySelection } from './types';
 import {
   useCompositionStructure,
+  useMeasureKeys,
   useMeasureTimeSignatures,
 } from './useCompositionStructure';
 import { staffEntryIds } from './voiceHelpers';
+import { WindsBreathInput } from './WindsBreathInput';
+import { WindsFingeringInput } from './WindsFingeringInput';
+import { isBreathUnderSlur } from './windsHelpers';
+import { WindsPitchInput } from './WindsPitchInput';
+import { WindsTechniqueInput } from './WindsTechniqueInput';
 
 interface MeasureInputProps {
   measureId: string;
@@ -66,6 +73,7 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
   const structure = useCompositionStructure();
   const timeSignature =
     useMeasureTimeSignatures().get(measureId) ?? structure.timeSig;
+  const measureKey = useMeasureKeys().get(measureId);
 
   const isMeasureSelected = session.selection.measureIds.includes(measureId);
   // Overfull is checked per voice: each voice has its own capacity budget
@@ -131,6 +139,11 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
     ? staffOfEntryId(structure, editableEntry.id)
     : null;
 
+  // A drum staff takes none of the pitch-only notation.
+  const isDrum = editableEntryVoiceContext?.staff.type === 'percussion';
+  const isDrumEntry = (entryId: string) =>
+    staffOfEntryId(structure, entryId)?.staff.type === 'percussion';
+
   // A tuplet groups entries within one staff — offered by the measure holding
   // that staff.
   const tupletTarget = tupletCandidate(session.selection, structure);
@@ -154,6 +167,7 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
   const octaveRange = octaveSpanCandidate(session.selection, structure);
   const showOctave =
     octaveRange !== null &&
+    !isDrumEntry(octaveRange.startEntryId) &&
     measure.staffIds.some((sid) => {
       const staff = structure.stavesById[sid];
       return (
@@ -249,7 +263,11 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
       ),
     });
   }
-  if (showCrossStaffArpeggio && crossStaffArpeggioPair) {
+  if (
+    showCrossStaffArpeggio &&
+    crossStaffArpeggioPair &&
+    !session.selection.entryIds.some(isDrumEntry)
+  ) {
     tabs.push({
       label: 'Cross-staff Arpeggio',
       content: (
@@ -318,32 +336,63 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
           canShareDynamic={canShareDynamic(structure, editableEntry.id)}
           canTakeLoco={!isOctaveSpanMember(structure, editableEntry.id)}
           isTieEndpoint={isTieEndpoint(structure, editableEntry.id)}
+          isDrum={isDrum}
         />
       ),
     });
+    const isBreathUnderSlurHere = isBreathUnderSlur(
+      structure,
+      editableEntry.id,
+      flattenEntryOrder(structure)
+    );
     if (editableEntry.type !== 'rest') {
+      const pitchOnly = <T,>(tab: T): T[] => (isDrum ? [] : [tab]);
       tabs.push(
-        {
+        ...pitchOnly({
           label: 'Grace',
           content: <GraceInput entry={editableEntry} />,
-        },
+        }),
         {
           label: 'Notehead',
-          content: <NoteheadInput entry={editableEntry} />,
+          content: <NoteheadInput entry={editableEntry} isDrum={isDrum} />,
         },
         {
           label: 'Tremolo',
           content: <TremoloInput entry={editableEntry} />,
         },
-        {
+        ...pitchOnly({
           label: 'Trill',
           content: <TrillInput entry={editableEntry} />,
-        },
-        {
+        }),
+        ...pitchOnly({
           label: 'Arpeggio',
           content: <ArpeggioInput entry={editableEntry} />,
-        }
+        }),
+        {
+          label: 'Winds: Breath',
+          content: (
+            <WindsBreathInput
+              entry={editableEntry}
+              isUnderSlur={isBreathUnderSlurHere}
+              isDrum={isDrum}
+            />
+          ),
+        },
+        ...pitchOnly({
+          label: 'Winds: Pitch',
+          content: <WindsPitchInput entry={editableEntry} />,
+        })
       );
+    }
+    tabs.push({
+      label: 'Winds: Technique',
+      content: <WindsTechniqueInput entry={editableEntry} isDrum={isDrum} />,
+    });
+    if (editableEntry.type !== 'rest') {
+      tabs.push({
+        label: 'Winds: Fingering',
+        content: <WindsFingeringInput entry={editableEntry} isDrum={isDrum} />,
+      });
     }
   }
   if (showOctave && octaveRange) {
@@ -371,7 +420,11 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
       ),
     });
   }
-  if (arpeggioTarget && measure.staffIds.includes(arpeggioTarget.staffId)) {
+  if (
+    arpeggioTarget &&
+    measure.staffIds.includes(arpeggioTarget.staffId) &&
+    structure.stavesById[arpeggioTarget.staffId].type !== 'percussion'
+  ) {
     tabs.push({
       label: 'Written-out Arpeggio',
       content: (
@@ -389,6 +442,8 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
   return (
     <music-measure
       ref={(el: HTMLElement | null) => registerMeasureRef(measureId, el)}
+      key-sig={measureKey?.keySig}
+      mode={measureKey?.mode}
       repeat-start={measure.repeatStart || undefined}
       barline={measure.barline ?? undefined}
       ending={measure.ending?.join(',')}

@@ -9,6 +9,7 @@ import {
   pitchAfterVerticalDrag,
   reorderTargetIndex,
 } from './entryDragHelpers';
+import { DRUM_STEPS, instrumentAt } from './percussionHelpers';
 import type { ChordNote, MusicEntry } from './types';
 import { isTimedEntry } from './types';
 
@@ -64,10 +65,44 @@ function pitchTarget(state: DragState): HTMLElement | null {
     return state.element;
   }
   return (
-    (state.element.querySelectorAll('music-note')[state.chordNoteIndex] as
-      | HTMLElement
-      | undefined) ?? null
+    (state.element.querySelectorAll('music-note, music-drum-note')[
+      state.chordNoteIndex
+    ] as HTMLElement | undefined) ?? null
   );
+}
+
+// The instrument a drum note, or a drum chord's tone, is on.
+function instrumentOf(state: {
+  ctx: EntryDragContext;
+  chordNoteIndex: number | null;
+}) {
+  const { entry } = state.ctx;
+  if (entry.type === 'chord' && state.chordNoteIndex !== null) {
+    return entry.notes[state.chordNoteIndex].instrument ?? null;
+  }
+  return entry.type === 'note' ? entry.instrument ?? null : null;
+}
+
+// Shows a pitch on the element being dragged; a drum element reads only
+// `instrument`.
+function writePitch(state: DragState, value: Note, octave: Octave | null) {
+  const target = pitchTarget(state);
+  if (!target) {
+    return;
+  }
+  if (instrumentOf(state)) {
+    const instrument = octave === null ? null : instrumentAt(value, octave);
+    if (instrument) {
+      target.setAttribute('instrument', instrument);
+    }
+    return;
+  }
+  target.setAttribute('note', value);
+  if (octave === null) {
+    target.removeAttribute('octave');
+  } else {
+    target.setAttribute('octave', String(octave));
+  }
 }
 
 function chordNoteIndexFromPath(
@@ -131,16 +166,11 @@ export function useEntryDrag() {
     if (!state || state.mode !== 'pitch') {
       return;
     }
-    const target = pitchTarget(state);
-    if (!target) {
-      return;
-    }
-    target.setAttribute('note', state.originalValue);
-    if (state.originalOctave === null) {
-      target.removeAttribute('octave');
-    } else {
-      target.setAttribute('octave', String(state.originalOctave));
-    }
+    writePitch(
+      state,
+      state.originalValue,
+      instrumentOf(state) ? state.startOctave : state.originalOctave
+    );
   }, []);
 
   const positionDropIndicator = useCallback(() => {
@@ -242,13 +272,10 @@ export function useEntryDrag() {
           clef: state.ctx.clef,
           deltaY: dy,
           occupiedSteps: state.occupiedSteps,
+          allowedSteps: instrumentOf(state) ? DRUM_STEPS : undefined,
         });
         if (value !== state.previewValue || octave !== state.previewOctave) {
-          const target = pitchTarget(state);
-          if (target) {
-            target.setAttribute('note', value);
-            target.setAttribute('octave', String(octave));
-          }
+          writePitch(state, value, octave);
           state.previewValue = value;
           state.previewOctave = octave;
         }
@@ -293,17 +320,20 @@ export function useEntryDrag() {
           state.previewOctave !== state.startOctave;
         if (changed) {
           const { entry } = state.ctx;
+          const instrument = instrumentOf(state)
+            ? instrumentAt(state.previewValue, state.previewOctave)
+            : null;
+          const pitch = {
+            value: state.previewValue,
+            octave: state.previewOctave,
+            ...(instrument ? { instrument } : {}),
+          };
           if (entry.type === 'note') {
-            commitRef.current.updateEntry({
-              ...entry,
-              value: state.previewValue,
-              octave: state.previewOctave,
-            });
+            commitRef.current.updateEntry({ ...entry, ...pitch });
           } else if (entry.type === 'chord' && state.chordNoteIndex !== null) {
             const notes = entry.notes.map((note, index) =>
-              index === state.chordNoteIndex
-                ? { value: state.previewValue, octave: state.previewOctave }
-                : note
+              // A tone keeps its own marks through a re-pitch.
+              index === state.chordNoteIndex ? { ...note, ...pitch } : note
             );
             commitRef.current.updateEntry({ ...entry, notes });
           }

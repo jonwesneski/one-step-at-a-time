@@ -6,7 +6,11 @@ import type {
 import { TREMOLO_LABELS } from '@one-step-at-a-time/web-components';
 import { useCompositionFormSession } from './CompositionFormSessionContext';
 import { OptionalSelect } from './entryControls';
-import { allowedTremoloValues, hasRepeatableLength } from './markingsHelpers';
+import {
+  allowedTremoloValues,
+  hasRepeatableLength,
+  isTremoloOnlyLabel,
+} from './markingsHelpers';
 import type { ChordEntry, NoteEntry } from './types';
 
 const labelClass = 'text-xs font-medium text-fg-muted';
@@ -102,7 +106,11 @@ export function TremoloInput({ entry }: { entry: NoteEntry | ChordEntry }) {
 
       <OptionalSelect<TremoloLabel>
         label="Label (trem. / non trem.)"
-        options={TREMOLO_LABELS}
+        // Flutter tonguing is on the Winds: Breath tab; a chosen one still
+        // shows here.
+        options={TREMOLO_LABELS.filter(
+          (label) => isTremoloOnlyLabel(label) || label === entry.tremoloLabel
+        )}
         value={entry.tremoloLabel}
         onChange={(tremoloLabel) => updateEntry({ ...entry, tremoloLabel })}
       />

@@ -69,7 +69,7 @@ export class DrumNoteElement extends NoteElement implements IDrumNoteElement {
   }
 
   set instrument(value: PercussionInstrument | null | undefined) {
-    if (value === null || value === undefined) {
+    if (value == null || value === undefined) {
       this.removeAttribute('instrument');
     } else {
       this.setAttribute('instrument', value);

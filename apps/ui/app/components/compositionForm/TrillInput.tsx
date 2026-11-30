@@ -145,6 +145,9 @@ export function TrillInput({ entry }: { entry: NoteEntry | ChordEntry }) {
                 patchFinish({
                   notes: (finish?.notes ?? []).filter((_, idx) => idx !== i),
                   octaves: finish?.octaves?.filter((_, idx) => idx !== i),
+                  quarterTones: finish?.quarterTones?.filter(
+                    (_, idx) => idx !== i
+                  ),
                 })
               }
             >

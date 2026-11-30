@@ -165,6 +165,60 @@ describe('createCurveSvg', () => {
   });
 });
 
+describe('tapered curves', () => {
+  it('draws a smooth curve as a filled shape round an undrawn line', () => {
+    const group = createCurveSvg({
+      from: { x: 0, y: 100 },
+      to: { x: 100, y: 100 },
+      bulge: 'above',
+    });
+    const [spine, ink] = Array.from(group.querySelectorAll('path'));
+    expect(spine.classList.contains('connector-spine')).toBe(true);
+    expect(spine.getAttribute('stroke')).toBe('none');
+    expect(ink.classList.contains('connector-ink')).toBe(true);
+    expect(ink.getAttribute('fill')).toBe('currentColor');
+    expect(ink.getAttribute('d')).toMatch(
+      /^M 0 100 C .+ 100 100 C .+ 0 100 Z$/
+    );
+  });
+
+  it('tapers a cubic curve too', () => {
+    const group = createCurveSvg({
+      from: { x: 0, y: 100 },
+      to: { x: 100, y: 60 },
+      bulge: 'above',
+      controlHeights: [20, 10],
+    });
+    expect(group.querySelectorAll('.connector-ink')).toHaveLength(1);
+  });
+
+  it('draws a straight line of even weight', () => {
+    const group = createCurveSvg({
+      from: { x: 0, y: 100 },
+      to: { x: 100, y: 100 },
+      bulge: 'above',
+      style: 'straight',
+    });
+    expect(group.querySelectorAll('path')).toHaveLength(1);
+    expect(group.querySelector('path')?.getAttribute('stroke')).toBe(
+      'currentColor'
+    );
+  });
+
+  it('draws a dotted curve as an even line, without the tapered shape', () => {
+    const group = createCurveSvg({
+      from: { x: 0, y: 100 },
+      to: { x: 100, y: 100 },
+      bulge: 'below',
+      dotted: true,
+    });
+    expect(group.querySelector('.connector-ink')).toBeNull();
+    expect(group.querySelector('path')?.getAttribute('stroke')).toBe(
+      'currentColor'
+    );
+  });
+});
+
 describe('dotted curves', () => {
   const dash = `${TIE_DASH_PX} ${TIE_DASH_GAP_PX}`;
 

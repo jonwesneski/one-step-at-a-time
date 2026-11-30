@@ -11,6 +11,7 @@ export type GraceAttributes = {
   'grace-octave'?: string;
   'grace-articulation'?: string;
   'grace-notehead'?: string;
+  'grace-quarter-tone'?: string;
   'grace-type'?: GraceGroup['type'];
   'grace-duration'?: GraceGroup['duration'];
   'grace-slur'?: GraceGroup['slur'];
@@ -45,6 +46,7 @@ export function serializeGrace(
     'grace-octave': joinAligned(grace.octaves, grace.notes.length),
     'grace-articulation': joinAligned(grace.articulations, grace.notes.length),
     'grace-notehead': joinAligned(grace.noteheads, grace.notes.length),
+    'grace-quarter-tone': joinAligned(grace.quarterTones, grace.notes.length),
     'grace-type': grace.type,
     'grace-duration': grace.duration,
     'grace-slur': grace.slur,

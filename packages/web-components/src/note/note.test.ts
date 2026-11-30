@@ -3802,3 +3802,13 @@ describe('technique-text and dynamic-text', () => {
     warn.mockRestore();
   });
 });
+
+describe('music-note properties as a framework writes them', () => {
+  it('removes the attribute for undefined, and takes `sign` as a string', () => {
+    const note = document.createElement('music-note');
+    Object.assign(note, { sign: 'plus,circle', size: 'cue' });
+    expect(note.getAttribute('sign')).toBe('plus,circle');
+    Object.assign(note, { sign: undefined, size: undefined });
+    expect(note.getAttributeNames()).toEqual([]);
+  });
+});

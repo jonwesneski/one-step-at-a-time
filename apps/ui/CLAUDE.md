@@ -92,9 +92,9 @@ nodes, every id a `crypto.randomUUID()`.
 ```
 timeSig: TimeSignature                     entriesById:    Record<id, MusicEntry>       (note | chord | rest | clef | barline | guitar-note)
 measureOrder: string[]                     connectorsById: Record<id, NormalizedConnector> (tie | slur | hairpin | glissando | hammer-on | pull-off | slide, by entry id)
-measuresById: Record<id, { staffIds, time?, repeatStart?, barline?, ending?, endingLabel? }>   connectorOrder: string[]
+measuresById: Record<id, { staffIds, time?, keySig?, mode?, repeatStart?, barline?, ending?, endingLabel? }>   connectorOrder: string[]
 stavesById:   Record<id, NormalizedStaff>  tupletsById: Record<id, { ratio, placement, crossStaffGroupId }>
-              (type: treble | bass | vocal | guitar-tab; label, part; vocal: voiceType, lyrics; tab: tabFor)
+              (type: treble | bass | vocal | percussion | guitar-tab; label, part; vocal: voiceType, lyrics; tab: tabFor)
                                            octaveSpansById: Record<id, NormalizedOctaveSpan> (8va/15ma… lines, by entry id)
                                            tremolosById:   Record<id, NormalizedTremolo>  (two-note tremolos; members carry tremoloId)
                                            arpeggiosById:  Record<id, NormalizedArpeggio> (written-out arpeggios; run notes carry arpeggioId)
@@ -135,7 +135,8 @@ sounding pitch (`soundingOctaveShift`), so a tie may cross a line's edge.
 A staff's entries are one level deeper than the diagram above shows:
 `voiceOrder: string[]` (ascending = voice 1..3, position IS the voice number,
 mirrors the library's `<music-voice>` model) + `voicesById: Record<id, {
-id, entryIds }>`. A staff's "Voices" tab (`VoiceInput.tsx`, mounted from
+id, entryIds, size? }>` (`size` is the voice's own cue size, set in the Voices
+tab). A staff's "Voices" tab (`VoiceInput.tsx`, mounted from
 `StaffInput.tsx` alongside "Staff Entries") adds/removes a voice
 (`addVoice`/`removeVoice` mutators, wrapping `voiceHelpers.ts`'s
 `addVoiceToStaff`/`removeVoiceFromStaff`, capped at 3 like the library); the
@@ -153,9 +154,12 @@ add-panel's Voice selector never appears on the Clef Change tab. Use
 staff-wide search, marquee hit-testing) rather
 than reading `voicesById` directly.
 
-`keySig` / `mode` inheritance is **not** stored per node — it lives on the root
-form values, passed straight to `<music-composition>`, and the library flows it
-down. **Time signature is different: it's positional** — see piece 9.
+**Time signature and key are positional** — see piece 9. The root form values
+`keySig` / `mode` are measure 1's key; `NormalizedMeasure.keySig` / `mode` are
+sparse overrides that hold until the next one (`keySignaturesHelpers.ts`).
+`MeasureInput` writes the effective key onto **every** `<music-measure>`,
+because the library reads a measure's `key-sig` for that measure only. The Key
+control is in the Measure tab (`MeasureKeyInput.tsx`).
 
 Editing an existing entry goes through `updateEntry` → `applyEntryUpdate`
 (`entryEditsHelpers.ts`, in-place replace by id). `EntryEditInput` is its panel.
@@ -267,7 +271,10 @@ active tab is remembered by label in `session.entryPanelTab`.
 contract is declared in `packages/web-components/src/react.d.ts` (published as the
 `@one-step-at-a-time/web-components/react` subpath). Conventions:
 
-- pass `value ?? undefined` so a cleared value removes the attribute;
+- pass `value ?? undefined` so a cleared value removes the attribute. React 19
+  writes a custom element's **property** when one shares the attribute's name
+  (`size`, `dynamic`, `sign`, …), so the library's setter must take
+  `undefined` as removal and the attribute's own string form;
 - to derive per-element props from the **whole** structure (not just one node),
   add a hook like `useConnectorAttributes()` (`useCompositionStructure.ts`) —
   `useWatch` the slices, `useMemo` a pure resolver, read it in `StaffInput`;
@@ -324,9 +331,10 @@ own filter here (or a `pruneInvalid*` pass in `notationLinksHelpers.ts`).
   measure may be left under-full (no rest padding). Because it mints new
   measure/staff ids, the mutator clears the selection afterward.
 - **Rebar and repeats/lyrics.** Rebar keeps the region's first-bar
-  `repeatStart` and last-bar `barline`. Repeat or ending marks anywhere else in
-  the region would be lost, so `rebar` refuses (`REBAR_REPEATS_REASON`) and the
-  dialog disables Rewrite. A vocal staff's lyrics can't be re-sliced by beat:
+  `repeatStart`, key change and last-bar `barline`. Repeat or ending marks
+  anywhere else in the region, or a later key change, would be lost, so `rebar`
+  refuses (`rebarBlockedReason`) and the dialog disables Rewrite. A split
+  note's breath mark, `dynamic-end` and bend move to its last piece. A vocal staff's lyrics can't be re-sliced by beat:
   rewritten bars' verses are joined onto the region's first bar (the dialog
   says so).
 
@@ -376,6 +384,26 @@ selection-cleanup wrapper.
 
 **12. Notation beyond the basics — what's where.**
 
+- **Winds tabs** (`WindsBreathInput` / `WindsPitchInput` /
+  `WindsTechniqueInput` / `WindsFingeringInput`, adjacent on a single selected
+  entry; a rest gets Technique only): breath marks, flutter tonguing (the same
+  `tremoloLabel` field as the Tremolo tab, which offers `trem`/`non-trem`),
+  swells, `dynamic-end` / `dynamic-text`; quarter-tones (note, chord tone,
+  grace, trill), bends and contours, glissando labels; technique text, stem
+  marks, unpitched sounds, cue size, phonemes; signs and fingering. The fields
+  are on `EntryMarkings`, except the ones the library reads from one note
+  (`ToneMarks`, on `NoteEntry` and `ChordNote`). Free-text fields use
+  `CommitTextInput` (commit on blur/Enter, so typing is one undo step and the
+  score never renders a half-typed value). `windsHelpers.ts` writes the
+  attributes; `sanitizeMarkings` clears what the library would ignore.
+- **Percussion** (`percussionHelpers.ts`): a drum note is a `NoteEntry` /
+  `ChordNote` with an `instrument`, its `value` / `octave` being that
+  instrument's staff position, so capacity, ties, selection and rebar need
+  nothing of their own. `StaffInput` renders `<music-drum-note>` /
+  `<music-drum-chord>` through `drumAttributes`, which keeps only the
+  attributes drums read. Pitch drag snaps between instrument positions. The
+  pitch-only tabs and controls are hidden.
+
 - **Entry markings** (`markingsHelpers.ts`): noteheads (note, chord, per chord
   tone, per grace note), single-note tremolo (+ numeral, label, articulation
   repeat), trills (line, end notch, trilling note/accidental, closing notes),
@@ -389,8 +417,9 @@ selection-cleanup wrapper.
 - **Links**: cross-staff arpeggio `arpeggioWithEntryId` → `arpeggio-for`
   (`crossStaffArpeggioHelpers.ts`, modelled on shared stems).
 - **Connectors**: glissando is its own connector family (`connectorFamily`),
-  so it sits alongside a slur. A tie's `style` and a glissando's `hint` live
-  on the connector and are written on the start entry. Laissez-vibrer uses
+  so it sits alongside a slur. A tie's or slur's `style` and a glissando's
+  `hint` and `shape` live on the connector and are written on the start entry.
+  The middle of a tie chain is written `tie="continue"` (not on a tab note). Laissez-vibrer uses
   the element's single `tie` attribute, so it is never on a tie endpoint
   (`pruneLaissezVibrerOnTies`; a note rebar splits loses it).
 - **Repeats** (`repeatsHelpers.ts`, Repeats tab on a measure, root
@@ -427,8 +456,8 @@ CompositionInput                       owns useForm + useUndoRedo + all mutators
       └─ CompositionFormBody            watches root values; Undo/Redo/Delete bar; MeterChangeDialog; renders:
          └─ SelectionCanvas             score canvas: marquee selection (useMarqueeSelection), click-empty-to-clear
             └─ <music-composition>
-               ├─ MeasureInput ×N  → <music-measure time=meter repeat-start barline ending ending-label>   (+ Measure / Repeats / Group Staves / Connections / Edit / Grace / Notehead / Tremolo / Trill / Arpeggio / Octave / Tuplet / Tremolo Group / Written-out Arpeggio / Cross-staff Beam / Cross-staff Tremolo / Cross-staff Arpeggio / Shared Stem / Phrase Slur panels)
-               │   └─ StaffInput ×M → <music-staff> | <music-staff-vocal> (+ <music-lyrics>) | <music-staff-guitar-tab>   (+ Staff Entries panel: Note / Chord / Rest / Clef Change or Lyrics / Barline / Voices / Staff; tab: Tab Note / Staff)
+               ├─ MeasureInput ×N  → <music-measure time=meter repeat-start barline ending ending-label>   (+ Measure / Repeats / Group Staves / Connections / Edit / Grace / Notehead / Tremolo / Trill / Arpeggio / Winds: Breath, Pitch, Technique, Fingering / Octave / Tuplet / Tremolo Group / Written-out Arpeggio / Cross-staff Beam / Cross-staff Tremolo / Cross-staff Arpeggio / Shared Stem / Phrase Slur panels)
+               │   └─ StaffInput ×M → <music-staff> | <music-staff-percussion> | <music-staff-vocal> (+ <music-lyrics>) | <music-staff-guitar-tab>   (+ Staff Entries panel: Note / Chord / Rest / Clef Change or Lyrics / Barline / Voices / Staff; tab: Tab Note / Staff)
                │       └─ <music-voice> → [<music-tuplet>] → [<music-tremolo> | <music-arpeggio>] → <music-note> / <music-chord> / <music-rest> / <music-clef> / <music-barline>   (tab: <music-guitar-note> directly; id = entry id; connector attrs from useConnectorAttributes; octave-* from useOctaveAttributes; markings from markingsHelpers)
                └─ "Add Measure" button
 ```

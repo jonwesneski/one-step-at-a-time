@@ -1,14 +1,19 @@
 import type {
+  AccidentalReminder,
   ArpeggioType,
   ArticulationType,
   BarlineType,
+  BendShape,
+  BreathMark,
   ClefType,
   ConnectorRole,
   ConventionalAccidentalType,
   DurationType,
   DynamicMarking,
   EndingNumbering,
+  FingeringDirection,
   GlissandoHint,
+  GlissandoShape,
   GraceDuration,
   GraceSlur,
   GraceType,
@@ -19,14 +24,22 @@ import type {
   Mode,
   Note,
   NoteheadType,
+  NoteSign,
+  NoteSize,
   Octave,
   OctaveContinuationMode,
   OctaveDisplayMode,
   OctaveShiftAmount,
+  PercussionInstrument,
+  QuarterTone,
   RestStaffSide,
   StaffGroupType,
   StemDirection,
+  StemMark,
   StressType,
+  SwellShape,
+  TextPlacement,
+  TextStyle,
   TieStyle,
   TimeSignature,
   TremoloBeamAttach,
@@ -37,8 +50,10 @@ import type {
   TrillContinuationMode,
   TrillFinishSlur,
   TrillLineMode,
+  TupletBracket,
   TupletPlacement,
   TupletRatio,
+  UnpitchedPlacement,
   VocalType,
 } from '@one-step-at-a-time/web-components';
 import {
@@ -77,14 +92,34 @@ export const OCTAVE_CONTINUATION_MODE_OPTIONS = OCTAVE_CONTINUATION_MODES;
 
 export type ClassicalStaffType = 'treble' | 'bass';
 
+// What the library reads from one note, so from a chord's slotted tone too,
+// never from the chord itself.
+export type ToneMarks = {
+  quarterTone?: QuarterTone | null;
+  bend?: BendShape | null;
+  bendTo?: Note | null;
+  bendToQuarterTone?: QuarterTone | null;
+  // Comma-separated pitches with octaves, e.g. `G5,B4`.
+  bendContour?: string | null;
+  unpitched?: UnpitchedPlacement | null;
+};
+
+export type TechniqueText = {
+  text: string;
+  placement?: TextPlacement | null;
+  style?: TextStyle | null;
+};
+
 // `octave: null` (or absent) means "let the staff clef pick the octave" —
 // matches the library's optional `octave` attribute and `ChordNote` shape.
-export type ChordNote = {
+export type ChordNote = ToneMarks & {
   value: Note;
   octave?: Octave | null;
   // Overrides the chord's own `notehead` for this tone.
   notehead?: NoteheadType | null;
-  accidentalReminder?: boolean;
+  accidentalReminder?: AccidentalReminder | null;
+  // A drum chord's tone: `value` and `octave` are its staff position.
+  instrument?: PercussionInstrument | null;
 };
 
 // A grace-note group preceding a note/chord. `octaves` / `articulations` are
@@ -94,6 +129,7 @@ export type GraceGroup = {
   notes: Note[];
   octaves?: (Octave | null)[];
   articulations?: (ArticulationType | null)[];
+  quarterTones?: (QuarterTone | null)[];
   type?: GraceType;
   duration?: GraceDuration;
   slur?: GraceSlur;
@@ -109,10 +145,13 @@ export type TrillMarking = {
   stop?: boolean;
   accidental?: ConventionalAccidentalType | null;
   note?: Note | null;
+  // Raises or lowers the trilling pitch.
+  quarterTone?: QuarterTone | null;
   continuation?: TrillContinuationMode | null;
   finish?: {
     notes: Note[];
     octaves?: (Octave | null)[];
+    quarterTones?: (QuarterTone | null)[];
     slur?: TrillFinishSlur | null;
   } | null;
 };
@@ -132,7 +171,7 @@ export type EntryMarkings = {
   // NormalizedOctaveSpan.end instead.
   loco?: boolean;
   dynamicReminder?: boolean;
-  accidentalReminder?: boolean;
+  accidentalReminder?: AccidentalReminder | null;
   notehead?: NoteheadType | null;
   tremolo?: TremoloValue | null;
   tremoloTuplet?: number | null;
@@ -149,6 +188,25 @@ export type EntryMarkings = {
   // An open "let ring" tie. It uses the element's one `tie` attribute, so an
   // entry with it is never a tie endpoint.
   laissezVibrer?: { label?: boolean; style?: TieStyle | null } | null;
+  breathMark?: BreathMark | null;
+  swell?: SwellShape | null;
+  // A second dynamic at the end of the entry's span.
+  dynamicEnd?: DynamicMarking | null;
+  // Italic text after `dynamic`.
+  dynamicText?: string | null;
+  // A note's bend, or one shape for a whole chord.
+  bend?: BendShape | null;
+  glissandoLabel?: string | null;
+  techniqueText?: TechniqueText | null;
+  stemMark?: StemMark | null;
+  size?: NoteSize | null;
+  phonemes?: string | null;
+  // Nearest the note first.
+  signs?: NoteSign[] | null;
+  fingering?: string | null;
+  fingeringDirection?: FingeringDirection | null;
+  fingeringPlacement?: TextPlacement | null;
+  fingeringRef?: string | null;
 };
 
 // Cross-staff links shared by notes and chords, each mapping 1:1 to a library
@@ -178,6 +236,7 @@ export type TupletMembership = { tupletId?: string | null };
 export type TremoloMembership = { tremoloId?: string | null };
 
 export type NoteEntry = EntryMarkings &
+  ToneMarks &
   CrossStaffLinks &
   TupletMembership &
   TremoloMembership & {
@@ -186,6 +245,8 @@ export type NoteEntry = EntryMarkings &
     value: Note;
     octave?: Octave | null;
     duration: DurationType;
+    // A drum note: `value` and `octave` are its staff position.
+    instrument?: PercussionInstrument | null;
     // A run note of a written-out arpeggio (NormalizedArpeggio); it takes no
     // beat time.
     arpeggioId?: string | null;
@@ -211,6 +272,9 @@ export type RestEntry = TupletMembership &
     // beam line), plus where it sits against that beam.
     beamGroupId?: string | null;
     restStaffSide?: RestStaffSide | null;
+    // Joins the beam of the notes beside it.
+    beamOver?: boolean;
+    techniqueText?: TechniqueText | null;
   };
 // A mid-stream clef change. Lives in a voice's `entryIds` like any entry
 // (always voice 1's — see NormalizedStaff's own doc comment), but carries no
@@ -285,6 +349,9 @@ export type NormalizedMeasure = {
   id: string;
   staffIds: string[];
   time?: TimeSignature | null;
+  // Sparse like `time`: set where the key changes.
+  keySig?: Note | null;
+  mode?: Mode | null;
   // Repeats and endings, as the measure's own attributes.
   repeatStart?: boolean;
   barline?: MeasureEndBarline | null;
@@ -298,7 +365,12 @@ export type NormalizedMeasure = {
 // staff-wide, but the library only honors a mid-stream <music-clef> nested
 // in the first <music-voice> (voice 1 is the canonical timeline every other
 // voice's position is judged against).
-export type NormalizedVoice = { id: string; entryIds: string[] };
+export type NormalizedVoice = {
+  id: string;
+  entryIds: string[];
+  // `cue` draws every note and chord in the voice at cue size.
+  size?: NoteSize | null;
+};
 
 type StaffCommon = {
   id: string;
@@ -332,7 +404,13 @@ export type GuitarTabStaff = StaffCommon & {
   tabFor?: string | null;
 };
 
-export type NormalizedStaff = ClassicalStaff | VocalStaff | GuitarTabStaff;
+export type PercussionStaff = StaffCommon & { type: 'percussion' };
+
+export type NormalizedStaff =
+  | ClassicalStaff
+  | VocalStaff
+  | GuitarTabStaff
+  | PercussionStaff;
 export type StaffType = NormalizedStaff['type'];
 
 // tie / slur / glissando pair by document order with id/for disambiguation for
@@ -359,10 +437,11 @@ export type NormalizedConnector = {
   kind: ConnectorKind;
   startEntryId: string;
   endEntryId: string;
-  // tie only: a dotted tie, as some editions draw for unmeasured tremolos.
+  // tie or slur: dotted.
   style?: TieStyle | null;
-  // glissando only: the text above its line.
+  // glissando only: the text above its line, and the line's contour.
   hint?: GlissandoHint | null;
+  shape?: GlissandoShape | null;
 };
 
 // A tuplet grouping a contiguous run of entries in one voice. Which entries and
@@ -372,6 +451,9 @@ export type NormalizedTuplet = {
   id: string;
   ratio: TupletRatio;
   placement?: TupletPlacement | null;
+  // Draws the ratio as a note value, `5=♩`.
+  noteValue?: DurationType | null;
+  bracket?: TupletBracket | null;
   // Shared with the one tuplet on the adjacent staff it joins into a single
   // cross-staff tuplet (`tuplet-group`).
   crossStaffGroupId?: string | null;
@@ -398,6 +480,7 @@ export type NormalizedArpeggio = {
   // A run note whose pitch isn't in the target: an l.v. tie, or no tie.
   unmatched?: 'lv' | 'skip' | null;
   lvLabel?: boolean;
+  runDuration?: DurationType | null;
 };
 
 // An octave-transposition line over a run of one staff track's voice (same
