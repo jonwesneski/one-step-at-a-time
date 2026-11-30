@@ -739,6 +739,64 @@ export function cubicSlurControlPoints(
   ];
 }
 
+/** The cubic control points that draw the same curve as a quadratic's one. */
+export const quadraticAsCubic = (
+  from: CurvePoint,
+  control: CurvePoint,
+  to: CurvePoint
+): [CurvePoint, CurvePoint] => [
+  {
+    x: from.x + (2 * (control.x - from.x)) / 3,
+    y: from.y + (2 * (control.y - from.y)) / 3,
+  },
+  {
+    x: to.x + (2 * (control.x - to.x)) / 3,
+    y: to.y + (2 * (control.y - to.y)) / 3,
+  },
+];
+
+export type CurveTaper = {
+  /** Thickness (px) at the ends, drawn as the outline's stroke. */
+  endThickness: number;
+  /** Thickness (px) at the middle of a curve at least `fullLength` long. */
+  midThickness: number;
+  /** Chord length (px) from which a curve reaches `midThickness`. */
+  fullLength: number;
+};
+
+/**
+ * The two edges of a tie or slur drawn as a tapered shape round the cubic
+ * `from, c1, c2, to`: each edge keeps the curve's ends and moves its control
+ * points along the chord's normal, so the shape is centred on the curve. A
+ * cubic's middle moves ¾ as far as its control points, so a distance of
+ * `(mid − end) / 1.5` each way, plus the `endThickness` stroke, makes the
+ * middle `midThickness` thick. A curve shorter than `fullLength` thickens
+ * less, in proportion.
+ */
+export function taperedCurveEdges(
+  from: CurvePoint,
+  c1: CurvePoint,
+  c2: CurvePoint,
+  to: CurvePoint,
+  { endThickness, midThickness, fullLength }: CurveTaper
+): { outer: [CurvePoint, CurvePoint]; inner: [CurvePoint, CurvePoint] } {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  const normal =
+    length === 0 ? { x: 0, y: 1 } : { x: -dy / length, y: dx / length };
+  const share = fullLength <= 0 ? 1 : Math.min(1, length / fullLength);
+  const shift = (Math.max(0, midThickness - endThickness) * share) / 1.5;
+  const moved = (point: CurvePoint, sign: number): CurvePoint => ({
+    x: point.x + sign * shift * normal.x,
+    y: point.y + sign * shift * normal.y,
+  });
+  return {
+    outer: [moved(c1, 1), moved(c2, 1)],
+    inner: [moved(c1, -1), moved(c2, -1)],
+  };
+}
+
 export function sampleCubicSlur(
   from: CurvePoint,
   to: CurvePoint,

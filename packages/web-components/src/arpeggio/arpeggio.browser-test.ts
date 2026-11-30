@@ -202,7 +202,7 @@ test('anchors each tie on the real chord-tone notehead (second-interval chord)',
   const endXs = await page.evaluate(() => {
     const staff = document.querySelector('music-staff');
     const paths = Array.from(
-      staff?.shadowRoot?.querySelectorAll('.connector path') ?? []
+      staff?.shadowRoot?.querySelectorAll('.connector .connector-spine') ?? []
     );
     return paths.map((p) => {
       const d = p.getAttribute('d') ?? '';
@@ -221,8 +221,8 @@ test('divides a tie into two stubs when a cluster target would obscure it', asyn
     page,
     `<music-staff clef="treble" time="4/4">
        <music-arpeggio>
-         <music-note note="C" octave="5"></music-note>
          <music-note note="D" octave="5"></music-note>
+         <music-note note="C" octave="5"></music-note>
          <music-note note="E" octave="5"></music-note>
          <music-chord duration="whole">
            <music-note note="C" octave="5"></music-note>
@@ -233,12 +233,12 @@ test('divides a tie into two stubs when a cluster target would obscure it', asyn
      </music-staff>`
   );
 
-  // 3 ties, at least one divided → more than 3 .connector groups, and at least
+  // The D tie runs over the E head. 3 ties, at least one divided → more than 3 .connector groups, and at least
   // one pair of paths with a horizontal gap between their inner ends.
   const paths = await page.evaluate(() => {
     const staff = document.querySelector('music-staff');
     return Array.from(
-      staff?.shadowRoot?.querySelectorAll('.connector path') ?? []
+      staff?.shadowRoot?.querySelectorAll('.connector .connector-spine') ?? []
     ).map((p) => p.getAttribute('d') ?? '');
   });
   expect(paths.length).toBeGreaterThan(3);

@@ -94,7 +94,7 @@ async function readSlurGeometry(page: Page): Promise<{
         throw new Error('standalone connectors overlay missing');
       }
       const paths = Array.from(
-        overlay.querySelectorAll('path')
+        overlay.querySelectorAll('path:not(.connector-ink)')
       ) as SVGPathElement[];
       const staffRect = staff.getBoundingClientRect();
       return {

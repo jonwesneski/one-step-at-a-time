@@ -724,7 +724,8 @@ test.describe(`${MUSIC_MEASURE} group connectors`, () => {
         // width/height box, not the hook paths' painted ink that overflows
         // it (top hook draws above y=0, bottom hook below y=height) — read
         // the actual top/bottom hook <path> elements instead.
-        const hookPaths = bracket?.querySelectorAll('path') ?? [];
+        const hookPaths =
+          bracket?.querySelectorAll('path:not(.connector-ink)') ?? [];
         const topHook = hookPaths[0];
         const bottomHook = hookPaths[hookPaths.length - 1];
         const staffContainers = Array.from(
@@ -1428,7 +1429,9 @@ test.describe(`${MUSIC_MEASURE} cross-staff connectors (standalone)`, () => {
         }
         const overlay = measure.shadowRoot.querySelector('.connectors-overlay');
         const paths = overlay
-          ? (Array.from(overlay.querySelectorAll('path')) as SVGPathElement[])
+          ? (Array.from(
+              overlay.querySelectorAll('path:not(.connector-ink)')
+            ) as SVGPathElement[])
           : [];
         return { pathCount: paths.length };
       },
@@ -1480,7 +1483,9 @@ test.describe(`${MUSIC_MEASURE} cross-staff connectors (standalone)`, () => {
         }
         const overlay = measure.shadowRoot.querySelector('.connectors-overlay');
         const paths = overlay
-          ? (Array.from(overlay.querySelectorAll('path')) as SVGPathElement[])
+          ? (Array.from(
+              overlay.querySelectorAll('path:not(.connector-ink)')
+            ) as SVGPathElement[])
           : [];
         return { pathCount: paths.length };
       },
@@ -1548,7 +1553,9 @@ test.describe(`${MUSIC_MEASURE} cross-staff connectors (standalone)`, () => {
         }
         const overlay = measure.shadowRoot.querySelector('.connectors-overlay');
         const paths = overlay
-          ? (Array.from(overlay.querySelectorAll('path')) as SVGPathElement[])
+          ? (Array.from(
+              overlay.querySelectorAll('path:not(.connector-ink)')
+            ) as SVGPathElement[])
           : [];
         return { pathCount: paths.length };
       },
@@ -3404,7 +3411,7 @@ test.describe(`${MUSIC_MEASURE} double-stemmed beams (beam-group) — slurs`, ()
     const result = await page.evaluate(() => {
       const measure = document.querySelector('music-measure');
       const path = measure?.shadowRoot?.querySelector<SVGPathElement>(
-        '.connectors-overlay .connector path'
+        '.connectors-overlay .connector path:not(.connector-ink)'
       );
       if (!path) {
         return null;
@@ -3509,7 +3516,7 @@ test.describe(`${MUSIC_MEASURE} double-stemmed beams (beam-group) — slurs`, ()
         ?.querySelector('.double-stemmed-beam')
         ?.getBoundingClientRect();
       const path = measure?.shadowRoot?.querySelector<SVGPathElement>(
-        '.connectors-overlay .connector path'
+        '.connectors-overlay .connector path:not(.connector-ink)'
       );
       if (!measure || !head1 || !beamRect || !path) {
         return null;
@@ -3625,7 +3632,7 @@ test.describe(`${MUSIC_MEASURE} double-stemmed beams (beam-group) — slurs`, ()
         ?.querySelector('.double-stemmed-beam')
         ?.getBoundingClientRect();
       const path = measure?.shadowRoot?.querySelector(
-        '.connectors-overlay .connector path'
+        '.connectors-overlay .connector path:not(.connector-ink)'
       );
       if (!measure || !head1 || !stem1 || !beamRect || !path) {
         return null;
@@ -3804,7 +3811,7 @@ test.describe(`${MUSIC_MEASURE} phrase slurs (slur-group)`, () => {
         ?.getBoundingClientRect();
       const paths = Array.from(
         composition?.shadowRoot?.querySelectorAll(
-          '.connectors-overlay .connector path'
+          '.connectors-overlay .connector path:not(.connector-ink)'
         ) ?? []
       ) as SVGPathElement[];
 
@@ -3888,7 +3895,7 @@ async function measureCompositionSlurs(page: Page): Promise<SlurGeometry[]> {
     const composition = document.querySelector('music-composition');
     const paths = Array.from(
       composition?.shadowRoot?.querySelectorAll<SVGPathElement>(
-        '.connectors-overlay .connector path'
+        '.connectors-overlay .connector path:not(.connector-ink)'
       ) ?? []
     );
     const entries = Array.from(
@@ -4381,7 +4388,7 @@ test.describe(`${MUSIC_MEASURE} row spacing for connectors (standalone)`, () => 
     const result = await page.evaluate(() => {
       const measure = document.querySelector<HTMLElement>('music-measure');
       const path = measure?.shadowRoot?.querySelector(
-        '.connectors-overlay .connector path'
+        '.connectors-overlay .connector path:not(.connector-ink)'
       );
       if (!measure || !path) {
         throw new Error('geometry not ready');
@@ -5483,9 +5490,9 @@ async function snapshotMeasureDynamics(
       overlayHairpins: Array.from(overlay.querySelectorAll('.hairpin')).map(
         (hairpin) => ({
           angled: hairpin.classList.contains('hairpin-angled'),
-          edges: Array.from(hairpin.querySelectorAll('path')).map((path) =>
-            parsePath(path.getAttribute('d') ?? '')
-          ),
+          edges: Array.from(
+            hairpin.querySelectorAll('path:not(.connector-ink)')
+          ).map((path) => parsePath(path.getAttribute('d') ?? '')),
         })
       ),
       staffHairpinLocalYs: staves.map((staff) =>

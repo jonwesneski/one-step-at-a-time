@@ -15,6 +15,7 @@ import {
   pickCrossStaffSlurSide,
   pickSlurSide,
   pickStemSide,
+  quadraticAsCubic,
   quadraticCrossesRect,
   quadraticCurveYAtX,
   resolveEnclosingArc,
@@ -26,6 +27,7 @@ import {
   slurAnchorKind,
   slurSpans,
   slurStyleWarning,
+  taperedCurveEdges,
   untiltedStemEndY,
   voiceCurveSide,
 } from './connectorPlacementRules';
@@ -811,5 +813,68 @@ describe('estimatedSlurReachY with nested slurs', () => {
         nestedGapPx: 3,
       })
     ).toBe(103);
+  });
+});
+
+describe('tapered ties and slurs', () => {
+  type Point = { x: number; y: number };
+  const taper = { endThickness: 1, midThickness: 2.2, fullLength: 40 };
+  const middle = (from: Point, c1: Point, c2: Point, to: Point): Point => ({
+    x: (from.x + 3 * c1.x + 3 * c2.x + to.x) / 8,
+    y: (from.y + 3 * c1.y + 3 * c2.y + to.y) / 8,
+  });
+  // Thickness at the middle: the gap between the edges plus the end stroke.
+  const middleThickness = (from: Point, to: Point, c1: Point, c2: Point) => {
+    const { outer, inner } = taperedCurveEdges(from, c1, c2, to, taper);
+    const a = middle(from, outer[0], outer[1], to);
+    const b = middle(from, inner[0], inner[1], to);
+    return Math.hypot(a.x - b.x, a.y - b.y) + taper.endThickness;
+  };
+
+  it('raises a quadratic to the cubic drawing the same curve', () => {
+    const from = { x: 0, y: 100 };
+    const to = { x: 90, y: 100 };
+    const [c1, c2] = quadraticAsCubic(from, { x: 45, y: 70 }, to);
+    expect(c1).toEqual({ x: 30, y: 80 });
+    expect(c2).toEqual({ x: 60, y: 80 });
+    // The quadratic's middle is halfway between its chord and its control.
+    expect(middle(from, c1, c2, to).y).toBeCloseTo(85);
+  });
+
+  it('is the middle thickness at the middle, centred on the curve', () => {
+    const from = { x: 0, y: 100 };
+    const to = { x: 100, y: 100 };
+    const c1 = { x: 33, y: 90 };
+    const c2 = { x: 67, y: 90 };
+    expect(middleThickness(from, to, c1, c2)).toBeCloseTo(taper.midThickness);
+    const { outer, inner } = taperedCurveEdges(from, c1, c2, to, taper);
+    const centre = middle(from, c1, c2, to);
+    expect(
+      (middle(from, outer[0], outer[1], to).y +
+        middle(from, inner[0], inner[1], to).y) /
+        2
+    ).toBeCloseTo(centre.y);
+  });
+
+  it('keeps the ends at the end thickness and tapers along a sloped chord', () => {
+    const from = { x: 0, y: 100 };
+    const to = { x: 80, y: 40 };
+    const [c1, c2] = quadraticAsCubic(from, { x: 50, y: 50 }, to);
+    expect(middleThickness(from, to, c1, c2)).toBeCloseTo(taper.midThickness);
+    const { outer, inner } = taperedCurveEdges(from, c1, c2, to, taper);
+    // Each edge moves at right angles to the chord.
+    const shift = { x: outer[0].x - inner[0].x, y: outer[0].y - inner[0].y };
+    expect(shift.x * (to.x - from.x) + shift.y * (to.y - from.y)).toBeCloseTo(
+      0
+    );
+  });
+
+  it('thickens a short curve less, in proportion to its length', () => {
+    const from = { x: 0, y: 100 };
+    const to = { x: 20, y: 100 };
+    const [c1, c2] = quadraticAsCubic(from, { x: 10, y: 94 }, to);
+    expect(middleThickness(from, to, c1, c2)).toBeCloseTo(
+      taper.endThickness + (taper.midThickness - taper.endThickness) / 2
+    );
   });
 });

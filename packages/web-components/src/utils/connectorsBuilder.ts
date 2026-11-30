@@ -101,6 +101,7 @@ import {
   SLUR_OBSTACLE_CLEARANCE_PX,
   SLUR_STEM_END_CLEARANCE_PX,
   TIE_BESIDE_HEAD_GAP_PX,
+  TIE_NOTEHEAD_OFFSET_PX,
   TRILL_WRITTEN_NOTE_GAP_PX,
 } from './notationDimensions';
 import {
@@ -676,11 +677,6 @@ const getRowTop = (note: NoteLikeElementType, rootRect: DOMRect): number => {
     note;
   return rowReference.getBoundingClientRect().top - rootRect.top;
 };
-
-// Notehead visual radius ≈ 4.3px (rotated ellipse + stroke). 5px clears the
-// edge so the arc endpoint visibly departs from the notehead, almost touching
-// it without overlapping.
-const TIE_NOTEHEAD_OFFSET_PX = 5;
 
 // How far a note's head, or a chord's first, is centred right of an ellipse's
 // place.

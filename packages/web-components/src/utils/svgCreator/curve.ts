@@ -1,7 +1,15 @@
-import { cubicSlurControlPoints } from '../../rules/connectorPlacementRules';
+import {
+  cubicSlurControlPoints,
+  quadraticAsCubic,
+  taperedCurveEdges,
+} from '../../rules/connectorPlacementRules';
 import { SVG_NS } from '../consts';
 import {
   CONNECTOR_LABEL_CHAR_WIDTH_PX,
+  CURVE_END_THICKNESS_PX,
+  CURVE_FULL_TAPER_LENGTH_PX,
+  CURVE_LINE_STROKE_PX,
+  CURVE_MID_THICKNESS_PX,
   STAFF_LINE_SPACING,
   TIE_DASH_GAP_PX,
   TIE_DASH_PX,
@@ -33,12 +41,31 @@ export type CurveProps = {
 
 export const DEFAULT_BULGE_HEIGHT = STAFF_LINE_SPACING * 0.9;
 export const BULGE_STEP_PX = STAFF_LINE_SPACING * 1.1;
-const STROKE_WIDTH = 1.4;
 const LABEL_FONT_SIZE = STAFF_LINE_SPACING * 1.1;
 // How far a line's label reaches past the line's own clearance: its baseline's
 // distance and its ascent.
 const LINE_LABEL_REACH_PX = LABEL_FONT_SIZE * 1.65;
 
+const CURVE_TAPER = {
+  endThickness: CURVE_END_THICKNESS_PX,
+  midThickness: CURVE_MID_THICKNESS_PX,
+  fullLength: CURVE_FULL_TAPER_LENGTH_PX,
+};
+
+const strokeAsLine = (path: SVGPathElement): void => {
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', `${CURVE_LINE_STROKE_PX}`);
+  path.setAttribute('stroke-linecap', 'round');
+};
+
+/**
+ * A tie or slur, a hammer-on or pull-off: a tapered arc, thin at its ends and
+ * thickest in the middle (`.connector-ink`), round the curve's own line
+ * (`.connector-spine`, undrawn, first in the group), which callers read for
+ * the curve's geometry. A `straight` line, and a dotted curve, is a line of
+ * even weight.
+ */
 export const createCurveSvg = ({
   from,
   to,
@@ -61,6 +88,7 @@ export const createCurveSvg = ({
   const endY = to.y;
 
   const path = document.createElementNS(SVG_NS, 'path');
+  path.classList.add('connector-spine');
   const bulgeSign = bulge === 'above' ? -1 : 1;
   const effectiveBulgeHeight =
     bulgeHeight ?? DEFAULT_BULGE_HEIGHT + nestingLevel * BULGE_STEP_PX;
@@ -69,23 +97,23 @@ export const createCurveSvg = ({
 
   if (style === 'straight') {
     path.setAttribute('d', `M ${startX} ${startY} L ${endX} ${endY}`);
-  } else if (controlHeights) {
-    const [c1, c2] = cubicSlurControlPoints(from, to, bulge, controlHeights);
-    path.setAttribute(
-      'd',
-      `M ${startX} ${startY} C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${endX} ${endY}`
-    );
+    strokeAsLine(path);
+    group.appendChild(path);
   } else {
+    const [c1, c2] = controlHeights
+      ? cubicSlurControlPoints(from, to, bulge, controlHeights)
+      : quadraticAsCubic(from, { x: midX, y: midY }, to);
     path.setAttribute(
       'd',
-      `M ${startX} ${startY} Q ${midX} ${midY} ${endX} ${endY}`
+      controlHeights
+        ? `M ${startX} ${startY} C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${endX} ${endY}`
+        : `M ${startX} ${startY} Q ${midX} ${midY} ${endX} ${endY}`
     );
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', 'none');
+    group.appendChild(path);
+    group.appendChild(createTaperedInk(from, c1, c2, to));
   }
-  path.setAttribute('fill', 'none');
-  path.setAttribute('stroke', 'currentColor');
-  path.setAttribute('stroke-width', `${STROKE_WIDTH}`);
-  path.setAttribute('stroke-linecap', 'round');
-  group.appendChild(path);
 
   if (label) {
     group.appendChild(
@@ -101,6 +129,29 @@ export const createCurveSvg = ({
 
   return group;
 };
+
+function createTaperedInk(
+  from: { x: number; y: number },
+  c1: { x: number; y: number },
+  c2: { x: number; y: number },
+  to: { x: number; y: number }
+): SVGPathElement {
+  const { outer, inner } = taperedCurveEdges(from, c1, c2, to, CURVE_TAPER);
+  const ink = document.createElementNS(SVG_NS, 'path');
+  ink.classList.add('connector-ink');
+  ink.setAttribute(
+    'd',
+    `M ${from.x} ${from.y} ` +
+      `C ${outer[0].x} ${outer[0].y} ${outer[1].x} ${outer[1].y} ${to.x} ${to.y} ` +
+      `C ${inner[1].x} ${inner[1].y} ${inner[0].x} ${inner[0].y} ${from.x} ${from.y} Z`
+  );
+  ink.setAttribute('fill', 'currentColor');
+  // The stroke rounds the ends off at the end thickness.
+  ink.setAttribute('stroke', 'currentColor');
+  ink.setAttribute('stroke-width', `${CURVE_END_THICKNESS_PX}`);
+  ink.setAttribute('stroke-linejoin', 'round');
+  return ink;
+}
 
 function createLabelText(label: string, x: number, y: number): SVGTextElement {
   const text = document.createElementNS(SVG_NS, 'text');
@@ -171,10 +222,15 @@ export function lineLabelBox(
   };
 }
 
-/** Redraws an already built curve's line as a dotted one. */
+/**
+ * Redraws an already built curve as a dotted line of even weight: dashes of a
+ * tapered shape wouldn't read.
+ */
 export function setCurveDotted(curve: SVGGElement): void {
+  curve.querySelectorAll('.connector-ink').forEach((ink) => ink.remove());
   for (const path of Array.from(curve.querySelectorAll('path'))) {
     path.classList.add('dotted');
+    strokeAsLine(path);
     path.setAttribute('stroke-dasharray', `${TIE_DASH_PX} ${TIE_DASH_GAP_PX}`);
   }
 }

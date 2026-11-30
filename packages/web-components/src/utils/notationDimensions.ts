@@ -496,6 +496,14 @@ export const SLUR_BEAM_SLICE_WIDTH_PX = 3;
  */
 export const SLUR_NOTEHEAD_OFFSET_PX = STAFF_LINE_SPACING * 0.9;
 
+/**
+ * Offset (px) of a tie's end from its notehead centre: the head's half height,
+ * the tie's half end thickness, and a quarter-space gap, so the tie almost
+ * touches the head.
+ * = 0.75 × STAFF_LINE_SPACING
+ */
+export const TIE_NOTEHEAD_OFFSET_PX = STAFF_LINE_SPACING * 0.75;
+
 /** How far (px) a tie reaches past its anchors. = half of curve.ts's DEFAULT_BULGE_HEIGHT (0.9 × STAFF_LINE_SPACING) */
 export const TIE_REACH_PX = STAFF_LINE_SPACING * 0.45;
 
@@ -1907,6 +1915,32 @@ export const TIE_DASH_PX = STAFF_LINE_SPACING * 0.3;
  * = 0.3 × STAFF_LINE_SPACING
  */
 export const TIE_DASH_GAP_PX = STAFF_LINE_SPACING * 0.3;
+
+/**
+ * Thickness (px) of a tie's or slur's ends, where its tapered shape is
+ * thinnest. = 0.1 × STAFF_LINE_SPACING (Bravura's tie/slur endpoint thickness)
+ */
+export const CURVE_END_THICKNESS_PX = STAFF_LINE_SPACING * 0.1;
+
+/**
+ * Thickness (px) of a tie's or slur's middle, where its tapered shape is
+ * thickest. = 0.22 × STAFF_LINE_SPACING (Bravura's tie/slur midpoint thickness)
+ */
+export const CURVE_MID_THICKNESS_PX = STAFF_LINE_SPACING * 0.22;
+
+/**
+ * Chord length (px) from which a tie or slur reaches its full middle
+ * thickness; a shorter one thickens in proportion, so a stub stays slim.
+ * = 4 × STAFF_LINE_SPACING
+ */
+export const CURVE_FULL_TAPER_LENGTH_PX = STAFF_LINE_SPACING * 4;
+
+/**
+ * Stroke width (px) of a connector drawn as a line of even weight: a slide,
+ * or a dotted tie or slur.
+ * = 0.14 × STAFF_LINE_SPACING
+ */
+export const CURVE_LINE_STROKE_PX = STAFF_LINE_SPACING * 0.14;
 
 // ─── Two-note tremolos ────────────────────────────────────────────────────────
 
