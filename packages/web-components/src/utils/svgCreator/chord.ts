@@ -28,6 +28,7 @@ import {
 import { GraceNoteDescriptor } from '../../rules/graceRules';
 import { splitArticulationForSigns } from '../../rules/markStackRules';
 import { isHeadless } from '../../rules/noteheadRules';
+import type { Slide } from '../../rules/slideRules';
 import {
   durationToBase,
   durationToDotCount,
@@ -60,6 +61,7 @@ import {
   BREATH_MARK_STANDALONE_GAP_PX,
   GRACE_MAIN_GAP_PX,
   SIGN_GAP_PX,
+  SLIDE_INK_GAP_PX,
   STAFF_TOP_LINE_Y,
   STAFF_Y_PADDING,
   STAFF_Y_STEP,
@@ -103,6 +105,7 @@ import {
   type NoteProps,
 } from './note';
 import { createStandalonePhonemesSvg } from './phonemes';
+import { appendStandaloneSlides } from './slides';
 import { createStemMarkSvg } from './stemMark';
 import {
   appendTechniqueLabels,
@@ -117,6 +120,7 @@ import { createTrillSignSvg } from './trill';
 type ChordProps = Omit<
   NoteProps,
   | 'qualifiedElementName'
+  | 'slides'
   | 'tailRoomStemExtension'
   | 'notehead'
   | 'accidental'
@@ -144,6 +148,8 @@ type ChordProps = Omit<
   trillFinishSlur?: TrillFinishSlur;
   // A standalone chord's bends, per tone.
   bends?: readonly (ResolvedBend | null)[];
+  // A standalone chord's slides: its own (`tone` null) and its tones'.
+  chordSlides?: readonly { slide: Slide; tone: number | null }[];
 };
 
 export const createChordSvg = ({
@@ -189,6 +195,8 @@ export const createChordSvg = ({
   phonemes = null,
   breathMark = null,
   bends = [],
+  chordSlides = [],
+  slideLeftReachPx = 0,
   scale = 1,
 }: ChordProps): [SVGElement | SVGGElement, number] => {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -666,6 +674,44 @@ export const createChordSvg = ({
     columnLeftX = Math.min(
       columnLeftX,
       cueLeftShiftPx(stemUp, scale) - accidentalColumnWidth - headLeftOverhang
+    );
+  }
+
+  if (chordSlides.length > 0 && staffYCoordinates.length > 0) {
+    const headYs = staffYCoordinates.map(
+      (staffY) => STAFF_Y_PADDING + staffY - NOTE_HEAD_Y_OFFSET_CORRECTION
+    );
+    const tail = chordUpTailInk({
+      duration,
+      staffYCoordinates,
+      stemUp,
+      noFlags,
+      noStem,
+      stemExtension,
+      scale,
+    });
+    appendStandaloneSlides(
+      svg,
+      chordSlides.map(({ slide, tone }) => ({
+        slide,
+        y:
+          tone !== null
+            ? headYs[tone] ?? headYs[0]
+            : (slide.side === 'in') === (slide.direction === 'up')
+            ? Math.max(...headYs)
+            : Math.min(...headYs),
+      })),
+      columnLeftX -
+        arpeggioFootprint -
+        arpeggioHairpinFootprint -
+        slideLeftReachPx -
+        SLIDE_INK_GAP_PX,
+      Math.max(
+        chordHeadExtentPx(headInput).right,
+        dotLayout?.rightEdgeX ?? -Infinity,
+        tail?.right ?? -Infinity
+      ) + SLIDE_INK_GAP_PX,
+      NOTE_SVG_WIDTH
     );
   }
 

@@ -34,6 +34,8 @@ import type {
   RomanNumeral,
   SignDirection,
   SignLine,
+  SlideDirection,
+  SlideStyle,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -87,6 +89,8 @@ import {
   ROMAN_NUMERALS,
   SIGN_DIRECTIONS,
   SIGN_LINES,
+  SLIDE_DIRECTIONS,
+  SLIDE_STYLES,
   SLUR_STYLES,
   STAFF_GROUPS,
   STEM_DIRECTIONS,
@@ -520,6 +524,18 @@ export const parseHarmonicSeriesRoot = (
       : null)
   );
 };
+
+export const parseSlideDirection = (
+  value: string | null
+): SlideDirection | null =>
+  value !== null && (SLIDE_DIRECTIONS as string[]).includes(value)
+    ? (value as SlideDirection)
+    : null;
+
+export const parseSlideStyle = (value: string | null): SlideStyle | null =>
+  value !== null && (SLIDE_STYLES as string[]).includes(value)
+    ? (value as SlideStyle)
+    : null;
 
 export const parseSignDirection = (
   value: string | null

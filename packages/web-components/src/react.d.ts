@@ -48,6 +48,8 @@ import type {
   RestStaffSide,
   SignDirection,
   SignLine,
+  SlideDirection,
+  SlideStyle,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -276,6 +278,10 @@ declare module 'react' {
         'sign-trill'?: boolean;
         'harmonic-series'?: HarmonicSeriesRoot;
         'harmonic-series-stop'?: boolean;
+        'slide-in'?: SlideDirection;
+        'slide-out'?: SlideDirection;
+        'slide-in-style'?: SlideStyle;
+        'slide-out-style'?: SlideStyle;
         fingering?: string;
         'fingering-direction'?: FingeringDirection;
         'fingering-placement'?: TextPlacement;
@@ -378,6 +384,10 @@ declare module 'react' {
         'sign-trill'?: boolean;
         'harmonic-series'?: HarmonicSeriesRoot;
         'harmonic-series-stop'?: boolean;
+        'slide-in'?: SlideDirection;
+        'slide-out'?: SlideDirection;
+        'slide-in-style'?: SlideStyle;
+        'slide-out-style'?: SlideStyle;
         fingering?: string;
         'fingering-direction'?: FingeringDirection;
         'fingering-placement'?: TextPlacement;

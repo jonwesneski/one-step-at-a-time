@@ -2213,6 +2213,32 @@ export const HARMONIC_SERIES_ACCIDENTAL_HEIGHT_PX =
 export const HARMONIC_SERIES_ACCIDENTAL_GAP_PX =
   TECHNIQUE_LABEL_FONT_SIZE_PX * 0.15;
 
+// ─── Jazz slides ────────────────────────────────────────────────────────────
+
+/** Gap (px) between a slide and its note's ink. = 0.3 × STAFF_LINE_SPACING */
+export const SLIDE_INK_GAP_PX = STAFF_LINE_SPACING * 0.3;
+
+/** Width (px) of a curved slide. = 2 × STAFF_LINE_SPACING */
+export const SLIDE_CURVED_WIDTH_PX = STAFF_LINE_SPACING * 2;
+
+/** Height (px) of a curved slide. = 2 × STAFF_LINE_SPACING */
+export const SLIDE_CURVED_HEIGHT_PX = STAFF_LINE_SPACING * 2;
+
+/** Width (px) of a wavy slide's diagonal. = 4 × STAFF_LINE_SPACING */
+export const SLIDE_WAVY_WIDTH_PX = STAFF_LINE_SPACING * 4;
+
+/** Height (px) of a wavy slide's diagonal. = 3.5 × STAFF_LINE_SPACING */
+export const SLIDE_WAVY_HEIGHT_PX = STAFF_LINE_SPACING * 3.5;
+
+/** Height (px) of a wavy slide's sawtooth, peak to peak. = 0.35 × STAFF_LINE_SPACING */
+export const SLIDE_SAWTOOTH_HEIGHT_PX = STAFF_LINE_SPACING * 0.35;
+
+/** Gap (px) a shortened slide-out keeps before the next entry or barline. = 0.5 × STAFF_LINE_SPACING */
+export const SLIDE_NEXT_GAP_PX = STAFF_LINE_SPACING * 0.5;
+
+/** Shortest a slide-out may be shortened to, against its full length; shorter, it is dropped. */
+export const SLIDE_MIN_FRACTION = 0.6;
+
 // ─── Fingering ──────────────────────────────────────────────────────────────
 
 /** Diameter (px) of a fingering diagram's key. = 0.7 × STAFF_LINE_SPACING */

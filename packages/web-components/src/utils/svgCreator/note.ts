@@ -1,8 +1,14 @@
+import {
+  computeArpeggioFootprintWidth,
+  computeArpeggioHairpinFootprintWidth,
+} from '../../rules/arpeggioRules';
 import { contourMinLengthPx } from '../../rules/bendContourRules';
 import type { NoteMarks } from '../../rules/markStackRules';
 import type { Phoneme } from '../../rules/phonemeRules';
+import type { Slide } from '../../rules/slideRules';
 import type { MarkPlacement } from '../../types/elements';
 import { createStandalonePhonemesSvg } from './phonemes';
+import { appendStandaloneSlides } from './slides';
 // Stem geometry constants derived from createNoteSvg()'s 600-unit coordinate space
 
 import {
@@ -71,6 +77,7 @@ import {
   FLAG_STEM_STEP_PX,
   QUAVER_TAIL_LENGTH_PX,
   SIGN_GAP_PX,
+  SLIDE_INK_GAP_PX,
   STACKED_TAIL_LENGTH_PX,
   STAFF_LINE_SPACING,
   STAFF_TOP_LINE_Y,
@@ -273,6 +280,10 @@ export type NoteProps = {
   breathMark?: BreathMark | null;
   // A standalone note's bend.
   bend?: ResolvedBend | null;
+  // A standalone note's slides, and how far its grace notes reach left of
+  // its accidental (a slide-in ends before them).
+  slides?: readonly Slide[];
+  slideLeftReachPx?: number;
   // CUE_SCALE for a cue-sized note.
   scale?: number;
 };
@@ -347,6 +358,8 @@ export const createNoteSvg = ({
   phonemes = null,
   breathMark = null,
   bend = null,
+  slides = [],
+  slideLeftReachPx = 0,
   scale = 1,
 }: NoteProps): [SVGElement | SVGGElement, number] => {
   const stemUp = forcedStemUp(notehead) ?? requestedStemUp;
@@ -872,6 +885,48 @@ export const createNoteSvg = ({
         signRightEdgeX,
       });
     }
+  }
+
+  if (slides.length > 0 && qualifiedElementName === 'svg') {
+    const headY = headGeometry.cy * NOTE_SCALE;
+    const accidentalShown = !!accidental && !suppressesAccidental(notehead);
+    const columnLeftX = accidentalShown
+      ? cueLeftShiftPx(stemUp, scale) -
+        leftOverhang -
+        scale *
+          (accidentalReach(accidental, accidentalParenthesized) +
+            ACCIDENTAL_NOTE_GAP)
+      : (headGeometry.cx - headGeometry.halfWidth) * NOTE_SCALE;
+    const arpeggioReach = headless
+      ? 0
+      : computeArpeggioFootprintWidth(arpeggio ?? null, accidentalShown) +
+        (arpeggioHairpin && isArpeggioWaveVariant(arpeggio ?? null)
+          ? computeArpeggioHairpinFootprintWidth(
+              arpeggioHairpin,
+              arpeggioHairpinFrom ?? null,
+              arpeggioHairpinTo ?? null
+            )
+          : 0);
+    const tail = upTailInk({
+      duration,
+      stemUp,
+      noFlags,
+      noStem,
+      stemExtension,
+      tailRoomStemExtension,
+      scale,
+    });
+    appendStandaloneSlides(
+      svg,
+      slides.map((slide) => ({ slide, y: headY })),
+      columnLeftX - arpeggioReach - slideLeftReachPx - SLIDE_INK_GAP_PX,
+      Math.max(
+        (headGeometry.cx + headGeometry.halfWidth) * NOTE_SCALE,
+        dotLayout?.rightEdgeX ?? -Infinity,
+        tail?.rightX ?? -Infinity
+      ) + SLIDE_INK_GAP_PX,
+      NOTE_SVG_WIDTH
+    );
   }
 
   if (trill && qualifiedElementName === 'svg' && staffY !== null) {

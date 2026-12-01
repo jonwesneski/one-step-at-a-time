@@ -4048,3 +4048,106 @@ describe('harmonic series', () => {
     }
   );
 });
+
+describe('jazz slides', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('round-trips slide-in, slide-out and their styles, curved by default', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    expect([note.slideIn, note.slideOut]).toEqual([null, null]);
+    expect([note.slideInStyle, note.slideOutStyle]).toEqual([
+      'curved',
+      'curved',
+    ]);
+    note.slideIn = 'up';
+    note.slideOut = 'down';
+    note.slideInStyle = 'wavy';
+    note.slideOutStyle = 'wavy';
+    expect(note.getAttribute('slide-in')).toBe('up');
+    expect(note.getAttribute('slide-out-style')).toBe('wavy');
+    expect(note.drawnSlides).toEqual([
+      { side: 'in', direction: 'up', style: 'wavy' },
+      { side: 'out', direction: 'down', style: 'wavy' },
+    ]);
+    note.slideIn = null;
+    note.removeAttribute('slide-out-style');
+    expect(note.hasAttribute('slide-in')).toBe(false);
+    expect(note.slideOutStyle).toBe('curved');
+  });
+
+  it('draws standalone slides and grows its box for them', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('slide-in', 'up');
+    note.setAttribute('slide-in-style', 'wavy');
+    note.setAttribute('slide-out', 'down');
+    document.body.appendChild(note);
+    const svg = note.shadowRoot!.querySelector('svg')!;
+    expect(svg.querySelectorAll('.slide')).toHaveLength(2);
+    expect(parseFloat(svg.style.marginLeft)).toBeGreaterThan(0);
+    expect(parseFloat(svg.style.marginRight)).toBeGreaterThan(0);
+    note.removeAttribute('slide-in');
+    note.removeAttribute('slide-out');
+    const redrawn = note.shadowRoot!.querySelector('svg')!;
+    expect(redrawn.querySelector('.slide')).toBeNull();
+    expect(redrawn.style.marginLeft).toBe('');
+  });
+
+  it.each([
+    [{ 'slide-out': 'down', bend: 'up' }, 'one line leaves a note'],
+    [{ 'slide-out': 'down', glissando: 'start' }, 'one line leaves a note'],
+    [{ 'slide-in': 'up', tie: 'end' }, 'tied into'],
+    [{ 'slide-out': 'down', tie: 'start' }, "tie chain's last note"],
+    [{ 'slide-in': 'up', glissando: 'end' }, 'glissando="end"'],
+    [{ 'slide-in': 'up', notehead: 'none' }, 'no head'],
+  ])('drops %j with a warning', (attributes, message) => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    for (const [name, value] of Object.entries(attributes)) {
+      note.setAttribute(name, value);
+    }
+    document.body.appendChild(note);
+    expect(note.drawnSlides).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(message));
+    warn.mockRestore();
+  });
+
+  it('drops slides on a <music-tremolo> member', () => {
+    const tremolo = document.createElement('music-tremolo');
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('slide-in', 'up');
+    tremolo.appendChild(note);
+    expect(note.drawnSlides).toEqual([]);
+  });
+
+  it('warns about values that don’t parse', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('slide-in', 'sideways');
+    note.setAttribute('slide-out-style', 'zigzag');
+    expect(note.slideIn).toBeNull();
+    expect(note.slideOutStyle).toBe('curved');
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('slide-in="sideways"')
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('slide-out-style="zigzag"')
+    );
+    warn.mockRestore();
+  });
+
+  it.each(['slide-in', 'slide-out', 'slide-in-style', 'slide-out-style'])(
+    'asks its staff to re-lay out when %s changes',
+    (name) => {
+      const staff = document.createElement(MUSIC_STAFF);
+      const note = document.createElement(MUSIC_NOTE);
+      staff.appendChild(note);
+      document.body.appendChild(staff);
+      const handler = jest.fn();
+      note.addEventListener(NOTE_EVENTS.NOTE_Y_CHANGE, handler);
+      note.setAttribute(name, name.endsWith('style') ? 'wavy' : 'up');
+      expect(handler).toHaveBeenCalledTimes(1);
+    }
+  );
+});

@@ -184,6 +184,13 @@ import {
   signWidthPx,
 } from './rules/signRules';
 import {
+  type Slide,
+  slideGeometry,
+  slideOutFraction,
+  slideReservePx,
+  slideSizePx,
+} from './rules/slideRules';
+import {
   type BarSpacing,
   columnOffsetAt,
   computeSpacingWeights,
@@ -468,6 +475,10 @@ import {
   SIGN_LINE_START_GAP_PX,
   SIGN_STAFF_CLEARANCE_PX,
   SIGN_TRILL_GAP_PX,
+  SLIDE_INK_GAP_PX,
+  SLIDE_MIN_FRACTION,
+  SLIDE_NEXT_GAP_PX,
+  SLIDE_SAWTOOTH_HEIGHT_PX,
   SLUR_ARTICULATION_CLEARANCE_PX,
   SLUR_BEYOND_BEAM_CLEARANCE_PX,
   SLUR_MAX_EXTRA_BULGE_PX,
@@ -546,6 +557,7 @@ import {
   createSignTrillSvg,
 } from './utils/svgCreator/signLine';
 import { createSignGlyph } from './utils/svgCreator/signs';
+import { createSlideSvg } from './utils/svgCreator/slides';
 import {
   createTechniqueLabel,
   harmonicSeriesLabel,
@@ -1256,6 +1268,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   #rowRightX: number | null = null;
   #breathMarkContainers: Map<VoiceKey, SVGSVGElement> = new Map();
   #bendContainers: Map<VoiceKey, SVGSVGElement> = new Map();
+  #slideContainers: Map<VoiceKey, SVGSVGElement> = new Map();
+  #warnedSlides = new WeakSet<Element>();
+  // The box of each entry's drawn slides (container px).
+  #slideInk = new Map<
+    NoteChordOrRestElementType,
+    { left: number; right: number; top: number; bottom: number }
+  >();
   #warnedBends = new WeakSet<NoteOrChordElementType>();
   #bendTargetAccidentals = new Map<NoteElementType, AccidentalType | null>();
   #bendsByEntry = new Map<Element, (ResolvedBend | null)[]>();
@@ -3427,6 +3446,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     this.#prepareVoiceContainers(this.#techniqueLabelContainers, activeKeys);
     this.#prepareVoiceContainers(this.#breathMarkContainers, activeKeys);
     this.#prepareVoiceContainers(this.#bendContainers, activeKeys);
+    this.#prepareVoiceContainers(this.#slideContainers, activeKeys);
     this.#prepareVoiceContainers(this.#phonemeContainers, activeKeys);
     this.#prepareVoiceContainers(this.#signLineContainers, activeKeys);
 
@@ -4465,7 +4485,8 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       this.#phonemeReserve(state, index),
       this.#signArrowReserve(state, index),
       this.#glissandoReserve(state, index),
-      this.#bendReserve(voiceKey, state, index)
+      this.#bendReserve(voiceKey, state, index),
+      this.#slideOutReserve(voiceKey, state, index)
     );
     return (
       this.#rightwardInkFootprint(voiceKey, state, index) +
@@ -4793,9 +4814,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   }
 
   // The left edge of entry `index`'s ink, in px from its own left edge.
-  #entryInkLeft(state: VoiceRenderState, index: number): number {
+  #entryInkLeft(
+    state: VoiceRenderState,
+    index: number,
+    includeSlide = true
+  ): number {
     const element = state.elements[index];
-    const extent = this.#entryLeftwardExtent(element);
+    const extent = this.#entryLeftwardExtent(element, true, includeSlide);
     if (extent > 0 || element.nodeName === MUSIC_REST_NODE) {
       return -extent;
     }
@@ -4865,7 +4890,8 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
 
   // Total px an entry paints / needs left of its own SVG left edge (x = 0), from
   // every decoration drawn before it — wherever the pass that draws it lives:
-  // this staff (accidental, grace run, element-local arpeggio sign + hairpin), or
+  // this staff (accidental, grace run, element-local arpeggio sign + hairpin,
+  // slide-in), or
   // an ancestor <music-measure>'s cross-staff arpeggio overlay (the span's wave +
   // continuous hairpin). Single source of truth for the "barline constraint" in
   // #spaceElements() and the strut min width in #renderNotes(). Add any new
@@ -4880,7 +4906,8 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   // describe area to its left, so it always counts.
   #entryLeftwardExtent(
     element: NoteChordOrRestElementType,
-    includeAccidental = true
+    includeAccidental = true,
+    includeSlide = true
   ): number {
     if (
       !isNoteNodeName(element.nodeName) &&
@@ -4916,6 +4943,10 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       hairpin?.from ?? null,
       hairpin?.to ?? null
     );
+
+    if (includeSlide) {
+      extent += this.#slideInReserve(el);
+    }
 
     // A head wider than the ellipse, or a displaced one, pushes everything
     // drawn left of it further left; alone, it may reach past its own box.
@@ -5623,6 +5654,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     // Bends and labels are placed once x is known, so the budgets count where
     // they really are.
     this.#renderBends(remainingWidth);
+    this.#renderSlides(remainingWidth);
     this.#layoutSignLines();
     this.#layoutTechniqueLabels();
     this.#layoutBelowTexts();
@@ -6702,11 +6734,18 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   }
 
   // Where a technique text's margin stands: the head's left edge, the first
-  // grace head's with grace notes, or a rest's left edge.
+  // grace head's with grace notes, a rest's left edge, or a slide-in's left
+  // end.
   #techniqueTextAnchorX(state: VoiceRenderState, i: number): number {
     const x = state.noteXPositions.get(i) ?? 0;
     if (state.elements[i].nodeName === MUSIC_REST_NODE) {
       return x + NOTE_SVG_WIDTH / 2 - REST_HALF_WIDTH_PX;
+    }
+    const slideIn = this.#slidesOf(state, i).find(
+      ({ slide }) => slide.side === 'in'
+    );
+    if (slideIn !== undefined) {
+      return this.#slideInX(state, i) - slideSizePx(slideIn.slide.style).width;
     }
     const graceHeadX = state.firstGraceHeadXPositions.get(i);
     return graceHeadX === undefined
@@ -7193,6 +7232,10 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       },
       this.#graceInkY(state, j, above)
     );
+    const slideInk = this.#slideInk.get(element) ?? null;
+    if (slideInk !== null) {
+      consider(slideInk, above ? slideInk.top : slideInk.bottom);
+    }
     const bendInk = this.#bendInk.get(element) ?? null;
     if (bendInk !== null && bendInk.contours.length > 0) {
       for (const segments of bendInk.contours) {
@@ -7307,6 +7350,194 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       }
     }
     return baseline;
+  }
+
+  // An entry's slides, each at the head it leaves or enters (container Y):
+  // a chord's own slide into its lowest head from below or its highest from
+  // above, and out of its highest upward or its lowest downward; a slotted
+  // tone's own at that tone.
+  #slidesOf(
+    state: VoiceRenderState,
+    index: number
+  ): { slide: Slide; y: number }[] {
+    const element = state.elements[index];
+    if (
+      !isNoteNodeName(element.nodeName) &&
+      !isChordNodeName(element.nodeName)
+    ) {
+      return [];
+    }
+    const entry = element as NoteElementType | ChordElementType;
+    const ys = getStaffYs(
+      element,
+      state.noteStaffYCoords,
+      state.chordStaffYCoords
+    ).map(containerYOfStaffY);
+    if (ys.length === 0) {
+      return [];
+    }
+    const own = (entry.drawnSlides ?? []).map((slide) => ({
+      slide,
+      y:
+        (slide.side === 'in') === (slide.direction === 'up')
+          ? Math.max(...ys)
+          : Math.min(...ys),
+    }));
+    const tones = isChordNodeName(element.nodeName)
+      ? (entry as ChordElementType).toneSlides.flatMap((slides, tone) =>
+          ys[tone] === undefined
+            ? []
+            : slides.map((slide) => ({ slide, y: ys[tone] }))
+        )
+      : [];
+    return [...own, ...tones];
+  }
+
+  // Room (px) left of an entry's other ink for its slide-in.
+  #slideInReserve(element: NoteElementType | ChordElementType): number {
+    const slides = [
+      ...(element.drawnSlides ?? []),
+      ...(isChordNodeName(element.nodeName)
+        ? (element as ChordElementType).toneSlides.flat()
+        : []),
+    ].filter(({ side }) => side === 'in');
+    return Math.max(
+      0,
+      ...slides.map(({ direction, style }) => slideReservePx(direction, style))
+    );
+  }
+
+  // Where a slide-in meets entry `index` (container px): a gap before its
+  // ink other than the slide.
+  #slideInX(state: VoiceRenderState, index: number): number {
+    return (
+      (state.noteXPositions.get(index) ?? 0) +
+      this.#entryInkLeft(state, index, false) -
+      SLIDE_INK_GAP_PX
+    );
+  }
+
+  // Where a slide-out leaves entry `index` (px from its left edge): a gap
+  // after its heads, dots and an up-stem tail.
+  #slideOutStart(state: VoiceRenderState, index: number): number {
+    const { inkRight, tail } = this.#bendStart(state, index);
+    return Math.max(inkRight, tail?.right ?? -Infinity) + SLIDE_INK_GAP_PX;
+  }
+
+  // Room (px) past an entry's SVG box and ink for its slide-out at its
+  // shortest, less the blank beside the next head; given more, it runs on to
+  // its full length.
+  #slideOutReserve(
+    voiceKey: VoiceKey,
+    state: VoiceRenderState,
+    index: number
+  ): number {
+    const slides = this.#slidesOf(state, index).filter(
+      ({ slide }) => slide.side === 'out'
+    );
+    if (slides.length === 0) {
+      return 0;
+    }
+    const next: NoteChordOrRestElementType | undefined =
+      state.elements[index + 1];
+    const blankBefore =
+      next === undefined ||
+      this.#markerInBeats(
+        state.beatOffsets[index],
+        state.beatOffsets[index + 1]
+      )
+        ? 0
+        : Math.max(0, this.#entryInkLeft(state, index + 1));
+    return Math.max(
+      0,
+      this.#slideOutStart(state, index) +
+        SLIDE_MIN_FRACTION *
+          Math.max(
+            ...slides.map(({ slide }) => slideSizePx(slide.style).width)
+          ) +
+        SLIDE_NEXT_GAP_PX -
+        blankBefore -
+        NOTE_SVG_WIDTH -
+        this.#rightwardInkFootprint(voiceKey, state, index)
+    );
+  }
+
+  // Each slide-in ends before its entry's other ink; each slide-out runs from
+  // after its heads, shortened to stop short of what comes next, and dropped
+  // where that leaves too little of it.
+  #renderSlides(remainingWidth: number): void {
+    this.#slideInk.clear();
+    for (const [voiceKey, state] of this.#voiceRenderStates) {
+      const container = this.#containerFor(
+        this.#slideContainers,
+        voiceKey,
+        'slides-container'
+      );
+      this.#sizeVoiceContainer(container, remainingWidth);
+      container.innerHTML = '';
+      for (let i = 0; i < state.elements.length; i++) {
+        const slides = this.#slidesOf(state, i);
+        if (slides.length === 0) {
+          continue;
+        }
+        const element = state.elements[i];
+        const x = state.noteXPositions.get(i) ?? 0;
+        const boxes: InkRect[] = [];
+        let bottom = -Infinity;
+        for (const { slide, y } of slides) {
+          let at: number;
+          let fraction = 1;
+          if (slide.side === 'in') {
+            at = this.#slideInX(state, i);
+          } else {
+            at = x + this.#slideOutStart(state, i);
+            const { height } = slideSizePx(slide.style);
+            const limit = this.#bendLimit(voiceKey, state, i, [
+              y,
+              slide.direction === 'up' ? y - height : y + height,
+            ]);
+            const room =
+              limit.kind === 'length'
+                ? limit.length
+                : limit.left - SLIDE_NEXT_GAP_PX - at;
+            const fits = slideOutFraction(room, slide.style);
+            if (fits === null) {
+              if (remainingWidth > 0 && !this.#warnedSlides.has(element)) {
+                this.#warnedSlides.add(element);
+                console.warn(
+                  '[music-staff] no room for a slide-out before what comes next; it is not drawn',
+                  element
+                );
+              }
+              continue;
+            }
+            fraction = fits;
+          }
+          const path = createSlideSvg(slide, at, y, fraction);
+          if (path === null) {
+            continue;
+          }
+          container.appendChild(path);
+          const { from, to } = slideGeometry({ ...slide, x: at, y, fraction });
+          const half =
+            slide.style === 'wavy' ? SLIDE_SAWTOOTH_HEIGHT_PX / 2 : 0;
+          boxes.push({
+            left: Math.min(from.x, to.x),
+            right: Math.max(from.x, to.x),
+            top: Math.min(from.y, to.y) - half,
+          });
+          bottom = Math.max(bottom, Math.max(from.y, to.y) + half);
+        }
+        if (boxes.length > 0) {
+          this.#slideInk.set(element, {
+            left: Math.min(...boxes.map(({ left }) => left)),
+            right: Math.max(...boxes.map(({ right }) => right)),
+            top: Math.min(...boxes.map(({ top }) => top)),
+            bottom,
+          });
+        }
+      }
+    }
   }
 
   // Each bend runs from its note to just before the next entry, or before the
@@ -9950,6 +10181,12 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           ? []
           : [above ? Math.min(...ys) : Math.max(...ys)];
       }),
+      ...state.elements.flatMap((_, index) =>
+        this.#slidesOf(state, index).map(({ slide, y }) => {
+          const { height } = slideSizePx(slide.style);
+          return above ? y - height : y + height;
+        })
+      ),
     ];
     if (tipYs.length === 0) {
       return null;

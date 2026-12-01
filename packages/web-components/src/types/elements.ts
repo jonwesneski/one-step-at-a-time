@@ -1,5 +1,6 @@
 import type { ResolvedBend } from '../rules/glissandoRules';
 import type { NoteMarks } from '../rules/markStackRules';
+import type { Slide } from '../rules/slideRules';
 import type { ResolvedTrillPitch } from '../rules/trillRules';
 import type { VerticalBand } from '../rules/verticalSpaceRules';
 import type {
@@ -39,6 +40,8 @@ import type {
   RestStaffSide,
   SignDirection,
   SignLine,
+  SlideDirection,
+  SlideStyle,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -236,6 +239,11 @@ export interface INoteElement {
   signTrill: boolean;
   harmonicSeries: HarmonicSeriesRoot | null;
   harmonicSeriesStop: boolean;
+  slideIn: SlideDirection | null;
+  slideOut: SlideDirection | null;
+  slideInStyle: SlideStyle;
+  slideOutStyle: SlideStyle;
+  readonly drawnSlides: Slide[];
   /** Whether the sign trill is drawn: it has signs and no `trill`. */
   readonly drawnSignTrill: boolean;
   markPlacement: MarkPlacement | null;
@@ -452,6 +460,7 @@ export interface IChordElement {
   readonly toneQuarterTones: (QuarterTone | null)[];
   /** Per tone: the bend it draws, its own or the chord's. */
   readonly toneBends: (ResolvedBend | null)[];
+  readonly toneSlides: Slide[][];
   /** Per tone: the chord's `accidental-reminder`, or the tone's own. */
   readonly toneAccidentalReminders: (AccidentalReminder | null)[];
   /** Per tone: a slotted note's own `unpitched`. */
@@ -511,6 +520,11 @@ export interface IChordElement {
   signTrill: boolean;
   harmonicSeries: HarmonicSeriesRoot | null;
   harmonicSeriesStop: boolean;
+  slideIn: SlideDirection | null;
+  slideOut: SlideDirection | null;
+  slideInStyle: SlideStyle;
+  slideOutStyle: SlideStyle;
+  readonly drawnSlides: Slide[];
   /** Whether the sign trill is drawn: it has signs and no `trill`. */
   readonly drawnSignTrill: boolean;
   markPlacement: MarkPlacement | null;

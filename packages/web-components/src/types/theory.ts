@@ -526,6 +526,15 @@ export type RomanNumeral = 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII';
  */
 export type HarmonicSeriesRoot = Note | RomanNumeral;
 
+/**
+ * A jazz slide's direction: into a note from below (`up`) or above (`down`),
+ * or out of it upward (`up`) or downward (`down`).
+ */
+export type SlideDirection = 'up' | 'down';
+
+/** A jazz slide's line: a short curve, or a wavy sawtooth (a rip or fall). */
+export type SlideStyle = 'curved' | 'wavy';
+
 /** A key or hole in a fingering diagram: written `o`, `x` and `h`. */
 export type FingeringKey = 'open' | 'closed' | 'half';
 

@@ -36,6 +36,8 @@ import type {
   RomanNumeral,
   SignDirection,
   SignLine,
+  SlideDirection,
+  SlideStyle,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -515,6 +517,10 @@ export const NOTE_SIGNS: NoteSign[] = [
 export const SIGN_LINES: SignLine[] = ['start', 'end'];
 
 export const SIGN_DIRECTIONS: SignDirection[] = ['vertical', 'horizontal'];
+
+export const SLIDE_DIRECTIONS: SlideDirection[] = ['up', 'down'];
+
+export const SLIDE_STYLES: SlideStyle[] = ['curved', 'wavy'];
 
 export const ROMAN_NUMERALS: RomanNumeral[] = [
   'I',

@@ -3230,6 +3230,141 @@ describe('glissando labels', () => {
   });
 });
 
+describe('jazz slides in a staff', () => {
+  function renderStaff(markup: string, width = 500, time = '2/4'): any {
+    const staff = document.createElement(MUSIC_STAFF) as any;
+    staff.setAttribute(COMMON_ATTRIBUTES.TIME, time);
+    document.body.appendChild(staff);
+    staff.shadowRoot.querySelector(
+      '.transcribe-container'
+    ).getBoundingClientRect = () => ({
+      width,
+      left: 0,
+      right: width,
+      top: 0,
+      bottom: 0,
+      height: 0,
+    });
+    staff.innerHTML = markup;
+    const slot = staff.shadowRoot.querySelector('slot');
+    slot.assignedElements = () => Array.from(staff.children);
+    slot.dispatchEvent(new Event('slotchange'));
+    return staff;
+  }
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+  const slides = (staff: any): Element[] =>
+    Array.from(staff.shadowRoot.querySelectorAll('.slides-container .slide'));
+  // A slide path's first and last points.
+  const endsOf = (slide: Element) => {
+    const numbers = slide
+      .getAttribute('d')!
+      .match(/-?[\d.]+/g)!
+      .map(Number);
+    return {
+      from: { x: numbers[0], y: numbers[1] },
+      to: {
+        x: numbers[numbers.length - 2],
+        y: numbers[numbers.length - 1],
+      },
+    };
+  };
+
+  it('draws J1’s six slides, each in its own direction and style', () => {
+    const staff = renderStaff(
+      `<music-note note="F#" octave="5" duration="quarter" slide-in="up" slide-in-style="wavy"></music-note>
+       <music-note note="A" octave="4" duration="quarter" slide-out="down" slide-out-style="wavy"></music-note>`,
+      500
+    );
+    const [rip, fall] = slides(staff);
+    expect(rip.classList.contains('slide-wavy')).toBe(true);
+    expect(endsOf(rip).from.y).toBeGreaterThan(endsOf(rip).to.y);
+    expect(endsOf(fall).to.y).toBeGreaterThan(endsOf(fall).from.y);
+    document.body.innerHTML = '';
+
+    const curved = renderStaff(
+      ['slide-in="up"', 'slide-in="down"', 'slide-out="down"', 'slide-out="up"']
+        .map(
+          (attributes) =>
+            `<music-note note="B" octave="4" duration="eighth" ${attributes}></music-note>`
+        )
+        .join(''),
+      600
+    );
+    const [up, down, fallOff, doit] = slides(curved).map(endsOf);
+    expect(up.from.y).toBeGreaterThan(up.to.y);
+    expect(down.from.y).toBeLessThan(down.to.y);
+    expect(fallOff.to.y).toBeGreaterThan(fallOff.from.y);
+    expect(doit.to.y).toBeLessThan(doit.from.y);
+  });
+
+  it('ends a slide-in before the accidental', () => {
+    const staff = renderStaff(
+      `<music-note note="F#" octave="5" duration="half" slide-in="up" slide-in-style="wavy"></music-note>`
+    );
+    const [rip] = slides(staff);
+    const plain = renderStaff(
+      `<music-note note="F" octave="5" duration="half" slide-in="up" slide-in-style="wavy"></music-note>`
+    );
+    const [plainRip] = slides(plain);
+    expect(endsOf(rip).to.x).toBeLessThan(endsOf(plainRip).to.x);
+  });
+
+  it('starts a technique text at the slide-in’s left end', () => {
+    const staff = renderStaff(
+      `<music-rest duration="quarter"></music-rest>
+       <music-note note="F#" octave="5" duration="quarter" slide-in="up" slide-in-style="wavy" technique-text="rip"></music-note>`
+    );
+    const text = staff.shadowRoot.querySelector(
+      '.technique-labels-container .technique-text'
+    );
+    const [rip] = slides(staff);
+    // The drawn teeth start up to a tooth in from the slide's end.
+    const x = Number(text.getAttribute('x'));
+    expect(x).toBeLessThanOrEqual(endsOf(rip).from.x);
+    expect(x).toBeGreaterThan(endsOf(rip).from.x - STAFF_LINE_SPACING);
+  });
+
+  it('shortens a slide-out that has no room for its full length before the next note', () => {
+    const fallLength = (width: number) => {
+      const staff = renderStaff(
+        `<music-note note="E" octave="5" duration="eighth" slide-out="down" slide-out-style="wavy"></music-note>` +
+          '<music-note note="E" octave="5" duration="eighth"></music-note>'.repeat(
+            7
+          ),
+        width,
+        '4/4'
+      );
+      const [fall] = slides(staff);
+      document.body.innerHTML = '';
+      return fall === undefined ? null : endsOf(fall);
+    };
+    const roomy = fallLength(2000)!;
+    expect(roomy).not.toBeNull();
+    const tight = fallLength(200)!;
+    expect(tight.to.x - tight.from.x).toBeLessThan(roomy.to.x - roomy.from.x);
+  });
+
+  it('lowers the dynamics row under a wavy fall', () => {
+    const dynamicY = (attributes: string) => {
+      const staff = renderStaff(
+        `<music-note note="A" octave="4" duration="quarter" dynamic="f" ${attributes}></music-note><music-rest duration="quarter"></music-rest>`
+      );
+      const y = Number(
+        staff.shadowRoot
+          .querySelector('.dynamics-container text')
+          .getAttribute('y')
+      );
+      document.body.innerHTML = '';
+      return y;
+    };
+    expect(dynamicY('slide-out="down" slide-out-style="wavy"')).toBeGreaterThan(
+      dynamicY('')
+    );
+  });
+});
+
 describe('harmonic series in a staff', () => {
   const WIDTH = 600;
   function renderStaff(markup: string, time = '4/4'): any {

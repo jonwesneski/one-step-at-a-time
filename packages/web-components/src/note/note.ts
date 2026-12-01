@@ -27,6 +27,7 @@ import {
   applyGraceHeadOverhangs,
   applyResolvedGraceAccidentals,
   buildGraceNoteDescriptors,
+  computeGraceFootprintWidth,
   flattenUnpitchedGraces,
   rebaseGraceSteps,
   type GraceNoteDescriptor,
@@ -60,6 +61,12 @@ import {
   signValueWarning,
   signWarning,
 } from '../rules/signRules';
+import {
+  resolveSlides,
+  SLIDE_ATTRIBUTES,
+  slideValueWarning,
+  type Slide,
+} from '../rules/slideRules';
 import { textAttributeWarning } from '../rules/techniqueTextRules';
 import {
   articulationRepeatCount,
@@ -113,6 +120,8 @@ import type {
   QuarterTone,
   SignDirection,
   SignLine,
+  SlideDirection,
+  SlideStyle,
   SlurStyle,
   StemDirection,
   StemMark,
@@ -202,6 +211,8 @@ import {
   parseNoteSize,
   parseSignDirection,
   parseSignLine,
+  parseSlideDirection,
+  parseSlideStyle,
   parseStemMark,
   parseTextPlacement,
   parseTextStyle,
@@ -257,6 +268,10 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {string} sign - Comma-separated signs above the note, stacked upward in that order: `circle` ○ (a harmonic, two for a double harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑ (between them), `plus` + (a key slap or clapped key; horn stopped), `cross` × (a key slap), `circle-plus` ⊕ (horn half-stopped). Always above, outside an articulation there (`articulation="tenuto" sign="plus"` draws ±), clear of the stave; the signs of neighbouring notes line up level. Unknown entries are dropped with a warning; on a chord's own note it is ignored (set it on the chord). The property is a `NoteSign[]`.
  * @attr {HarmonicSeriesRoot} harmonic-series - The root of the harmonic series a passage is played on, above the stave from the note's leftmost ink: a pitch letter (`Eb`, `F`, a horn's fundamental, its accidental drawn small) or a slide position `I`–`VII`. Closed by `harmonic-series-stop`, a dashed line runs from it to a hook after the stop, over barlines and system breaks too (the label is restated in brackets on a new system); with no stop it is a label alone, ending at the next one.
  * @attr {boolean} harmonic-series-stop - Ends the open `harmonic-series` passage on this note (inclusive), drawing its dashed line. One with nothing open warns.
+ * @attr {SlideDirection} slide-in - A jazz slide into the note: `up` from below (a scoop or rip), `down` from above (a plop), ending just before the note's leftmost ink. On a chord's note it leads into that tone alone. Dropped, with a warning, on a note tied into or ending a glissando.
+ * @attr {SlideDirection} slide-out - A jazz slide out of the note: `down` (a fall or fall off) or `up` (a doit), leaving just after the head, dots and flag. It shortens to fit before the next entry, down to 60% of its length, past which it is dropped with a warning; also dropped beside a bend or glissando, or where a tie runs on.
+ * @attr {SlideStyle} slide-in-style - `curved` (default) or `wavy`, a sawtooth along a longer diagonal (a rip).
+ * @attr {SlideStyle} slide-out-style - `curved` (default) or `wavy`, a sawtooth along a longer diagonal (a long fall off).
  * @attr {SignLine} sign-line - `start` (on a note with signs) holds its top sign over a passage with a line after it; `end` on a later note of the voice closes the line with a hook, over barlines and system breaks too (the sign is drawn again on a new system). A line with no end stops on the last note, with a warning.
  * @attr {boolean} sign-arrow - An arrow from this note's signs (or from over its head, with none) to the next note's signs in the voice, past rests: a gradual change of hand position. A next note without signs draws no arrow, with a warning.
  * @attr {SignDirection} sign-direction - `vertical` (default) stacks the signs upward; `horizontal` sets them side by side in list order (`circle,plus` draws ○+, a sudden change), and the note keeps room for the row's width.
@@ -395,6 +410,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       'sign',
       ...SIGN_LAYOUT_ATTRIBUTES,
       ...HARMONIC_SERIES_ATTRIBUTES,
+      ...SLIDE_ATTRIBUTES,
       'fingering',
       'fingering-direction',
       'fingering-placement',
@@ -969,6 +985,75 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     } else {
       this.setAttribute('harmonic-series', value);
     }
+  }
+
+  get slideIn(): SlideDirection | null {
+    return parseSlideDirection(this.readAttribute('slide-in'));
+  }
+  set slideIn(value: SlideDirection | null) {
+    if (value === null) {
+      this.removeAttribute('slide-in');
+    } else {
+      this.setAttribute('slide-in', value);
+    }
+  }
+
+  get slideOut(): SlideDirection | null {
+    return parseSlideDirection(this.readAttribute('slide-out'));
+  }
+  set slideOut(value: SlideDirection | null) {
+    if (value === null) {
+      this.removeAttribute('slide-out');
+    } else {
+      this.setAttribute('slide-out', value);
+    }
+  }
+
+  get slideInStyle(): SlideStyle {
+    return parseSlideStyle(this.readAttribute('slide-in-style')) ?? 'curved';
+  }
+  set slideInStyle(value: SlideStyle | null) {
+    if (value === null) {
+      this.removeAttribute('slide-in-style');
+    } else {
+      this.setAttribute('slide-in-style', value);
+    }
+  }
+
+  get slideOutStyle(): SlideStyle {
+    return parseSlideStyle(this.readAttribute('slide-out-style')) ?? 'curved';
+  }
+  set slideOutStyle(value: SlideStyle | null) {
+    if (value === null) {
+      this.removeAttribute('slide-out-style');
+    } else {
+      this.setAttribute('slide-out-style', value);
+    }
+  }
+
+  // Its slides, and why any it asks for isn't drawn (see slideDrops).
+  get #resolvedSlides(): ReturnType<typeof resolveSlides> {
+    if (!this.hasAttribute('slide-in') && !this.hasAttribute('slide-out')) {
+      return { slides: [], warnings: [] };
+    }
+    const inTremolo = (element: Element | null) =>
+      element?.parentElement?.nodeName === MUSIC_TREMOLO_NODE;
+    return resolveSlides({
+      slideIn: this.slideIn,
+      slideOut: this.slideOut,
+      slideInStyle: this.slideInStyle,
+      slideOutStyle: this.slideOutStyle,
+      bend:
+        this.bend !== null || this.bendTo !== null || this.bendContour !== null,
+      glissando: this.glissando,
+      tie: this.tie,
+      inTremolo: inTremolo(this) || inTremolo(this.parentElement),
+      headless: this.notehead === 'none',
+    });
+  }
+
+  get drawnSlides(): Slide[] {
+    return this.#resolvedSlides.slides;
   }
 
   get harmonicSeriesStop(): boolean {
@@ -1943,6 +2028,10 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
         console.warn(`[music-note] ${warning}`);
       }
     }
+    const slideProblem = slideValueWarning(name, newValue);
+    if (slideProblem !== null) {
+      console.warn(`[music-note] ${slideProblem}`);
+    }
     const seriesProblem = harmonicSeriesValueWarning(name, newValue);
     if (seriesProblem !== null) {
       console.warn(`[music-note] ${seriesProblem}`);
@@ -2175,6 +2264,10 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       name === 'sign-trill' ||
       name === 'harmonic-series' ||
       name === 'harmonic-series-stop' ||
+      name === 'slide-in' ||
+      name === 'slide-out' ||
+      name === 'slide-in-style' ||
+      name === 'slide-out-style' ||
       name === 'fingering' ||
       name === 'fingering-direction' ||
       name === 'fingering-placement' ||
@@ -2305,6 +2398,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
             signed: (this.sign?.length ?? 0) > 0,
             trill: this.trill,
           })),
+      ...this.#resolvedSlides.warnings,
       ...unpitchedWarnings({
         value: this.readAttribute('unpitched'),
         placement: parseUnpitched(this.readAttribute('unpitched')),
@@ -2574,6 +2668,13 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       tremoloLabel: this.closest(STAFF_TAGS) ? null : this.tremoloLabel,
       glissandoLabel: this.closest(STAFF_TAGS) ? null : this.glissandoLabel,
       harmonicSeries: this.closest(STAFF_TAGS) ? null : this.harmonicSeries,
+      slides: this.closest(STAFF_TAGS) ? [] : this.drawnSlides,
+      slideLeftReachPx: computeGraceFootprintWidth(
+        this.grace,
+        this.resolvedGraceAccidentals,
+        this.graceHeadLeftOverhangsPx,
+        this.#scale()
+      ),
       techniqueText: this.closest(STAFF_TAGS)
         ? null
         : techniqueTextLabel(this.techniqueText, this.techniqueTextStyle),

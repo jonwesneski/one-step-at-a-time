@@ -2748,3 +2748,37 @@ describe(`${MUSIC_CHORD} harmonic series`, () => {
     ).toBe('II');
   });
 });
+
+describe(`${MUSIC_CHORD} jazz slides`, () => {
+  it('draws its own slide at the outer head and a tone’s own at that tone', () => {
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    const low = document.createElement(MUSIC_NOTE);
+    low.setAttribute('note', 'C');
+    low.setAttribute('octave', '4');
+    const high = document.createElement(MUSIC_NOTE);
+    high.setAttribute('note', 'G');
+    high.setAttribute('octave', '4');
+    high.setAttribute('slide-out', 'up');
+    chord.append(low, high);
+    chord.setAttribute('slide-in', 'up');
+    document.body.appendChild(chord);
+    expect(chord.drawnSlides).toEqual([
+      { side: 'in', direction: 'up', style: 'curved' },
+    ]);
+    expect(chord.toneSlides).toEqual([
+      [],
+      [{ side: 'out', direction: 'up', style: 'curved' }],
+    ]);
+    const paths = Array.from(chord.shadowRoot!.querySelectorAll('.slide'));
+    expect(paths).toHaveLength(2);
+    const endY = (path: Element) =>
+      path
+        .getAttribute('d')!
+        .match(/-?[\d.]+/g)!
+        .map(Number);
+    const [into, outOf] = paths.map(endY);
+    // Into the lower head (its end), out of the higher (its start).
+    expect(into[into.length - 1]).toBeGreaterThan(outOf[1]);
+    document.body.innerHTML = '';
+  });
+});

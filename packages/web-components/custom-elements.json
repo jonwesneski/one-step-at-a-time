@@ -617,6 +617,14 @@
             },
             {
               "kind": "field",
+              "name": "toneSlides",
+              "type": {
+                "text": "Slide[][]"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
               "name": "toneBends",
               "type": {
                 "text": "(ResolvedBend | null)[]"
@@ -805,6 +813,51 @@
               "type": {
                 "text": "HarmonicSeriesRoot | null"
               }
+            },
+            {
+              "kind": "field",
+              "name": "slideIn",
+              "type": {
+                "text": "SlideDirection | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOut",
+              "type": {
+                "text": "SlideDirection | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideInStyle",
+              "type": {
+                "text": "SlideStyle"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOutStyle",
+              "type": {
+                "text": "SlideStyle"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#resolvedSlides",
+              "privacy": "private",
+              "type": {
+                "text": "ReturnType<typeof resolveSlides>"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "drawnSlides",
+              "type": {
+                "text": "Slide[]"
+              },
+              "readonly": true
             },
             {
               "kind": "field",
@@ -1543,6 +1596,16 @@
             },
             {
               "kind": "method",
+              "name": "#standaloneSlides",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{ slide: Slide; tone: number | null }[]"
+                }
+              }
+            },
+            {
+              "kind": "method",
               "name": "#standaloneBends",
               "privacy": "private",
               "return": {
@@ -2247,6 +2310,34 @@
               },
               "description": "Ends the open `harmonic-series` passage on this chord, as on `<music-note>`.",
               "name": "harmonic-series-stop"
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide into the chord (into its lowest head for `up`, its highest for `down`), as on `<music-note>`. A slotted note's own `slide-in` leads into that tone alone.",
+              "name": "slide-in"
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide out of the chord (from its highest head for `up`, its lowest for `down`), as on `<music-note>`.",
+              "name": "slide-out"
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, as on `<music-note>`.",
+              "name": "slide-in-style"
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, as on `<music-note>`.",
+              "name": "slide-out-style"
             },
             {
               "type": {
@@ -4133,6 +4224,18 @@
             },
             {
               "kind": "field",
+              "name": "toneSlides",
+              "type": {
+                "text": "Slide[][]"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "toneBends",
               "type": {
                 "text": "(ResolvedBend | null)[]"
@@ -4425,6 +4528,75 @@
               "type": {
                 "text": "HarmonicSeriesRoot | null"
               },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideIn",
+              "type": {
+                "text": "SlideDirection | null"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOut",
+              "type": {
+                "text": "SlideDirection | null"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideInStyle",
+              "type": {
+                "text": "SlideStyle"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOutStyle",
+              "type": {
+                "text": "SlideStyle"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#resolvedSlides",
+              "privacy": "private",
+              "type": {
+                "text": "ReturnType<typeof resolveSlides>"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSlides",
+              "type": {
+                "text": "Slide[]"
+              },
+              "readonly": true,
               "inheritedFrom": {
                 "name": "ChordElement",
                 "module": "src/chord/chord.ts"
@@ -5519,6 +5691,20 @@
             },
             {
               "kind": "method",
+              "name": "#standaloneSlides",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{ slide: Slide; tone: number | null }[]"
+                }
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "method",
               "name": "#standaloneBends",
               "privacy": "private",
               "return": {
@@ -6573,6 +6759,50 @@
             },
             {
               "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide into the chord (into its lowest head for `up`, its highest for `down`), as on `<music-note>`. A slotted note's own `slide-in` leads into that tone alone.",
+              "name": "slide-in",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide out of the chord (from its highest head for `up`, its lowest for `down`), as on `<music-note>`.",
+              "name": "slide-out",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, as on `<music-note>`.",
+              "name": "slide-in-style",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, as on `<music-note>`.",
+              "name": "slide-out-style",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
                 "text": "SignLine"
               },
               "description": "A passage line held after the chord's top sign (`start`) to a later entry's hook (`end`), as on `<music-note>`.",
@@ -7547,6 +7777,75 @@
               "type": {
                 "text": "HarmonicSeriesRoot | null"
               },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideIn",
+              "type": {
+                "text": "SlideDirection | null"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOut",
+              "type": {
+                "text": "SlideDirection | null"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideInStyle",
+              "type": {
+                "text": "SlideStyle"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOutStyle",
+              "type": {
+                "text": "SlideStyle"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#resolvedSlides",
+              "privacy": "private",
+              "type": {
+                "text": "ReturnType<typeof resolveSlides>"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSlides",
+              "type": {
+                "text": "Slide[]"
+              },
+              "readonly": true,
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -9659,6 +9958,50 @@
             },
             {
               "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide into the note: `up` from below (a scoop or rip), `down` from above (a plop), ending just before the note's leftmost ink. On a chord's note it leads into that tone alone. Dropped, with a warning, on a note tied into or ending a glissando.",
+              "name": "slide-in",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide out of the note: `down` (a fall or fall off) or `up` (a doit), leaving just after the head, dots and flag. It shortens to fit before the next entry, down to 60% of its length, past which it is dropped with a warning; also dropped beside a bend or glissando, or where a tie runs on.",
+              "name": "slide-out",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, a sawtooth along a longer diagonal (a rip).",
+              "name": "slide-in-style",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, a sawtooth along a longer diagonal (a long fall off).",
+              "name": "slide-out-style",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
                 "text": "SignLine"
               },
               "description": "`start` (on a note with signs) holds its top sign over a passage with a line after it; `end` on a later note of the voice closes the line with a hook, over barlines and system breaks too (the sign is drawn again on a new system). A line with no end stops on the last note, with a warning.",
@@ -11746,6 +12089,51 @@
             },
             {
               "kind": "field",
+              "name": "slideIn",
+              "type": {
+                "text": "SlideDirection | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOut",
+              "type": {
+                "text": "SlideDirection | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideInStyle",
+              "type": {
+                "text": "SlideStyle"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOutStyle",
+              "type": {
+                "text": "SlideStyle"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#resolvedSlides",
+              "privacy": "private",
+              "type": {
+                "text": "ReturnType<typeof resolveSlides>"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "drawnSlides",
+              "type": {
+                "text": "Slide[]"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
               "name": "harmonicSeriesStop",
               "type": {
                 "text": "boolean"
@@ -13151,6 +13539,34 @@
             },
             {
               "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide into the note: `up` from below (a scoop or rip), `down` from above (a plop), ending just before the note's leftmost ink. On a chord's note it leads into that tone alone. Dropped, with a warning, on a note tied into or ending a glissando.",
+              "name": "slide-in"
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide out of the note: `down` (a fall or fall off) or `up` (a doit), leaving just after the head, dots and flag. It shortens to fit before the next entry, down to 60% of its length, past which it is dropped with a warning; also dropped beside a bend or glissando, or where a tie runs on.",
+              "name": "slide-out"
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, a sawtooth along a longer diagonal (a rip).",
+              "name": "slide-in-style"
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, a sawtooth along a longer diagonal (a long fall off).",
+              "name": "slide-out-style"
+            },
+            {
+              "type": {
                 "text": "SignLine"
               },
               "description": "`start` (on a note with signs) holds its top sign over a passage with a line after it; `end` on a later note of the voice closes the line with a hook, over barlines and system breaks too (the sign is drawn again on a new system). A line with no end stops on the last note, with a warning.",
@@ -14154,6 +14570,39 @@
                 "text": "Map<VoiceKey, SVGSVGElement>"
               },
               "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#slideContainers",
+              "privacy": "private",
+              "type": {
+                "text": "Map<VoiceKey, SVGSVGElement>"
+              },
+              "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#warnedSlides",
+              "privacy": "private",
+              "default": "new WeakSet<Element>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#slideInk",
+              "privacy": "private",
+              "default": "new Map< NoteChordOrRestElementType, { left: number; right: number; top: number; bottom: number } >()",
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -16770,6 +17219,10 @@
                   "type": {
                     "text": "number"
                   }
+                },
+                {
+                  "name": "includeSlide",
+                  "default": "true"
                 }
               ],
               "inheritedFrom": {
@@ -16885,6 +17338,10 @@
                 },
                 {
                   "name": "includeAccidental",
+                  "default": "true"
+                },
+                {
+                  "name": "includeSlide",
                   "default": "true"
                 }
               ],
@@ -18162,6 +18619,168 @@
                   "name": "placed",
                   "type": {
                     "text": "readonly PlacedAboveStaffRect[]"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slidesOf",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{ slide: Slide; y: number }[]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideInReserve",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "NoteElementType | ChordElementType"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideInX",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideOutStart",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideOutReserve",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "voiceKey",
+                  "type": {
+                    "text": "VoiceKey"
+                  }
+                },
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#renderSlides",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "remainingWidth",
+                  "type": {
+                    "text": "number"
                   }
                 }
               ],
@@ -24705,6 +25324,39 @@
             },
             {
               "kind": "field",
+              "name": "#slideContainers",
+              "privacy": "private",
+              "type": {
+                "text": "Map<VoiceKey, SVGSVGElement>"
+              },
+              "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#warnedSlides",
+              "privacy": "private",
+              "default": "new WeakSet<Element>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#slideInk",
+              "privacy": "private",
+              "default": "new Map< NoteChordOrRestElementType, { left: number; right: number; top: number; bottom: number } >()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "#warnedBends",
               "privacy": "private",
               "default": "new WeakSet<NoteOrChordElementType>()",
@@ -27284,6 +27936,10 @@
                   "type": {
                     "text": "number"
                   }
+                },
+                {
+                  "name": "includeSlide",
+                  "default": "true"
                 }
               ],
               "inheritedFrom": {
@@ -27399,6 +28055,10 @@
                 },
                 {
                   "name": "includeAccidental",
+                  "default": "true"
+                },
+                {
+                  "name": "includeSlide",
                   "default": "true"
                 }
               ],
@@ -28661,6 +29321,168 @@
                   "name": "placed",
                   "type": {
                     "text": "readonly PlacedAboveStaffRect[]"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slidesOf",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{ slide: Slide; y: number }[]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideInReserve",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "NoteElementType | ChordElementType"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideInX",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideOutStart",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideOutReserve",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "voiceKey",
+                  "type": {
+                    "text": "VoiceKey"
+                  }
+                },
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#renderSlides",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "remainingWidth",
+                  "type": {
+                    "text": "number"
                   }
                 }
               ],

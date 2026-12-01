@@ -5083,3 +5083,46 @@ test.describe(`${MUSIC_COMPOSITION} harmonic series`, () => {
     expect(await restated()).toBe(0);
   });
 });
+
+test.describe(`${MUSIC_COMPOSITION} jazz slides`, () => {
+  test('shortens a slide-out when its bar narrows, and restores it when widened', async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      const host = document.getElementById('host');
+      if (host === null) {
+        throw new Error('host missing');
+      }
+      host.style.width = '1200px';
+      const eighth = (attributes = '') =>
+        `<music-note note="E" octave="5" duration="eighth" ${attributes}></music-note>`;
+      host.innerHTML = `<music-composition><music-measure><music-staff clef="treble" time="4/4">${
+        eighth('slide-out="down" slide-out-style="wavy"') + eighth().repeat(7)
+      }</music-staff></music-measure></music-composition>`;
+    });
+    await waitForRedrawCycle(page);
+    await waitForRedrawCycle(page);
+
+    const fallWidth = () =>
+      page.evaluate(() => {
+        const slide = document
+          .querySelector('music-staff')
+          ?.shadowRoot?.querySelector('.slides-container .slide');
+        return slide instanceof SVGGraphicsElement
+          ? slide.getBBox().width
+          : null;
+      });
+    const full = await fallWidth();
+    expect(full).not.toBeNull();
+
+    await resizeHost(page, 260);
+    await waitForRedrawCycle(page);
+    const narrow = await fallWidth();
+    expect(narrow).not.toBeNull();
+    expect(narrow as number).toBeLessThan((full as number) - 1);
+
+    await resizeHost(page, 1200);
+    await waitForRedrawCycle(page);
+    expect(await fallWidth()).toBeCloseTo(full as number, 0);
+  });
+});
