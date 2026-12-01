@@ -586,6 +586,15 @@ describe('flutterLabelConsistencyWarning', () => {
     expect(flutterLabelConsistencyWarning('non-trem', 2, false)).toBeNull();
     expect(flutterLabelConsistencyWarning(null, null, false)).toBeNull();
   });
+  it('needs a tremolo under valve trem.', () => {
+    expect(flutterLabelConsistencyWarning('valve-trem', null, false)).toBe(
+      'tremolo-label="valve-trem" labels a tremolo; add a tremolo to the note'
+    );
+    expect(
+      flutterLabelConsistencyWarning('valve-trem', 'unmeasured', false)
+    ).toBeNull();
+    expect(flutterLabelConsistencyWarning('valve-trem', null, true)).toBeNull();
+  });
 });
 
 describe('tremolo ink past the stem', () => {

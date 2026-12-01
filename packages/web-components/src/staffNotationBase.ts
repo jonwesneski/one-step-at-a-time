@@ -112,6 +112,10 @@ import type {
   StaffHairpinPlacement,
 } from './rules/hairpinPlacementRules';
 import {
+  type HarmonicSeriesSpan,
+  harmonicSeriesSpans,
+} from './rules/harmonicSeriesRules';
+import {
   type EndWarnings,
   endWarningsEqual,
   endWarningWidth,
@@ -414,6 +418,11 @@ import {
   HAIRPIN_AXIS_RISE_PX,
   HAIRPIN_DYNAMIC_GAP_PX,
   HAIRPIN_OPEN_HEIGHT,
+  HARMONIC_SERIES_END_GAP_PX,
+  HARMONIC_SERIES_HOOK_PX,
+  HARMONIC_SERIES_LINE_RAISE_PX,
+  HARMONIC_SERIES_NEXT_GAP_PX,
+  HARMONIC_SERIES_START_GAP_PX,
   KEY_SIG_CANCEL_GAP_PX,
   KEY_SIG_FLAT_WIDTH,
   KEY_SIG_FLAT_Y_OFFSET,
@@ -511,6 +520,7 @@ import {
 } from './utils/svgCreator/chord';
 import { lineLabelBox } from './utils/svgCreator/curve';
 import { graceHeadsBottomY, graceInkTopY } from './utils/svgCreator/graceNotes';
+import { createHarmonicSeriesLineSvg } from './utils/svgCreator/harmonicSeries';
 import { ledgerLineOverhangPx } from './utils/svgCreator/ledgerLines';
 import {
   outsideArticulationHeightPx,
@@ -538,6 +548,7 @@ import {
 import { createSignGlyph } from './utils/svgCreator/signs';
 import {
   createTechniqueLabel,
+  harmonicSeriesLabel,
   type TechniqueLabel,
   techniqueLabelHangPx,
   techniqueLabelHeightPx,
@@ -808,9 +819,19 @@ type PlacedAboveStaffRect = {
 type PlacedTechniqueLabel = PlacedAboveStaffRect & {
   voiceKey: VoiceKey;
   element: NoteChordOrRestElementType;
+  // No lines for a harmonic-series line running in with no restated label.
   label: TechniqueLabel;
   // Where its lines start; hanging punctuation reaches left of it.
   margin: number;
+  // A harmonic-series label's dashed line; the rect covers it. `fromEdge`
+  // for one running in over the barline.
+  seriesLine?: {
+    x1: number;
+    x2: number;
+    y: number;
+    hook: boolean;
+    fromEdge: boolean;
+  };
 };
 
 /**
@@ -874,6 +895,38 @@ export type SignLineContinuations = {
   rows: ReadonlyMap<Element, number>;
 };
 
+/**
+ * What the composition hands a staff for harmonic-series lines over a
+ * barline, as for passage lines: a restated label is bracketed.
+ */
+export type HarmonicSeriesContinuations = SignLineContinuations;
+
+// Whether two passage-line continuations draw alike: rows within half a px.
+function passageContinuationsEqual(
+  current: SignLineContinuations | null,
+  value: SignLineContinuations | null
+): boolean {
+  const near = (a: number | undefined, b: number | undefined) =>
+    a !== undefined && b !== undefined && Math.abs(a - b) < 0.5;
+  return (
+    current !== null &&
+    value !== null &&
+    current.entering.size === value.entering.size &&
+    [...value.entering].every(([key, entering]) => {
+      const other = current.entering.get(key);
+      return (
+        other !== undefined &&
+        other.start === entering.start &&
+        other.restate === entering.restate
+      );
+    }) &&
+    current.leaving.size === value.leaving.size &&
+    [...value.leaving].every((key) => current.leaving.has(key)) &&
+    current.rows.size === value.rows.size &&
+    [...value.rows].every(([start, y]) => near(current.rows.get(start), y))
+  );
+}
+
 /** One voice's passage lines, sign arrows and sign trills (container px). */
 type PlacedSignLines = {
   lines: { x1: number; x2: number; y: number; hook: boolean }[];
@@ -918,10 +971,15 @@ function techniqueLabelsOf(
   if (element.nodeName === MUSIC_REST_NODE) {
     return text === null ? [] : [text];
   }
-  const { tremoloLabel, glissandoLabel } = element as
+  const { tremoloLabel, glissandoLabel, harmonicSeries } = element as
     | NoteElementType
     | ChordElementType;
-  return techniqueLabels(tremoloLabel ?? null, glissandoLabel ?? null, text);
+  return techniqueLabels(
+    tremoloLabel ?? null,
+    glissandoLabel ?? null,
+    text,
+    harmonicSeries ?? null
+  );
 }
 
 type StaffBarSpacing = BarSpacing & {
@@ -1232,6 +1290,8 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   #signInk = new Map<VoiceKey, InkRect[]>();
   #ownSignLineRows = new Map<Element, number>();
   #signLineContinuations: SignLineContinuations | null = null;
+  #ownSeriesRows = new Map<Element, number>();
+  #harmonicSeriesContinuations: HarmonicSeriesContinuations | null = null;
   #signWarnings = new WeakMap<Element, string>();
   #placedPhonemes = new Map<VoiceKey, VoicePhonemes>();
   #warnedPhonemes = new WeakSet<Element>();
@@ -5798,7 +5858,187 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         });
       }
     }
+    this.#layoutHarmonicSeries(placed, carried);
     this.#placedTechniqueLabels = placed;
+  }
+
+  // Harmonic-series labels go outermost, each with its dashed line to the
+  // passage's stop when it has one; the label and line clear the ink under
+  // both, level. A line crossing a barline takes the height the composition
+  // shares over the bars of its system.
+  #layoutHarmonicSeries(
+    placed: PlacedTechniqueLabel[],
+    carried: readonly PlacedAboveStaffRect[]
+  ): void {
+    this.#ownSeriesRows.clear();
+    const inComposition = this.closest(MUSIC_COMPOSITION) !== null;
+    const continuations = this.#harmonicSeriesContinuations;
+    const leftEdgeX = -this.describeEndX;
+    const rightEdgeX =
+      this.#notesAreaEndX + this.endWarningSpace.width + this.endBarlineReserve;
+    for (const [voiceKey, state] of this.#voiceRenderStates) {
+      const roots = state.elements.map(
+        (_, i) => this.#noteOrChordAt(state, i)?.harmonicSeries ?? null
+      );
+      const entering = continuations?.entering.get(voiceKey) ?? null;
+      const { spans, warnings } = harmonicSeriesSpans(
+        state.elements.map((_, i) => ({
+          root: roots[i],
+          stop: this.#noteOrChordAt(state, i)?.harmonicSeriesStop ?? false,
+        })),
+        {
+          openStart: entering !== null,
+          openEnd: continuations?.leaving.has(voiceKey) ?? false,
+        }
+      );
+      if (!inComposition) {
+        for (const { index, message } of warnings) {
+          this.#warnSign(state.elements[index], message);
+        }
+      }
+      const labelAt = (i: number, label: TechniqueLabel) =>
+        this.#techniqueLabelSpan(state, i, label);
+      const nextLabelLeft = (after: number): number => {
+        const next = roots.findIndex((root, j) => j > after && root !== null);
+        const root = roots[next];
+        return root === null || root === undefined
+          ? Infinity
+          : labelAt(next, harmonicSeriesLabel(root)).left;
+      };
+      const candidates: PlacedTechniqueLabel[] = [];
+      const crossings: Element[] = [];
+      const place = (
+        anchor: number,
+        label: TechniqueLabel | null,
+        span: HarmonicSeriesSpan | null,
+        startElement: Element
+      ) => {
+        const drawn = label === null ? null : labelAt(anchor, label);
+        let line: PlacedTechniqueLabel['seriesLine'] = undefined;
+        if (span !== null) {
+          const x1 =
+            drawn === null
+              ? leftEdgeX
+              : drawn.right + HARMONIC_SERIES_START_GAP_PX;
+          const x2 =
+            span.end === null
+              ? rightEdgeX
+              : Math.min(
+                  (state.noteXPositions.get(span.end) ?? 0) +
+                    this.#entryInkRight(state, span.end) +
+                    HARMONIC_SERIES_END_GAP_PX,
+                  nextLabelLeft(span.start ?? -1) - HARMONIC_SERIES_NEXT_GAP_PX
+                );
+          if (x2 > x1) {
+            line = {
+              x1,
+              x2,
+              y: 0,
+              hook: span.end !== null,
+              fromEdge: drawn === null,
+            };
+          }
+        }
+        const left = drawn?.left ?? line?.x1;
+        const right = line?.x2 ?? drawn?.right;
+        if (left === undefined || right === undefined) {
+          return;
+        }
+        const rect = { left, right };
+        const shown = drawn?.label ?? {
+          kind: 'series' as const,
+          lines: [],
+          italic: false,
+          anchor: 'ink' as const,
+        };
+        let bottom = this.#techniqueLabelClearBaselineY(
+          voiceKey,
+          state,
+          anchor,
+          shown,
+          rect
+        );
+        if (line?.hook) {
+          bottom -= Math.max(
+            0,
+            HARMONIC_SERIES_HOOK_PX - HARMONIC_SERIES_LINE_RAISE_PX
+          );
+        }
+        bottom = this.#clearOfPlaced(
+          bottom,
+          TECHNIQUE_LABEL_FONT_SIZE_PX,
+          rect,
+          [...carried, ...placed]
+        );
+        candidates.push({
+          voiceKey,
+          element: state.elements[anchor],
+          label: shown,
+          margin: drawn?.margin ?? rect.left,
+          ...rect,
+          top: 0,
+          bottom,
+          seriesLine: line,
+        });
+        if (
+          line !== undefined &&
+          (span?.start === null || span?.end === null)
+        ) {
+          crossings.push(startElement);
+        }
+      };
+      const enteringSpan = spans.find(({ start }) => start === null) ?? null;
+      if (entering !== null && enteringSpan !== null) {
+        const first = this.#nextNoteOrChordIndex(state, -1) ?? 0;
+        const root = (entering.start as NoteElementType | ChordElementType)
+          .harmonicSeries;
+        place(
+          first,
+          entering.restate && root !== null
+            ? harmonicSeriesLabel(root, true)
+            : null,
+          enteringSpan,
+          entering.start
+        );
+      }
+      roots.forEach((root, i) => {
+        if (root !== null) {
+          place(
+            i,
+            harmonicSeriesLabel(root),
+            spans.find(({ start }) => start === i) ?? null,
+            state.elements[i]
+          );
+        }
+      });
+      if (candidates.length === 0) {
+        continue;
+      }
+      // A voice's labels and lines in one bar are level, at the highest any
+      // needs; one crossing a barline at the height shared over its system.
+      const level = Math.min(...candidates.map(({ bottom }) => bottom));
+      let bottom = level;
+      for (const crossing of crossings) {
+        this.#ownSeriesRows.set(
+          crossing,
+          level - HARMONIC_SERIES_LINE_RAISE_PX
+        );
+        const shared = continuations?.rows.get(crossing);
+        if (shared !== undefined) {
+          bottom = Math.min(bottom, shared + HARMONIC_SERIES_LINE_RAISE_PX);
+        }
+      }
+      for (const candidate of candidates) {
+        if (candidate.seriesLine !== undefined) {
+          candidate.seriesLine.y = bottom - HARMONIC_SERIES_LINE_RAISE_PX;
+        }
+        placed.push({
+          ...candidate,
+          top: bottom - TECHNIQUE_LABEL_FONT_SIZE_PX,
+          bottom,
+        });
+      }
+    }
   }
 
   #renderTechniqueLabels(remainingWidth: number): PlacedAboveStaffRect[] {
@@ -5814,13 +6054,20 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     // Again, now the trills under them are lifted.
     this.#layoutTechniqueLabels();
     this.#layoutBelowTexts();
-    for (const { voiceKey, label, margin, bottom } of [
+    for (const { voiceKey, label, margin, bottom, seriesLine } of [
       ...this.#placedTechniqueLabels,
       ...this.#placedBelowTexts,
     ]) {
-      this.#techniqueLabelContainers
-        .get(voiceKey)
-        ?.appendChild(createTechniqueLabel(margin, bottom, label));
+      const container = this.#techniqueLabelContainers.get(voiceKey);
+      if (label.lines.length > 0) {
+        container?.appendChild(createTechniqueLabel(margin, bottom, label));
+      }
+      if (seriesLine !== undefined) {
+        const { x1, x2, y, hook, fromEdge } = seriesLine;
+        container?.appendChild(
+          createHarmonicSeriesLineSvg(x1, x2, y, hook, fromEdge)
+        );
+      }
     }
     return [
       ...this.#placedTechniqueLabels,
@@ -8394,6 +8641,30 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   }
 
   /**
+   * The height each harmonic-series line crossing this bar's barlines needs
+   * here (local px), by its label's entry, before any shared with other bars.
+   */
+  ownHarmonicSeriesRows(): ReadonlyMap<Element, number> {
+    return this.#ownSeriesRows;
+  }
+
+  /**
+   * Set by the ancestor <music-composition> for harmonic-series lines over a
+   * barline. Compared by content.
+   */
+  get harmonicSeriesContinuations(): HarmonicSeriesContinuations | null {
+    return this.#harmonicSeriesContinuations;
+  }
+
+  set harmonicSeriesContinuations(value: HarmonicSeriesContinuations | null) {
+    if (passageContinuationsEqual(this.#harmonicSeriesContinuations, value)) {
+      return;
+    }
+    this.#harmonicSeriesContinuations = value;
+    this.#renderNotes();
+  }
+
+  /**
    * Set by the ancestor <music-composition> for passage lines over a
    * barline. Compared by content.
    */
@@ -8402,26 +8673,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   }
 
   set signLineContinuations(value: SignLineContinuations | null) {
-    const current = this.#signLineContinuations;
-    const near = (a: number | undefined, b: number | undefined) =>
-      a !== undefined && b !== undefined && Math.abs(a - b) < 0.5;
-    if (
-      current !== null &&
-      value !== null &&
-      current.entering.size === value.entering.size &&
-      [...value.entering].every(([key, entering]) => {
-        const other = current.entering.get(key);
-        return (
-          other !== undefined &&
-          other.start === entering.start &&
-          other.restate === entering.restate
-        );
-      }) &&
-      current.leaving.size === value.leaving.size &&
-      [...value.leaving].every((key) => current.leaving.has(key)) &&
-      current.rows.size === value.rows.size &&
-      [...value.rows].every(([start, y]) => near(current.rows.get(start), y))
-    ) {
+    if (passageContinuationsEqual(this.#signLineContinuations, value)) {
       return;
     }
     this.#signLineContinuations = value;

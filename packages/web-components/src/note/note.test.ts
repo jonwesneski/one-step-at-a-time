@@ -2388,6 +2388,23 @@ describe('tremolo numeral, label and repeated articulation', () => {
     warn.mockRestore();
   });
 
+  it('draws valve trem. upright, warning without a tremolo', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const noteElement = standalone({
+      tremolo: 'unmeasured',
+      'tremolo-label': 'valve-trem',
+    });
+    const label = noteElement.shadowRoot!.querySelector('.tremolo-label')!;
+    expect(label.textContent).toBe('valve trem.');
+    expect(label.getAttribute('font-style')).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+    standalone({ 'tremolo-label': 'valve-trem' });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('tremolo-label="valve-trem" labels a tremolo')
+    );
+    warn.mockRestore();
+  });
+
   it('lists every label when one doesn’t parse', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     standalone({ 'tremolo-label': 'flutter' });
@@ -3966,4 +3983,68 @@ describe('music-note properties as a framework writes them', () => {
     Object.assign(note, { sign: undefined, size: undefined });
     expect(note.getAttributeNames()).toEqual([]);
   });
+});
+
+describe('harmonic series', () => {
+  it('round-trips harmonic-series and harmonic-series-stop', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    expect(note.harmonicSeries).toBeNull();
+    expect(note.harmonicSeriesStop).toBe(false);
+    note.harmonicSeries = 'Eb';
+    note.harmonicSeriesStop = true;
+    expect(note.getAttribute('harmonic-series')).toBe('Eb');
+    expect(note.hasAttribute('harmonic-series-stop')).toBe(true);
+    note.setAttribute('harmonic-series', 'IV');
+    expect(note.harmonicSeries).toBe('IV');
+    note.harmonicSeries = null;
+    note.harmonicSeriesStop = false;
+    expect(note.hasAttribute('harmonic-series')).toBe(false);
+    expect(note.hasAttribute('harmonic-series-stop')).toBe(false);
+  });
+
+  it('draws the label alone above a standalone note, with no line', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('harmonic-series', 'Eb');
+    note.setAttribute('harmonic-series-stop', '');
+    document.body.appendChild(note);
+    const label = note.shadowRoot!.querySelector('.harmonic-series-label')!;
+    expect(label.textContent).toBe('E');
+    expect(label.querySelector('.harmonic-series-accidental')).not.toBeNull();
+    expect(note.shadowRoot!.querySelector('.harmonic-series-line')).toBeNull();
+  });
+
+  it('warns about a value that isn’t a root, and on a chord’s note', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const messages = () => warn.mock.calls.map(([message]) => String(message));
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('harmonic-series', 'VIII');
+    expect(note.harmonicSeries).toBeNull();
+    expect(messages()).toContainEqual(
+      expect.stringContaining('harmonic-series="VIII" isn\'t a pitch letter')
+    );
+    const chord = document.createElement(MUSIC_CHORD);
+    const tone = document.createElement(MUSIC_NOTE);
+    tone.setAttribute('note', 'C');
+    tone.setAttribute('harmonic-series', 'F');
+    chord.appendChild(tone);
+    document.body.appendChild(chord);
+    expect(messages()).toContainEqual(
+      expect.stringContaining("harmonic-series on a chord's note is ignored")
+    );
+    warn.mockRestore();
+  });
+
+  it.each(['harmonic-series', 'harmonic-series-stop'])(
+    'asks its staff to re-lay out when %s changes',
+    (name) => {
+      const staff = document.createElement(MUSIC_STAFF);
+      const note = document.createElement(MUSIC_NOTE);
+      staff.appendChild(note);
+      document.body.appendChild(staff);
+      const handler = jest.fn();
+      note.addEventListener(NOTE_EVENTS.NOTE_Y_CHANGE, handler);
+      note.setAttribute(name, name === 'harmonic-series' ? 'F' : '');
+      expect(handler).toHaveBeenCalledTimes(1);
+    }
+  );
 });

@@ -801,6 +801,20 @@
             },
             {
               "kind": "field",
+              "name": "harmonicSeries",
+              "type": {
+                "text": "HarmonicSeriesRoot | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesStop",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "kind": "field",
               "name": "fingering",
               "type": {
                 "text": "string | null"
@@ -1725,14 +1739,14 @@
               "type": {
                 "text": "string"
               },
-              "description": "Text above the stave over this chord: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, or any other text drawn as written, `|` starting a new line. It shifts left rather than run past the bar."
+              "description": "Text above the stave over this chord: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, `half-valve` (\"half-valve gliss.\"), `harm` / `harmonic` / `overtone` (\"harm. gliss.\" etc., in italics), or any other text drawn as written, `|` starting a new line and `_…_` in italics. It shifts left rather than run past the bar."
             },
             {
               "name": "technique-text",
               "type": {
                 "text": "string"
               },
-              "description": "Technique text over the chord, `|` starting a new line (see `<music-note>`)."
+              "description": "Technique text over the chord, `|` starting a new line and `_…_` switching style (see `<music-note>`)."
             },
             {
               "name": "technique-text-placement",
@@ -2176,7 +2190,7 @@
               "type": {
                 "text": "TremoloLabel"
               },
-              "description": "Technique label above the stave: `trem` (\"trem.\") marks the start of an unmeasured tremolo passage, `non-trem` (\"non trem.\") the first measured or plain note after one; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` (\"ord.\") or another label, which goes on the ordinary note a flutter-tongued tie runs into."
+              "description": "Technique label above the stave: `trem` (\"trem.\") marks the start of an unmeasured tremolo passage, `non-trem` (\"non trem.\") the first measured or plain note after one; `valve-trem` (\"valve trem.\") a tremolo between fingerings of one pitch; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` (\"ord.\") or another label, which goes on the ordinary note a flutter-tongued tie runs into."
             },
             {
               "name": "articulation-repeat",
@@ -2219,6 +2233,20 @@
                 "text": "string"
               },
               "description": "Vowels or phonemes to form while the chord sounds, below the stave in square brackets: `,` separates them (`i,u`), `>` (or `→`) joins them with an arrow (`oo>ah`), and a trailing `>` leads to the next note's first phoneme, over a barline too. The first stands under the head; with an arrow out they are spaced evenly toward the next phoneme, else the last ends with the chord's value."
+            },
+            {
+              "type": {
+                "text": "HarmonicSeriesRoot"
+              },
+              "description": "The root of the harmonic series a passage is played on (a pitch letter or a slide position `I`–`VII`), as on `<music-note>`.",
+              "name": "harmonic-series"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Ends the open `harmonic-series` passage on this chord, as on `<music-note>`.",
+              "name": "harmonic-series-stop"
             },
             {
               "type": {
@@ -2815,6 +2843,50 @@
                   "text": "boolean"
                 }
               }
+            },
+            {
+              "kind": "method",
+              "name": "#updateHarmonicSeriesContinuations",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#updatePassageContinuations",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "spansOf",
+                  "type": {
+                    "text": "(elements: NoteChordOrRestElementType[]) => {\n        spans: { start: number | null; end: number | null }[];\n        warnings: { index: number; message: string }[];\n      }"
+                  }
+                },
+                {
+                  "name": "ownRowsOf",
+                  "type": {
+                    "text": "(\n        staff: HTMLElement\n      ) => ReadonlyMap<Element, number> | undefined"
+                  }
+                },
+                {
+                  "name": "property",
+                  "type": {
+                    "text": "'signLineContinuations' | 'harmonicSeriesContinuations'"
+                  }
+                },
+                {
+                  "name": "levelVoice",
+                  "default": "false"
+                }
+              ]
             },
             {
               "kind": "method",
@@ -4342,6 +4414,28 @@
                 "text": "boolean"
               },
               "readonly": true,
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeries",
+              "type": {
+                "text": "HarmonicSeriesRoot | null"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesStop",
+              "type": {
+                "text": "boolean"
+              },
               "inheritedFrom": {
                 "name": "ChordElement",
                 "module": "src/chord/chord.ts"
@@ -5914,7 +6008,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Text above the stave over this chord: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, or any other text drawn as written, `|` starting a new line. It shifts left rather than run past the bar.",
+              "description": "Text above the stave over this chord: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, `half-valve` (\"half-valve gliss.\"), `harm` / `harmonic` / `overtone` (\"harm. gliss.\" etc., in italics), or any other text drawn as written, `|` starting a new line and `_…_` in italics. It shifts left rather than run past the bar.",
               "inheritedFrom": {
                 "name": "ChordElement",
                 "module": "src/chord/chord.ts"
@@ -5925,7 +6019,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Technique text over the chord, `|` starting a new line (see `<music-note>`).",
+              "description": "Technique text over the chord, `|` starting a new line and `_…_` switching style (see `<music-note>`).",
               "inheritedFrom": {
                 "name": "ChordElement",
                 "module": "src/chord/chord.ts"
@@ -6450,6 +6544,28 @@
                 "text": "string"
               },
               "description": "Vowels or phonemes to form while the chord sounds, below the stave in square brackets: `,` separates them (`i,u`), `>` (or `→`) joins them with an arrow (`oo>ah`), and a trailing `>` leads to the next note's first phoneme, over a barline too. The first stands under the head; with an arrow out they are spaced evenly toward the next phoneme, else the last ends with the chord's value.",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "HarmonicSeriesRoot"
+              },
+              "description": "The root of the harmonic series a passage is played on (a pitch letter or a slide position `I`–`VII`), as on `<music-note>`.",
+              "name": "harmonic-series",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Ends the open `harmonic-series` passage on this chord, as on `<music-note>`.",
+              "name": "harmonic-series-stop",
               "inheritedFrom": {
                 "name": "ChordElement",
                 "module": "src/chord/chord.ts"
@@ -7420,6 +7536,28 @@
                 "text": "boolean"
               },
               "readonly": true,
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeries",
+              "type": {
+                "text": "HarmonicSeriesRoot | null"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesStop",
+              "type": {
+                "text": "boolean"
+              },
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -8941,7 +9079,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Text above the stave over this note: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, or any other text drawn as written, `|` starting a new line. It shifts left rather than run past the bar.",
+              "description": "Text above the stave over this note: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, `half-valve` (\"half-valve gliss.\"), `harm` / `harmonic` / `overtone` (\"harm. gliss.\" etc., in italics), or any other text drawn as written, `|` starting a new line and `_…_` in italics. It shifts left rather than run past the bar.",
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -8952,7 +9090,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Technique text over the note (`sing`, `hum`, `key slaps`, any instruction), `|` starting a new line. It starts at the head (the first grace note's, with grace notes) and may run on over later bars of its row, up to the next technique text of the staff; past the row's end it shifts left, then wraps. In text of several lines an opening quote or bracket hangs left of the margin.",
+              "description": "Technique text over the note (`sing`, `hum`, `key slaps`, any instruction), `|` starting a new line and `_…_` switching style (italic in upright text, upright in italic text; `\\_` is a literal underscore). It starts at the head (the first grace note's, with grace notes) and may run on over later bars of its row, up to the next technique text of the staff; past the row's end it shifts left, then wraps. In text of several lines an opening quote or bracket hangs left of the margin.",
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -9492,6 +9630,28 @@
                 "text": "string"
               },
               "description": "Vowels or phonemes to form while the note sounds, below the stave in square brackets: `,` separates them (`i,u`), `>` (or `→`) joins them with an arrow (`oo>ah`), and a trailing `>` leads to the next note's first phoneme, over a barline too. The first stands under the head; with an arrow out they are spaced evenly toward the next phoneme, else the last ends with the note's value.",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "HarmonicSeriesRoot"
+              },
+              "description": "The root of the harmonic series a passage is played on, above the stave from the note's leftmost ink: a pitch letter (`Eb`, `F`, a horn's fundamental, its accidental drawn small) or a slide position `I`–`VII`. Closed by `harmonic-series-stop`, a dashed line runs from it to a hook after the stop, over barlines and system breaks too (the label is restated in brackets on a new system); with no stop it is a label alone, ending at the next one.",
+              "name": "harmonic-series",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Ends the open `harmonic-series` passage on this note (inclusive), drawing its dashed line. One with nothing open warns.",
+              "name": "harmonic-series-stop",
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -11579,6 +11739,20 @@
             },
             {
               "kind": "field",
+              "name": "harmonicSeries",
+              "type": {
+                "text": "HarmonicSeriesRoot | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesStop",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "kind": "field",
               "name": "fingering",
               "type": {
                 "text": "string | null"
@@ -12455,14 +12629,14 @@
               "type": {
                 "text": "string"
               },
-              "description": "Text above the stave over this note: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, or any other text drawn as written, `|` starting a new line. It shifts left rather than run past the bar."
+              "description": "Text above the stave over this note: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, `half-valve` (\"half-valve gliss.\"), `harm` / `harmonic` / `overtone` (\"harm. gliss.\" etc., in italics), or any other text drawn as written, `|` starting a new line and `_…_` in italics. It shifts left rather than run past the bar."
             },
             {
               "name": "technique-text",
               "type": {
                 "text": "string"
               },
-              "description": "Technique text over the note (`sing`, `hum`, `key slaps`, any instruction), `|` starting a new line. It starts at the head (the first grace note's, with grace notes) and may run on over later bars of its row, up to the next technique text of the staff; past the row's end it shifts left, then wraps. In text of several lines an opening quote or bracket hangs left of the margin."
+              "description": "Technique text over the note (`sing`, `hum`, `key slaps`, any instruction), `|` starting a new line and `_…_` switching style (italic in upright text, upright in italic text; `\\_` is a literal underscore). It starts at the head (the first grace note's, with grace notes) and may run on over later bars of its row, up to the next technique text of the staff; past the row's end it shifts left, then wraps. In text of several lines an opening quote or bracket hangs left of the margin."
             },
             {
               "name": "technique-text-placement",
@@ -12917,7 +13091,7 @@
               "type": {
                 "text": "TremoloLabel"
               },
-              "description": "Technique label above the stave: `trem` (\"trem.\") marks the start of an unmeasured tremolo passage, `non-trem` (\"non trem.\") the first measured or plain note after one; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` (\"ord.\") or another label, which goes on the ordinary note a flutter-tongued tie runs into."
+              "description": "Technique label above the stave: `trem` (\"trem.\") marks the start of an unmeasured tremolo passage, `non-trem` (\"non trem.\") the first measured or plain note after one; `valve-trem` (\"valve trem.\") a tremolo between fingerings of one pitch; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` (\"ord.\") or another label, which goes on the ordinary note a flutter-tongued tie runs into."
             },
             {
               "name": "articulation-repeat",
@@ -12960,6 +13134,20 @@
                 "text": "string"
               },
               "description": "Vowels or phonemes to form while the note sounds, below the stave in square brackets: `,` separates them (`i,u`), `>` (or `→`) joins them with an arrow (`oo>ah`), and a trailing `>` leads to the next note's first phoneme, over a barline too. The first stands under the head; with an arrow out they are spaced evenly toward the next phoneme, else the last ends with the note's value."
+            },
+            {
+              "type": {
+                "text": "HarmonicSeriesRoot"
+              },
+              "description": "The root of the harmonic series a passage is played on, above the stave from the note's leftmost ink: a pitch letter (`Eb`, `F`, a horn's fundamental, its accidental drawn small) or a slide position `I`–`VII`. Closed by `harmonic-series-stop`, a dashed line runs from it to a hook after the stop, over barlines and system breaks too (the label is restated in brackets on a new system); with no stop it is a label alone, ending at the next one.",
+              "name": "harmonic-series"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Ends the open `harmonic-series` passage on this note (inclusive), drawing its dashed line. One with nothing open warns.",
+              "name": "harmonic-series-stop"
             },
             {
               "type": {
@@ -13154,7 +13342,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Technique text over the rest, starting at its left edge, `|` starting a new line (see `<music-note>`)."
+              "description": "Technique text over the rest, starting at its left edge, `|` starting a new line and `_…_` switching style (see `<music-note>`)."
             },
             {
               "name": "technique-text-placement",
@@ -14129,6 +14317,29 @@
               "privacy": "private",
               "type": {
                 "text": "SignLineContinuations | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#ownSeriesRows",
+              "privacy": "private",
+              "default": "new Map<Element, number>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#harmonicSeriesContinuations",
+              "privacy": "private",
+              "type": {
+                "text": "HarmonicSeriesContinuations | null"
               },
               "default": "null",
               "inheritedFrom": {
@@ -16866,6 +17077,34 @@
             },
             {
               "kind": "method",
+              "name": "#layoutHarmonicSeries",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "placed",
+                  "type": {
+                    "text": "PlacedTechniqueLabel[]"
+                  }
+                },
+                {
+                  "name": "carried",
+                  "type": {
+                    "text": "readonly PlacedAboveStaffRect[]"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
               "name": "#renderTechniqueLabels",
               "privacy": "private",
               "return": {
@@ -18969,6 +19208,32 @@
                 }
               },
               "description": "The height each passage line crossing this bar's barlines needs here\n(local px), by its start entry, before any shared with other bars.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "ownHarmonicSeriesRows",
+              "return": {
+                "type": {
+                  "text": "ReadonlyMap<Element, number>"
+                }
+              },
+              "description": "The height each harmonic-series line crossing this bar's barlines needs\nhere (local px), by its label's entry, before any shared with other bars.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesContinuations",
+              "type": {
+                "text": "HarmonicSeriesContinuations | null"
+              },
+              "description": "Set by the ancestor <music-composition> for harmonic-series lines over a\nbarline. Compared by content.",
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -24605,6 +24870,29 @@
             },
             {
               "kind": "field",
+              "name": "#ownSeriesRows",
+              "privacy": "private",
+              "default": "new Map<Element, number>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#harmonicSeriesContinuations",
+              "privacy": "private",
+              "type": {
+                "text": "HarmonicSeriesContinuations | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "#signWarnings",
               "privacy": "private",
               "default": "new WeakMap<Element, string>()",
@@ -27303,6 +27591,34 @@
             },
             {
               "kind": "method",
+              "name": "#layoutHarmonicSeries",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "placed",
+                  "type": {
+                    "text": "PlacedTechniqueLabel[]"
+                  }
+                },
+                {
+                  "name": "carried",
+                  "type": {
+                    "text": "readonly PlacedAboveStaffRect[]"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
               "name": "#renderTechniqueLabels",
               "privacy": "private",
               "return": {
@@ -29391,6 +29707,32 @@
                 }
               },
               "description": "The height each passage line crossing this bar's barlines needs here\n(local px), by its start entry, before any shared with other bars.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "ownHarmonicSeriesRows",
+              "return": {
+                "type": {
+                  "text": "ReadonlyMap<Element, number>"
+                }
+              },
+              "description": "The height each harmonic-series line crossing this bar's barlines needs\nhere (local px), by its label's entry, before any shared with other bars.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesContinuations",
+              "type": {
+                "text": "HarmonicSeriesContinuations | null"
+              },
+              "description": "Set by the ancestor <music-composition> for harmonic-series lines over a\nbarline. Compared by content.",
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"

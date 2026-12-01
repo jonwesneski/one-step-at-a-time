@@ -45,6 +45,7 @@ import type {
   DurationType,
   DynamicMarking,
   HairpinKind,
+  HarmonicSeriesRoot,
   NoteheadType,
   NoteSize,
   StemMark,
@@ -262,6 +263,7 @@ export type NoteProps = {
   // Drawn above the note only standalone; a staff draws its own row.
   tremoloLabel?: TremoloLabel | null;
   glissandoLabel?: string | null;
+  harmonicSeries?: HarmonicSeriesRoot | null;
   techniqueText?: TechniqueLabel | null;
   techniqueTextBelow?: boolean;
   // Drawn under the note only standalone; a staff draws its own row.
@@ -339,6 +341,7 @@ export const createNoteSvg = ({
   articulationRepeatCount = 1,
   tremoloLabel = null,
   glissandoLabel = null,
+  harmonicSeries = null,
   techniqueText = null,
   techniqueTextBelow = false,
   phonemes = null,
@@ -701,7 +704,8 @@ export const createNoteSvg = ({
       techniqueLabels(
         tremoloLabel,
         glissandoLabel,
-        techniqueTextBelow ? null : techniqueText
+        techniqueTextBelow ? null : techniqueText,
+        harmonicSeries
       )
     );
     let belowBottomY = inkBottomY;

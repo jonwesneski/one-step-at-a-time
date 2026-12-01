@@ -5036,3 +5036,50 @@ test.describe(`${MUSIC_COMPOSITION} hand-stopping passage`, () => {
     expect(await restated()).toBe(0);
   });
 });
+
+test.describe(`${MUSIC_COMPOSITION} harmonic series`, () => {
+  test('restates its label in brackets where a narrowing breaks the passage onto a new system, and drops it when widened', async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      const host = document.getElementById('host');
+      if (host === null) {
+        throw new Error('host missing');
+      }
+      host.style.width = '1200px';
+      const bar = (notes: string) =>
+        `<music-measure><music-staff clef="treble" time="2/4">${notes}</music-staff></music-measure>`;
+      host.innerHTML = `<music-composition>${[
+        bar(
+          '<music-note note="C" octave="5" duration="half" harmonic-series="F"></music-note>'
+        ),
+        bar('<music-note note="A" octave="4" duration="half"></music-note>'),
+        bar('<music-note note="F" octave="4" duration="half"></music-note>'),
+        bar(
+          '<music-note note="E" octave="4" duration="half" harmonic-series-stop></music-note>'
+        ),
+      ].join('')}</music-composition>`;
+    });
+    await waitForRedrawCycle(page);
+    await waitForRedrawCycle(page);
+
+    const restated = () =>
+      page.evaluate(
+        () =>
+          Array.from(document.querySelectorAll('music-staff')).filter((staff) =>
+            Array.from(
+              staff.shadowRoot?.querySelectorAll('.harmonic-series-label') ?? []
+            ).some((label) => label.textContent === '(F)')
+          ).length
+      );
+    expect(await restated()).toBe(0);
+
+    await resizeHost(page, 320);
+    await waitForRedrawCycle(page);
+    expect(await restated()).toBeGreaterThan(0);
+
+    await resizeHost(page, 1200);
+    await waitForRedrawCycle(page);
+    expect(await restated()).toBe(0);
+  });
+});

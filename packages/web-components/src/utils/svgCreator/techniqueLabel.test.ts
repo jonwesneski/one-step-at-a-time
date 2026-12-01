@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { runsText } from '../../rules/inlineTextRules';
 import { SVG_NS } from '../consts';
 import {
   TECHNIQUE_LABEL_CHAR_WIDTH_PX,
@@ -18,14 +19,17 @@ import {
   techniqueTextLabel,
   textWidthPx,
   wrapTechniqueLabel,
+  type TechniqueLabel,
 } from './techniqueLabel';
 
 const labelFor = (text: string) => techniqueLabels(null, text)[0];
+const textOf = ({ lines }: { lines: TechniqueLabel['lines'] }) =>
+  lines.map(runsText);
 
 describe('techniqueLabels', () => {
   it('puts a tremolo label nearest the note', () => {
     expect(techniqueLabels(null, null)).toEqual([]);
-    expect(techniqueLabels('flz', 'lip').map(({ lines }) => lines)).toEqual([
+    expect(techniqueLabels('flz', 'lip').map(textOf)).toEqual([
       ['flz.'],
       ['lip'],
     ]);
@@ -101,15 +105,19 @@ describe('wrapTechniqueLabel', () => {
   it('breaks lines at their spaces to fit, keeping the written breaks', () => {
     const label = labelFor('bend|one two three four');
     const width = techniqueLabelWidthPx(labelFor('one two t'));
-    const { lines } = wrapTechniqueLabel(label, width);
-    expect(lines).toEqual(['bend', 'one two', 'three', 'four']);
+    expect(textOf(wrapTechniqueLabel(label, width))).toEqual([
+      'bend',
+      'one two',
+      'three',
+      'four',
+    ]);
   });
 
   it('leaves a label that fits, one long word and tremolo labels alone', () => {
     const label = labelFor('bend down');
     expect(wrapTechniqueLabel(label, 1000)).toBe(label);
     expect(wrapTechniqueLabel(label, 0)).toBe(label);
-    expect(wrapTechniqueLabel(labelFor('portamento'), 10).lines).toEqual([
+    expect(textOf(wrapTechniqueLabel(labelFor('portamento'), 10))).toEqual([
       'portamento',
     ]);
     const [tremolo] = techniqueLabels('non-trem', null);
@@ -153,7 +161,62 @@ describe('technique text', () => {
   it('wraps at spaces', () => {
     const label = techniqueTextLabel('one two three four', 'normal')!;
     expect(
-      wrapTechniqueLabel(label, textWidthPx('three four') + 1).lines
+      textOf(wrapTechniqueLabel(label, textWidthPx('three four') + 1))
     ).toEqual(['one two', 'three four']);
+  });
+});
+
+describe('inline italics', () => {
+  const v2 = 'move slide while holding pitch|II-V-VII-V-II _e sim._';
+
+  it('draws each run as a tspan, styling only the italic one', () => {
+    const label = techniqueTextLabel(v2, 'normal')!;
+    const text = createTechniqueLabel(10, 50, label);
+    expect(text.getAttribute('font-style')).toBeNull();
+    const spans = Array.from(text.querySelectorAll('tspan')).map((span) => ({
+      text: span.textContent,
+      x: span.getAttribute('x'),
+      style: span.getAttribute('font-style'),
+    }));
+    expect(spans).toEqual([
+      { text: 'move slide while holding pitch', x: '10', style: null },
+      { text: 'II-V-VII-V-II ', x: '10', style: null },
+      { text: 'e sim.', x: null, style: 'italic' },
+    ]);
+  });
+
+  it('sets _…_ upright in italic text', () => {
+    const label = techniqueTextLabel('_sul_', 'italic')!;
+    const text = createTechniqueLabel(0, 0, label);
+    expect(text.getAttribute('font-style')).toBe('italic');
+    expect(text.querySelector('tspan')?.getAttribute('font-style')).toBe(
+      'normal'
+    );
+  });
+
+  it('measures a mixed line as the sum of its runs', () => {
+    const label = techniqueTextLabel('II-V _e sim._', 'normal')!;
+    expect(techniqueLabelWidthPx(label)).toBeCloseTo(
+      textWidthPx('II-V ') + textWidthPx('e sim.')
+    );
+  });
+
+  it('wraps a run at its spaces, keeping its style on the new line', () => {
+    const label = techniqueTextLabel('one _two three_', 'normal')!;
+    const { lines } = wrapTechniqueLabel(label, textWidthPx('one two') + 1);
+    expect(lines).toEqual([
+      [
+        { text: 'one ', italic: false },
+        { text: 'two', italic: true },
+      ],
+      [{ text: 'three', italic: true }],
+    ]);
+  });
+
+  it('wraps harm. gliss. onto two lines when narrow', () => {
+    const label = labelFor('harm');
+    expect(textOf(wrapTechniqueLabel(label, textWidthPx('harm.') + 1))).toEqual(
+      ['harm.', 'gliss.']
+    );
   });
 });

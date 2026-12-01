@@ -3,6 +3,10 @@ import {
   lineTopUnder,
   resolveGlissandoLabel,
 } from './glissandoLabelRules';
+import { runsText } from './inlineTextRules';
+
+const textOf = (value: string) =>
+  resolveGlissandoLabel(value)?.lines.map(runsText);
 
 describe('resolveGlissandoLabel', () => {
   it.each([
@@ -12,9 +16,13 @@ describe('resolveGlissandoLabel', () => {
     ['chromatic', 'chromatic', false, 'grace'],
     ['lip', 'lip', false, 'head'],
     ['bend', 'bend', false, 'head'],
+    ['half-valve', 'half-valve gliss.', false, 'head'],
+    ['harm', 'harm. gliss.', true, 'head'],
+    ['harmonic', 'harmonic gliss.', true, 'head'],
+    ['overtone', 'overtone gliss.', true, 'head'],
   ])('draws %s as "%s"', (value, text, italic, anchor) => {
     expect(resolveGlissandoLabel(value)).toEqual({
-      lines: [text],
+      lines: [[{ text, italic }]],
       italic,
       anchor,
     });
@@ -22,19 +30,26 @@ describe('resolveGlissandoLabel', () => {
 
   it('draws any other text as written, upright, from the head', () => {
     expect(resolveGlissandoLabel(' Bend pitch ¼-tone ')).toEqual({
-      lines: ['Bend pitch ¼-tone'],
+      lines: [[{ text: 'Bend pitch ¼-tone', italic: false }]],
       italic: false,
       anchor: 'head',
     });
-    expect(resolveGlissandoLabel('toString')?.lines).toEqual(['toString']);
+    expect(textOf('toString')).toEqual(['toString']);
+  });
+
+  it('sets _…_ in free text in italics', () => {
+    expect(resolveGlissandoLabel('_harm._ gliss.')?.lines).toEqual([
+      [
+        { text: 'harm.', italic: true },
+        { text: ' gliss.', italic: false },
+      ],
+    ]);
+    expect(resolveGlissandoLabel('__')).toBeNull();
   });
 
   it('starts a line at each bar, never an empty one', () => {
-    expect(resolveGlissandoLabel('bend down|¼-tone')?.lines).toEqual([
-      'bend down',
-      '¼-tone',
-    ]);
-    expect(resolveGlissandoLabel('|bend||up|')?.lines).toEqual(['bend', 'up']);
+    expect(textOf('bend down|¼-tone')).toEqual(['bend down', '¼-tone']);
+    expect(textOf('|bend||up|')).toEqual(['bend', 'up']);
   });
 
   it('is nothing with no text', () => {

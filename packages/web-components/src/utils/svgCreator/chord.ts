@@ -183,6 +183,7 @@ export const createChordSvg = ({
   articulationRepeatCount = 1,
   tremoloLabel = null,
   glissandoLabel = null,
+  harmonicSeries = null,
   techniqueText = null,
   techniqueTextBelow = false,
   phonemes = null,
@@ -444,7 +445,8 @@ export const createChordSvg = ({
     techniqueLabels(
       tremoloLabel,
       glissandoLabel,
-      techniqueTextBelow ? null : techniqueText
+      techniqueTextBelow ? null : techniqueText,
+      harmonicSeries
     )
   );
   let belowBottomY = inkBottomY;

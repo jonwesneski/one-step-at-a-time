@@ -17,6 +17,10 @@ import {
   GraceNoteDescriptor,
 } from '../rules/graceRules';
 import {
+  HARMONIC_SERIES_ATTRIBUTES,
+  harmonicSeriesValueWarning,
+} from '../rules/harmonicSeriesRules';
+import {
   markPlacementEquals,
   resolveNoteMarks,
   type NoteMarks,
@@ -81,6 +85,7 @@ import type {
   GraceType,
   HairpinKind,
   HairpinRole,
+  HarmonicSeriesRoot,
   Note,
   NoteheadType,
   NoteLetter,
@@ -175,6 +180,7 @@ import {
   parseAccidentalReminder,
   parseDuration,
   parseFingeringDirection,
+  parseHarmonicSeriesRoot,
   parseNoteSize,
   parseSignDirection,
   parseSignLine,
@@ -211,8 +217,8 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {'start' | 'end'} glissando - Marks this chord as the start or end of a glissando or pitch bend: a line between two pitches, beside their noteheads.
  * @attr {'white-key' | 'black-key' | 'gliss'} glissando-hint - Text above the line of a `glissando="start"`: which keys it slides across ("white-note gliss." / "black-note gliss."), or plain "gliss.".
  * @attr {'straight' | 'dip' | 'wave'} glissando-shape - Contour of the line a `glissando="start"` draws: `dip` sinks a little and returns, `wave` oscillates. Defaults to `straight`.
- * @attr {string} glissando-label - Text above the stave over this chord: `gliss` ("gliss.", for a passage with no line), `quasi-gliss` ("quasi gliss."), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, or any other text drawn as written, `|` starting a new line. It shifts left rather than run past the bar.
- * @attr {string} technique-text - Technique text over the chord, `|` starting a new line (see `<music-note>`).
+ * @attr {string} glissando-label - Text above the stave over this chord: `gliss` ("gliss.", for a passage with no line), `quasi-gliss` ("quasi gliss."), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, `half-valve` ("half-valve gliss."), `harm` / `harmonic` / `overtone` ("harm. gliss." etc., in italics), or any other text drawn as written, `|` starting a new line and `_…_` in italics. It shifts left rather than run past the bar.
+ * @attr {string} technique-text - Technique text over the chord, `|` starting a new line and `_…_` switching style (see `<music-note>`).
  * @attr {TextPlacement} technique-text-placement - `below` draws the technique text under the stave. Defaults to `above`.
  * @attr {TextStyle} technique-text-style - `italic` sets the technique text in italics. Defaults to `normal`.
  * @attr {string} dynamic-text - Italic text straight after the dynamic, on its baseline. Needs `dynamic`.
@@ -229,6 +235,8 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {boolean} dynamic-reminder - Draws `dynamic` in brackets, "(f)", as a reminder, e.g. at the start of a repeated section. Needs `dynamic`.
  * @attr {AccidentalReminder} accidental-reminder - Shows every tone's accidental already in force as a reminder: bare or `bracketed` in parentheses, `plain` without. A slotted `<music-note>`'s own `accidental-reminder` marks just that tone, and its own `unpitched` makes that tone unpitched.
  * @attr {string} sign - Comma-separated signs above the chord, stacked upward in that order (see `<music-note>`), centred on its main head column.
+ * @attr {HarmonicSeriesRoot} harmonic-series - The root of the harmonic series a passage is played on (a pitch letter or a slide position `I`–`VII`), as on `<music-note>`.
+ * @attr {boolean} harmonic-series-stop - Ends the open `harmonic-series` passage on this chord, as on `<music-note>`.
  * @attr {SignLine} sign-line - A passage line held after the chord's top sign (`start`) to a later entry's hook (`end`), as on `<music-note>`.
  * @attr {boolean} sign-arrow - An arrow from the chord's signs to the next entry's, as on `<music-note>`.
  * @attr {SignDirection} sign-direction - `vertical` (default) or `horizontal`, signs side by side, as on `<music-note>`.
@@ -281,7 +289,7 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {string} grace-notehead - Comma-separated `NoteheadType` per grace note, aligned by index with `grace`; empty slots are `normal`. Triangles and `none` are not supported on grace notes. The property also accepts a `(NoteheadType | null)[]`.
  * @attr {TremoloValue} tremolo - Single-note tremolo: `1`–`4` strokes through the stem (each stroke halves the repeated value, on top of the chord's own tails or beams), or `unmeasured` for the standard unmeasured indication (three beams' worth, counting the chord's own). A semibreve chord takes them above or below its heads. The stem lengthens to carry them. Ignored on a `<music-tremolo>` member.
  * @attr {number} tremolo-tuplet - Tuplet numeral for a measured tremolo, drawn beyond the stem's end: the number of notes the chord stands for (`3`, `5`, `6`, …). Needs a `tremolo` stroke count.
- * @attr {TremoloLabel} tremolo-label - Technique label above the stave: `trem` ("trem.") marks the start of an unmeasured tremolo passage, `non-trem` ("non trem.") the first measured or plain note after one; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` ("ord.") or another label, which goes on the ordinary note a flutter-tongued tie runs into.
+ * @attr {TremoloLabel} tremolo-label - Technique label above the stave: `trem` ("trem.") marks the start of an unmeasured tremolo passage, `non-trem` ("non trem.") the first measured or plain note after one; `valve-trem` ("valve trem.") a tremolo between fingerings of one pitch; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` ("ord.") or another label, which goes on the ordinary note a flutter-tongued tie runs into.
  * @attr {BreathMark} breath-mark - A breath after this chord: `tick` (✓, a break in the sound) or `comma` (a short pause or lift). Drawn above the stave in the gap before the next entry; standalone, just after the chord.
  * @attr {boolean} articulation-repeat - Draws the articulation's length mark (staccato, staccatissimo, tenuto, portato, tenuto-staccatissimo) once per repetition of a measured tremolo, in a row centred on the head; a row of more than 32 draws the mark once. Accents, fermatas and stress marks stay single.
  * @attr {TieStyle} tie-style - `dotted` draws the tie this chord starts as a dotted line, as some editions do for unmeasured tremolos; the tied-in chord then repeats its accidental across a barline. Defaults to `solid`.
@@ -327,6 +335,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       'stem-mark',
       'sign',
       ...SIGN_LAYOUT_ATTRIBUTES,
+      ...HARMONIC_SERIES_ATTRIBUTES,
       'fingering',
       'fingering-direction',
       'fingering-placement',
@@ -918,6 +927,24 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       signed: (this.sign?.length ?? 0) > 0,
       trill: this.trill,
     });
+  }
+
+  get harmonicSeries(): HarmonicSeriesRoot | null {
+    return parseHarmonicSeriesRoot(this.readAttribute('harmonic-series'));
+  }
+  set harmonicSeries(value: HarmonicSeriesRoot | null) {
+    if (value === null) {
+      this.removeAttribute('harmonic-series');
+    } else {
+      this.setAttribute('harmonic-series', value);
+    }
+  }
+
+  get harmonicSeriesStop(): boolean {
+    return this.readsAttribute('harmonic-series-stop');
+  }
+  set harmonicSeriesStop(value: boolean) {
+    this.toggleAttribute('harmonic-series-stop', value);
   }
 
   get fingering(): string | null {
@@ -1924,6 +1951,10 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         console.warn(`[music-chord] ${warning}`);
       }
     }
+    const seriesProblem = harmonicSeriesValueWarning(name, newValue);
+    if (seriesProblem !== null) {
+      console.warn(`[music-chord] ${seriesProblem}`);
+    }
     const signProblem = signValueWarning(name, newValue);
     if (signProblem !== null) {
       console.warn(`[music-chord] ${signProblem}`);
@@ -2130,6 +2161,8 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       name === 'sign-arrow' ||
       name === 'sign-direction' ||
       name === 'sign-trill' ||
+      name === 'harmonic-series' ||
+      name === 'harmonic-series-stop' ||
       name === 'fingering' ||
       name === 'fingering-direction' ||
       name === 'fingering-placement' ||
@@ -2465,6 +2498,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         articulationRepeatCount: this.#repeatCount(),
         tremoloLabel: this.#drawnByStaff ? null : this.tremoloLabel,
         glissandoLabel: this.#drawnByStaff ? null : this.glissandoLabel,
+        harmonicSeries: this.#drawnByStaff ? null : this.harmonicSeries,
         techniqueText: this.#drawnByStaff
           ? null
           : techniqueTextLabel(this.techniqueText, this.techniqueTextStyle),
@@ -2584,6 +2618,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         articulationRepeatCount: this.#repeatCount(),
         tremoloLabel: this.#drawnByStaff ? null : this.tremoloLabel,
         glissandoLabel: this.#drawnByStaff ? null : this.glissandoLabel,
+        harmonicSeries: this.#drawnByStaff ? null : this.harmonicSeries,
         techniqueText: this.#drawnByStaff
           ? null
           : techniqueTextLabel(this.techniqueText, this.techniqueTextStyle),

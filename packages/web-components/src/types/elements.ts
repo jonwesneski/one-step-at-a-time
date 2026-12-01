@@ -23,6 +23,7 @@ import type {
   GraceType,
   HairpinKind,
   HairpinRole,
+  HarmonicSeriesRoot,
   Mode,
   Note,
   NoteheadType,
@@ -233,6 +234,8 @@ export interface INoteElement {
   signArrow: boolean;
   signDirection: SignDirection;
   signTrill: boolean;
+  harmonicSeries: HarmonicSeriesRoot | null;
+  harmonicSeriesStop: boolean;
   /** Whether the sign trill is drawn: it has signs and no `trill`. */
   readonly drawnSignTrill: boolean;
   markPlacement: MarkPlacement | null;
@@ -506,6 +509,8 @@ export interface IChordElement {
   signArrow: boolean;
   signDirection: SignDirection;
   signTrill: boolean;
+  harmonicSeries: HarmonicSeriesRoot | null;
+  harmonicSeriesStop: boolean;
   /** Whether the sign trill is drawn: it has signs and no `trill`. */
   readonly drawnSignTrill: boolean;
   markPlacement: MarkPlacement | null;

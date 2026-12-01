@@ -33,6 +33,7 @@ import type {
   PercussionInstrument,
   QuarterTone,
   RestStaffSide,
+  RomanNumeral,
   SignDirection,
   SignLine,
   SlurStyle,
@@ -456,6 +457,10 @@ export const GLISSANDO_LABELS: GlissandoLabel[] = [
   'chromatic',
   'lip',
   'bend',
+  'half-valve',
+  'harm',
+  'harmonic',
+  'overtone',
 ];
 
 export const BEND_SHAPES: BendShape[] = ['up', 'down', 'dip', 'wave'];
@@ -478,6 +483,7 @@ export const ORDINARY_LABELS: TremoloLabel[] = ['ord', 'nat', 'norm'];
 export const TREMOLO_LABELS: TremoloLabel[] = [
   'trem',
   'non-trem',
+  'valve-trem',
   ...FLUTTER_TONGUE_LABELS,
   ...ORDINARY_LABELS,
 ];
@@ -509,6 +515,16 @@ export const NOTE_SIGNS: NoteSign[] = [
 export const SIGN_LINES: SignLine[] = ['start', 'end'];
 
 export const SIGN_DIRECTIONS: SignDirection[] = ['vertical', 'horizontal'];
+
+export const ROMAN_NUMERALS: RomanNumeral[] = [
+  'I',
+  'II',
+  'III',
+  'IV',
+  'V',
+  'VI',
+  'VII',
+];
 
 export const NOTE_SIZES: NoteSize[] = ['normal', 'cue'];
 

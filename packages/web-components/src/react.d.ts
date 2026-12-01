@@ -32,6 +32,7 @@ import type {
   GuitarFret,
   HairpinKind,
   HairpinRole,
+  HarmonicSeriesRoot,
   MeasureEndBarline,
   MeasureNumberDisplay,
   Mode,
@@ -273,6 +274,8 @@ declare module 'react' {
         'sign-arrow'?: boolean;
         'sign-direction'?: SignDirection;
         'sign-trill'?: boolean;
+        'harmonic-series'?: HarmonicSeriesRoot;
+        'harmonic-series-stop'?: boolean;
         fingering?: string;
         'fingering-direction'?: FingeringDirection;
         'fingering-placement'?: TextPlacement;
@@ -373,6 +376,8 @@ declare module 'react' {
         'sign-arrow'?: boolean;
         'sign-direction'?: SignDirection;
         'sign-trill'?: boolean;
+        'harmonic-series'?: HarmonicSeriesRoot;
+        'harmonic-series-stop'?: boolean;
         fingering?: string;
         'fingering-direction'?: FingeringDirection;
         'fingering-placement'?: TextPlacement;

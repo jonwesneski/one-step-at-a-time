@@ -217,7 +217,8 @@ export function articulationRepeatWarning(
 
 /**
  * Warning text when a flutter-tongue label has no single-note tremolo under
- * it, or an `ord.` / `nat.` / `norm.` label sits on a tremolo note.
+ * it, `valve trem.` has no tremolo, or an `ord.` / `nat.` / `norm.` label
+ * sits on a tremolo note.
  */
 export function flutterLabelConsistencyWarning(
   label: TremoloLabel | null,
@@ -232,6 +233,9 @@ export function flutterLabelConsistencyWarning(
     (tremolo === null || inTremoloGroup)
   ) {
     return `tremolo-label="${label}": flutter-tonguing is written as a single-note tremolo`;
+  }
+  if (label === 'valve-trem' && tremolo === null && !inTremoloGroup) {
+    return 'tremolo-label="valve-trem" labels a tremolo; add a tremolo to the note';
   }
   if (ORDINARY_LABELS.includes(label) && tremolo !== null) {
     return `tremolo-label="${label}" marks the ordinary note; remove the tremolo`;

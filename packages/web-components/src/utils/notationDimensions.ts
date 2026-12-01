@@ -2181,6 +2181,38 @@ export const SIGN_ROW_GAP_PX = STAFF_LINE_SPACING * 0.2;
 /** Gap (px) from a note's signs to its sign trill. = 0.5 × STAFF_LINE_SPACING */
 export const SIGN_TRILL_GAP_PX = STAFF_LINE_SPACING * 0.5;
 
+// ─── Harmonic series ────────────────────────────────────────────────────────
+
+/** Length (px) of a dash of a harmonic-series line. = 0.75 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_DASH_PX = STAFF_LINE_SPACING * 0.75;
+
+/** Gap (px) between the dashes of a harmonic-series line. = 1.75 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_GAP_PX = STAFF_LINE_SPACING * 1.75;
+
+/** Hook (px) down at the end of a harmonic-series line. = 0.9 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_HOOK_PX = STAFF_LINE_SPACING * 0.9;
+
+/** Gap (px) from a harmonic-series label to its line. = 0.8 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_START_GAP_PX = STAFF_LINE_SPACING * 0.8;
+
+/** Gap (px) from the last note's ink to a harmonic-series hook. = 0.4 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_END_GAP_PX = STAFF_LINE_SPACING * 0.4;
+
+/** Least gap (px) from a harmonic-series hook to the next label. = 0.5 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_NEXT_GAP_PX = STAFF_LINE_SPACING * 0.5;
+
+/** Height (px) of a harmonic-series line over its label's baseline: the middle of a capital. = 0.35 × TECHNIQUE_LABEL_FONT_SIZE_PX */
+export const HARMONIC_SERIES_LINE_RAISE_PX =
+  TECHNIQUE_LABEL_FONT_SIZE_PX * 0.35;
+
+/** Height (px) of a harmonic-series root's accidental, standing on the baseline: a capital's height. = 0.7 × TECHNIQUE_LABEL_FONT_SIZE_PX */
+export const HARMONIC_SERIES_ACCIDENTAL_HEIGHT_PX =
+  TECHNIQUE_LABEL_FONT_SIZE_PX * 0.7;
+
+/** Gap (px) between a harmonic-series root's letter and its accidental. = 0.15 × TECHNIQUE_LABEL_FONT_SIZE_PX */
+export const HARMONIC_SERIES_ACCIDENTAL_GAP_PX =
+  TECHNIQUE_LABEL_FONT_SIZE_PX * 0.15;
+
 // ─── Fingering ──────────────────────────────────────────────────────────────
 
 /** Diameter (px) of a fingering diagram's key. = 0.7 × STAFF_LINE_SPACING */

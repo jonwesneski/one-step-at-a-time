@@ -2733,3 +2733,18 @@ describe('technique-text and dynamic-text', () => {
     warn.mockRestore();
   });
 });
+
+describe(`${MUSIC_CHORD} harmonic series`, () => {
+  it('round-trips its attributes and draws the label standalone', () => {
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    chord.setAttribute('chord', 'C' satisfies Chord);
+    chord.harmonicSeries = 'II';
+    chord.harmonicSeriesStop = true;
+    document.body.appendChild(chord);
+    expect(chord.getAttribute('harmonic-series')).toBe('II');
+    expect(chord.hasAttribute('harmonic-series-stop')).toBe(true);
+    expect(
+      chord.shadowRoot!.querySelector('.harmonic-series-label')?.textContent
+    ).toBe('II');
+  });
+});

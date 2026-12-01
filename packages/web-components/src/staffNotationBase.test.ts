@@ -25,6 +25,9 @@ import {
   CUE_SCALE,
   DYNAMICS_BASELINE_Y,
   DYNAMICS_CHAR_WIDTH_PX,
+  HARMONIC_SERIES_HOOK_PX,
+  HARMONIC_SERIES_LINE_RAISE_PX,
+  HARMONIC_SERIES_NEXT_GAP_PX,
   MIDDLE_STAFF_Y,
   MIN_NOTE_WIDTH,
   MIN_STEM_LENGTH_PX,
@@ -3227,6 +3230,152 @@ describe('glissando labels', () => {
   });
 });
 
+describe('harmonic series in a staff', () => {
+  const WIDTH = 600;
+  function renderStaff(markup: string, time = '4/4'): any {
+    const staff = document.createElement(MUSIC_STAFF) as any;
+    staff.setAttribute(COMMON_ATTRIBUTES.TIME, time);
+    document.body.appendChild(staff);
+    staff.shadowRoot.querySelector(
+      '.transcribe-container'
+    ).getBoundingClientRect = () => ({
+      width: WIDTH,
+      left: 0,
+      right: WIDTH,
+      top: 0,
+      bottom: 0,
+      height: 0,
+    });
+    staff.innerHTML = markup;
+    const slot = staff.shadowRoot.querySelector('slot');
+    slot.assignedElements = () => Array.from(staff.children);
+    slot.dispatchEvent(new Event('slotchange'));
+    return staff;
+  }
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+  const all = (staff: any, selector: string): Element[] =>
+    Array.from(staff.shadowRoot.querySelectorAll(selector));
+  const labels = (staff: any) =>
+    all(staff, '.technique-labels-container .harmonic-series-label').map(
+      (label) => {
+        const text = label.querySelector('text')!;
+        return {
+          text: label.textContent,
+          x: Number(text.getAttribute('x')),
+          y: Number(text.getAttribute('y')),
+          accidental: label.querySelector('.harmonic-series-accidental'),
+        };
+      }
+    );
+  // Each line's dashes and hook, as `M x1 y H x2[ V y2]` numbers.
+  const lines = (staff: any) =>
+    all(staff, '.technique-labels-container .harmonic-series-line').map(
+      (line) =>
+        Array.from(line.querySelectorAll('path')).map((path) =>
+          path
+            .getAttribute('d')!
+            .match(/-?[\d.]+/g)!
+            .map(Number)
+        )
+    );
+  const eighth = (attributes = '', pitch = 'note="G" octave="4"') =>
+    `<music-note ${pitch} duration="eighth" ${attributes}></music-note>`;
+
+  it('draws HF: each passage a dashed line at its label, ending before the next label and hooking after its stop', () => {
+    const staff = renderStaff(
+      eighth('harmonic-series="Eb"', 'note="Eb" octave="4"') +
+        eighth() +
+        eighth('harmonic-series-stop', 'note="Bb" octave="4"') +
+        eighth('harmonic-series="F"', 'note="C" octave="5"') +
+        eighth() +
+        eighth() +
+        eighth('harmonic-series-stop') +
+        eighth()
+    );
+    const [eb, f] = labels(staff);
+    expect([eb.text, f.text]).toEqual(['E', 'F']);
+    expect(eb.accidental).not.toBeNull();
+    expect(f.accidental).toBeNull();
+    expect(eb.y).toBe(f.y);
+    const [ebLine, fLine] = lines(staff);
+    const [, ebY] = ebLine[0];
+    expect(ebY).toBeCloseTo(eb.y - HARMONIC_SERIES_LINE_RAISE_PX);
+    const ebHook = ebLine[ebLine.length - 1];
+    const [, , ebEnd, ebHookY] = ebHook;
+    expect(ebEnd).toBeLessThanOrEqual(f.x - HARMONIC_SERIES_NEXT_GAP_PX);
+    expect(ebHookY - ebY).toBeCloseTo(HARMONIC_SERIES_HOOK_PX);
+    const [, , fEnd] = fLine[fLine.length - 1];
+    expect(fEnd).toBeGreaterThan(f.x);
+  });
+
+  it('hooks after its stop, wherever the stop is', () => {
+    const hookX = (stopAt: number) => {
+      const staff = renderStaff(
+        Array.from({ length: 8 }, (_, i) =>
+          eighth(
+            i === 0
+              ? 'harmonic-series="F"'
+              : i === stopAt
+              ? 'harmonic-series-stop'
+              : ''
+          )
+        ).join('')
+      );
+      const [line] = lines(staff);
+      const [, , x2, hookY] = line[line.length - 1];
+      expect(hookY).toBeDefined();
+      document.body.innerHTML = '';
+      return x2;
+    };
+    expect(hookX(5)).toBeGreaterThan(hookX(2));
+  });
+
+  it('draws T1’s slide positions as labels alone, from the leftmost ink', () => {
+    const staff = renderStaff(
+      eighth('harmonic-series="I"', 'note="Bb" octave="4"') +
+        eighth('harmonic-series="II"', 'note="B" octave="4"') +
+        `<music-rest duration="dotted-half"></music-rest>`
+    );
+    expect(lines(staff)).toEqual([]);
+    const [one, two] = labels(staff);
+    expect([one.text, two.text]).toEqual(['I', 'II']);
+    const plain = renderStaff(
+      eighth('harmonic-series="I"', 'note="B" octave="4"') +
+        `<music-rest duration="dotted-half"></music-rest>`
+    );
+    expect(one.x).toBeLessThan(labels(plain)[0].x);
+  });
+
+  it('stacks over a technique text on its note', () => {
+    const staff = renderStaff(
+      eighth('harmonic-series="Eb" technique-text="stopped"') +
+        `<music-rest duration="dotted-half"></music-rest>`
+    );
+    const text = all(staff, '.technique-labels-container .technique-text')[0];
+    expect(labels(staff)[0].y).toBeLessThanOrEqual(
+      Number(text.getAttribute('y')) - TECHNIQUE_LABEL_FONT_SIZE_PX
+    );
+  });
+
+  it('warns once about a stop with nothing open', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const staff = renderStaff(
+      eighth('harmonic-series-stop') +
+        `<music-rest duration="dotted-half"></music-rest>`
+    );
+    staff.setAttribute('key-sig', 'G');
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('harmonic-series-stop closes no')
+      )
+    ).toHaveLength(1);
+    expect(lines(staff)).toEqual([]);
+    warn.mockRestore();
+  });
+});
+
 describe('technique text', () => {
   const WIDTH = 400;
 
@@ -3272,6 +3421,37 @@ describe('technique text', () => {
     expect(at(gliss, 'y') - at(text, 'y')).toBeGreaterThanOrEqual(
       TECHNIQUE_LABEL_FONT_SIZE_PX + TECHNIQUE_LABEL_GAP_PX
     );
+  });
+
+  it('sets _…_ in italics, the lines as written', () => {
+    const staff = renderStaff(
+      quarter(
+        'technique-text="move slide while holding pitch|II-V-VII-V-II _e sim._"'
+      )
+    );
+    const [text] = textsOf(staff);
+    const spans = Array.from(text.querySelectorAll('tspan'));
+    expect(spans.map(({ textContent }) => textContent)).toEqual([
+      'move slide while holding pitch',
+      'II-V-VII-V-II ',
+      'e sim.',
+    ]);
+    expect(spans.map((span) => span.getAttribute('font-style'))).toEqual([
+      null,
+      null,
+      'italic',
+    ]);
+  });
+
+  it('keeps a wrapped italic run italic on its new line', () => {
+    const words = Array.from({ length: 12 }, (_, i) => `word${i}`).join(' ');
+    const staff = renderStaff(quarter(`technique-text="start _${words}_"`));
+    const [text] = textsOf(staff);
+    const lines = Array.from(text.querySelectorAll('tspan[x]'));
+    expect(lines.length).toBeGreaterThan(1);
+    const last = Array.from(text.querySelectorAll('tspan')).at(-1)!;
+    expect(last.getAttribute('font-style')).toBe('italic');
+    expect(last.getAttribute('x')).not.toBeNull();
   });
 
   it('moves the second of two overlapping texts in a bar up', () => {

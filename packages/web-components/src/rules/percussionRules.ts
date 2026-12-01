@@ -88,6 +88,8 @@ const PITCH_ONLY_SHARED_ATTRIBUTES = [
   'fingering-direction',
   'fingering-placement',
   'fingering-ref',
+  'harmonic-series',
+  'harmonic-series-stop',
   'accidental-reminder',
   'quarter-tone',
   'arpeggio',

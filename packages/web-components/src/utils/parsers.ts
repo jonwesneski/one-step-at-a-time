@@ -19,6 +19,7 @@ import type {
   GraceType,
   HairpinKind,
   HairpinRole,
+  HarmonicSeriesRoot,
   MeasureEndBarline,
   MeasureNumberDisplay,
   Note,
@@ -30,6 +31,7 @@ import type {
   OctaveShiftAmount,
   QuarterTone,
   RestStaffSide,
+  RomanNumeral,
   SignDirection,
   SignLine,
   SlurStyle,
@@ -82,6 +84,7 @@ import {
   OCTAVE_SHIFT_AMOUNTS,
   QUARTER_TONES,
   REST_STAFF_SIDES,
+  ROMAN_NUMERALS,
   SIGN_DIRECTIONS,
   SIGN_LINES,
   SLUR_STYLES,
@@ -505,6 +508,18 @@ export const parseSignLine = (value: string | null): SignLine | null =>
   value !== null && (SIGN_LINES as string[]).includes(value)
     ? (value as SignLine)
     : null;
+
+export const parseHarmonicSeriesRoot = (
+  value: string | null
+): HarmonicSeriesRoot | null => {
+  const trimmed = value?.trim() ?? null;
+  return (
+    parseNote(trimmed) ??
+    (trimmed !== null && (ROMAN_NUMERALS as string[]).includes(trimmed)
+      ? (trimmed as RomanNumeral)
+      : null)
+  );
+};
 
 export const parseSignDirection = (
   value: string | null

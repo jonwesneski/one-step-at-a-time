@@ -46,6 +46,7 @@ import {
   resolveSharedHairpinY,
   type SharedDynamicsRows,
 } from '../rules/hairpinPlacementRules';
+import { harmonicSeriesSpans } from '../rules/harmonicSeriesRules';
 import {
   type EndWarnings,
   type KeyChange,
@@ -345,6 +346,8 @@ type SignStaff = HTMLElement & {
   signBoxes?: (element: Element) => { box: SignBox; middleY: number } | null;
   ownSignLineRows?: () => ReadonlyMap<Element, number>;
   signLineContinuations?: SignLineContinuations | null;
+  ownHarmonicSeriesRows?: () => ReadonlyMap<Element, number>;
+  harmonicSeriesContinuations?: SignLineContinuations | null;
 };
 
 const noteOrChordOf = (element: Element): NoteOrChordElementType | null =>
@@ -795,6 +798,10 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
         // Again once the staves know their lines cross, for the shared rows.
         if (this.#updateSignLineContinuations()) {
           this.#updateSignLineContinuations();
+          this.#alignRowStaffSpace();
+        }
+        if (this.#updateHarmonicSeriesContinuations()) {
+          this.#updateHarmonicSeriesContinuations();
           this.#alignRowStaffSpace();
         }
         const octaveContinuations = this.#resolveOctaveContinuations();
@@ -1872,6 +1879,53 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
     // staff a line crosses what runs in and on, and the height the line
     // shares over the bars of one system. Returns whether any staff changed.
     #updateSignLineContinuations(): boolean {
+      return this.#updatePassageContinuations(
+        (elements) =>
+          signLineSpans(
+            elements.map((element) => {
+              const entry = noteOrChordOf(element);
+              return {
+                signLine: entry?.signLine ?? null,
+                signed: (entry?.sign?.length ?? 0) > 0,
+                rest: entry === null,
+              };
+            })
+          ),
+        (staff) => (staff as SignStaff).ownSignLineRows?.(),
+        'signLineContinuations'
+      );
+    }
+
+    // As passage lines, for harmonic-series lines.
+    #updateHarmonicSeriesContinuations(): boolean {
+      return this.#updatePassageContinuations(
+        (elements) =>
+          harmonicSeriesSpans(
+            elements.map((element) => {
+              const entry = noteOrChordOf(element);
+              return {
+                root: entry?.harmonicSeries ?? null,
+                stop: entry?.harmonicSeriesStop ?? false,
+              };
+            })
+          ),
+        (staff) => (staff as SignStaff).ownHarmonicSeriesRows?.(),
+        'harmonicSeriesContinuations',
+        true
+      );
+    }
+
+    #updatePassageContinuations(
+      spansOf: (elements: NoteChordOrRestElementType[]) => {
+        spans: { start: number | null; end: number | null }[];
+        warnings: { index: number; message: string }[];
+      },
+      ownRowsOf: (
+        staff: HTMLElement
+      ) => ReadonlyMap<Element, number> | undefined,
+      property: 'signLineContinuations' | 'harmonicSeriesContinuations',
+      levelVoice = false
+    ): boolean {
       type Continuations = {
         entering: Map<VoiceNumber, SignLineEntering>;
         leaving: Set<VoiceNumber>;
@@ -1888,19 +1942,16 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
         return entry;
       };
       for (const { track, voice, elements, barOf } of this.#trackVoices()) {
-        const { spans, warnings } = signLineSpans(
-          elements.map((element) => {
-            const entry = noteOrChordOf(element);
-            return {
-              signLine: entry?.signLine ?? null,
-              signed: (entry?.sign?.length ?? 0) > 0,
-              rest: entry === null,
-            };
-          })
-        );
+        const { spans, warnings } = spansOf(elements);
         for (const { index, message } of warnings) {
           this.#warnSignOnce(elements[index], message);
         }
+        // With levelVoice, the voice's crossing lines in one system share
+        // one height.
+        const voiceRows = new Map<
+          number,
+          { starts: Element[]; staves: HTMLElement[] }
+        >();
         for (const { start, end } of spans) {
           if (start === null || end === null || barOf[start] === barOf[end]) {
             continue;
@@ -1921,11 +1972,19 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
             }
             byRow.set(rowIndex, [...(byRow.get(rowIndex) ?? []), staff]);
           }
-          for (const staves of byRow.values()) {
+          for (const [rowIndex, staves] of byRow) {
+            if (levelVoice) {
+              const shared = voiceRows.get(rowIndex) ?? {
+                starts: [],
+                staves: [],
+              };
+              shared.starts.push(startElement);
+              shared.staves.push(...staves);
+              voiceRows.set(rowIndex, shared);
+              continue;
+            }
             const ys = staves.flatMap((staff) => {
-              const y = (staff as SignStaff)
-                .ownSignLineRows?.()
-                .get(startElement);
+              const y = ownRowsOf(staff)?.get(startElement);
               return y === undefined ? [] : [y];
             });
             if (ys.length === 0) {
@@ -1937,21 +1996,38 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
             }
           }
         }
+        for (const { starts, staves } of voiceRows.values()) {
+          const ys = staves.flatMap((staff) =>
+            starts.flatMap((start) => {
+              const y = ownRowsOf(staff)?.get(start);
+              return y === undefined ? [] : [y];
+            })
+          );
+          if (ys.length === 0) {
+            continue;
+          }
+          const y = Math.min(...ys);
+          for (const staff of staves) {
+            for (const start of starts) {
+              forStaff(staff).rows.set(start, y);
+            }
+          }
+        }
       }
       let changed = false;
       for (const staff of Array.from(
         this.querySelectorAll<SignStaff>(NOTATION_STAFF_TAGS)
       )) {
-        if (staff.signLineContinuations === undefined) {
+        if (staff[property] === undefined) {
           continue;
         }
-        const before = staff.signLineContinuations;
-        staff.signLineContinuations = byStaff.get(staff) ?? {
+        const before = staff[property];
+        staff[property] = byStaff.get(staff) ?? {
           entering: new Map(),
           leaving: new Set(),
           rows: new Map(),
         };
-        changed ||= staff.signLineContinuations !== before;
+        changed ||= staff[property] !== before;
       }
       return changed;
     }
