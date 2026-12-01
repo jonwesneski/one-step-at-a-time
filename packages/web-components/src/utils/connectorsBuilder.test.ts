@@ -2169,6 +2169,7 @@ describe('buildConnectorSvgs', () => {
         Object.defineProperty(note, 'marks', {
           get: () => ({
             signs: ['circle'],
+            signsHorizontal: false,
             fingering: null,
             fingeringBelow: false,
             fingeringRef: null,

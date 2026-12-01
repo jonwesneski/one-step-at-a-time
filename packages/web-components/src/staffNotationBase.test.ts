@@ -28,6 +28,9 @@ import {
   MIDDLE_STAFF_Y,
   MIN_NOTE_WIDTH,
   MIN_STEM_LENGTH_PX,
+  SIGN_ARROW_GAP_PX,
+  SIGN_LINE_HOOK_PX,
+  SIGN_LINE_START_GAP_PX,
   SIGN_STAFF_CLEARANCE_PX,
   STAFF_BOTTOM_LINE_Y,
   STAFF_LINE_SPACING,
@@ -2439,6 +2442,175 @@ describe('swells over tie chains', () => {
     expect(minWidth(eighths('dynamic="p" dynamic-end="ff"'))).toBeGreaterThan(
       minWidth(eighths('dynamic="p"'))
     );
+  });
+});
+
+describe('hand-position signs in a staff', () => {
+  const WIDTH = 500;
+  function renderStaff(markup: string, time = '2/4'): any {
+    const staff = document.createElement(MUSIC_STAFF) as any;
+    staff.setAttribute(COMMON_ATTRIBUTES.TIME, time);
+    document.body.appendChild(staff);
+    staff.shadowRoot.querySelector(
+      '.transcribe-container'
+    ).getBoundingClientRect = () => ({
+      width: WIDTH,
+      left: 0,
+      right: WIDTH,
+      top: 0,
+      bottom: 0,
+      height: 0,
+    });
+    staff.innerHTML = markup;
+    const slot = staff.shadowRoot.querySelector('slot');
+    slot.assignedElements = () => Array.from(staff.children);
+    slot.dispatchEvent(new Event('slotchange'));
+    return staff;
+  }
+  const all = (staff: any, selector: string): Element[] =>
+    Array.from(staff.shadowRoot.querySelectorAll(selector));
+  // A `M x1 y H x2[ V y2]` path's numbers.
+  const lineOf = (staff: any) =>
+    all(staff, '.sign-lines-container .sign-line')[0]
+      .getAttribute('d')!
+      .match(/-?[\d.]+/g)!
+      .map(Number);
+  const shaftOf = (arrow: Element) => {
+    const line = arrow.querySelector('line')!;
+    return {
+      x1: Number(line.getAttribute('x1')),
+      y: Number(line.getAttribute('y1')),
+    };
+  };
+
+  it('holds a hand-stopped passage with a line level over a beamed run, hooked after its last note', () => {
+    const staff = renderStaff(`
+      <music-note note="C" octave="5" duration="eighth" sign="plus" sign-line="start"></music-note>
+      <music-rest duration="eighth"></music-rest>
+      <music-note note="F" octave="4" duration="sixteenth"></music-note>
+      <music-note note="F" octave="4" duration="thirtysecond"></music-note>
+      <music-note note="F" octave="4" duration="thirtysecond"></music-note>
+      <music-note note="F" octave="4" duration="thirtysecond"></music-note>
+      <music-note note="F" octave="4" duration="thirtysecond" sign-line="end"></music-note>`);
+    const [x1, y, x2, hookY] = lineOf(staff);
+    const notes = Array.from(staff.querySelectorAll(MUSIC_NOTE)) as any[];
+    // With no screen matrix in jsdom, the boxes are in the staff's frame.
+    const plus = staff.signBoxes(notes[0]).box;
+    const last = staff.signBoxes(notes[notes.length - 1]).box;
+    expect(y).toBeLessThanOrEqual(plus.y);
+    expect(y).toBeCloseTo(plus.y, 0);
+    expect(x1).toBeCloseTo(plus.right + SIGN_LINE_START_GAP_PX);
+    expect(x2).toBeGreaterThan(last.right);
+    expect(hookY - y).toBeCloseTo(SIGN_LINE_HOOK_PX);
+  });
+
+  it('runs an arrow from over a note without signs to the next sign, then on to the one after', () => {
+    const staff = renderStaff(`
+      <music-note note="F" octave="3" duration="quarter" sign-arrow></music-note>
+      <music-note note="F" octave="3" duration="eighth" sign="plus" sign-arrow></music-note>
+      <music-note note="F" octave="3" duration="eighth" sign="circle"></music-note>`);
+    const arrows = all(staff, '.sign-lines-container .sign-arrow');
+    expect(arrows).toHaveLength(2);
+    const [first, second] = arrows.map(shaftOf);
+    const notes = Array.from(staff.querySelectorAll(MUSIC_NOTE)) as any[];
+    const [unsigned, plus, circle] = notes.map(
+      (note) => staff.signBoxes(note).box
+    );
+    expect(first.x1).toBeCloseTo(unsigned.right);
+    expect(first.y).toBeCloseTo(plus.y);
+    expect(second.x1).toBeCloseTo(plus.right + SIGN_ARROW_GAP_PX);
+    expect(second.y).toBeCloseTo(circle.y);
+    expect(notes[1].markPlacement.aboveBottomY).toBe(
+      notes[2].markPlacement.aboveBottomY
+    );
+  });
+
+  it('levels two entries joined by an arrow however far apart their signs would sit', () => {
+    const staff = renderStaff(`
+      <music-note note="C" octave="4" duration="quarter" sign="circle" sign-arrow></music-note>
+      <music-note note="C" octave="6" duration="quarter" sign="plus"></music-note>`);
+    const [low, high] = Array.from(staff.querySelectorAll(MUSIC_NOTE)) as any[];
+    expect(low.markPlacement.aboveBottomY).toBe(
+      high.markPlacement.aboveBottomY
+    );
+  });
+
+  it('warns once about an arrow to a note with no sign, and draws none', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const staff = renderStaff(`
+      <music-note note="E" octave="4" duration="quarter" sign="plus" sign-arrow></music-note>
+      <music-note note="E" octave="4" duration="quarter"></music-note>`);
+    staff.querySelector(MUSIC_NOTE).setAttribute('articulation', 'staccato');
+    expect(all(staff, '.sign-arrow')).toHaveLength(0);
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('a note with no sign')
+      )
+    ).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('ends a line with no end on the last entry, warning', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const staff = renderStaff(`
+      <music-note note="E" octave="4" duration="quarter" sign="plus" sign-line="start"></music-note>
+      <music-note note="E" octave="4" duration="quarter"></music-note>`);
+    expect(lineOf(staff)).toHaveLength(4);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('no sign-line="end"'),
+      expect.anything()
+    );
+    warn.mockRestore();
+  });
+
+  it('runs a sign trill from side-by-side signs to the end of the tie chain', () => {
+    const staff = renderStaff(
+      `
+      <music-note note="E" octave="3" duration="half" sign="circle,plus" sign-direction="horizontal" sign-trill tie="start"></music-note>
+      <music-note note="E" octave="3" duration="quarter" tie="end"></music-note>
+      <music-note note="E" octave="3" duration="quarter"></music-note>`,
+      '4/4'
+    );
+    const withoutTie = renderStaff(
+      `
+      <music-note note="E" octave="3" duration="half" sign="circle,plus" sign-direction="horizontal" sign-trill></music-note>
+      <music-note note="E" octave="3" duration="quarter"></music-note>
+      <music-note note="E" octave="3" duration="quarter"></music-note>`,
+      '4/4'
+    );
+    const startX = (target: any) =>
+      Number(
+        all(target, '.sign-trill')[0]
+          .getAttribute('transform')!
+          .match(/-?[\d.]+/)![0]
+      );
+    expect(all(staff, '.sign-trill')).toHaveLength(1);
+    expect(startX(staff)).toBeCloseTo(startX(withoutTie));
+    const tiles = (target: any) =>
+      all(target, '.sign-trill')[0].childElementCount;
+    expect(tiles(staff)).toBeGreaterThan(tiles(withoutTie));
+  });
+
+  it('keeps technique text above a passage line', () => {
+    const bar = (held: boolean) =>
+      renderStaff(`
+        <music-note note="E" octave="5" duration="quarter" sign="plus" ${
+          held ? 'sign-line="start"' : ''
+        }></music-note>
+        <music-note note="E" octave="5" duration="quarter" technique-text="open" ${
+          held ? 'sign-line="end"' : ''
+        }></music-note>`);
+    const textY = (staff: any) =>
+      Number(
+        all(
+          staff,
+          '.technique-labels-container .technique-text'
+        )[0].getAttribute('y')
+      );
+    const withLine = bar(true);
+    const [, lineY] = lineOf(withLine);
+    expect(textY(withLine)).toBeLessThan(lineY);
+    expect(textY(withLine)).toBeLessThan(textY(bar(false)));
   });
 });
 

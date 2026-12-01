@@ -178,6 +178,7 @@ export const createChordSvg = ({
   stemMark = null,
   marks = null,
   markPlacement = null,
+  signExtras = null,
   tremoloTuplet = null,
   articulationRepeatCount = 1,
   tremoloLabel = null,
@@ -429,7 +430,8 @@ export const createChordSvg = ({
         scale,
         unitPx: NOTE_SCALE,
         fermataBottomY: toLocal(markPlacement?.fermataBottomY),
-      }
+      },
+      signExtras
     );
     inkTopY = Math.min(inkTopY, reach.topY ?? inkTopY);
     inkBottomY = Math.max(inkBottomY, reach.bottomY ?? inkBottomY);

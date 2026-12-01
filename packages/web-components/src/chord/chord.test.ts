@@ -1975,6 +1975,48 @@ describe(`${MUSIC_CHORD} signs`, () => {
   });
 });
 
+describe(`${MUSIC_CHORD} hand-position signs`, () => {
+  it('round-trips its sign attributes and draws them standalone', () => {
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    chord.setAttribute('chord', 'C' satisfies Chord);
+    chord.sign = ['circle', 'plus'];
+    chord.signDirection = 'horizontal';
+    chord.signTrill = true;
+    chord.signArrow = true;
+    chord.signLine = 'start';
+    document.body.appendChild(chord);
+    expect(chord.getAttribute('sign-direction')).toBe('horizontal');
+    expect(chord.signLine).toBe('start');
+    const root = chord.shadowRoot!;
+    const circle = root.querySelector('.sign-circle circle')!;
+    const arm = root.querySelector('.sign-plus line')!;
+    expect(Number(arm.getAttribute('y1'))).toBeCloseTo(
+      Number(circle.getAttribute('cy'))
+    );
+    for (const selector of ['.sign-line', '.sign-arrow', '.sign-trill']) {
+      expect(root.querySelector(selector)).not.toBeNull();
+    }
+  });
+
+  it('warns once about a sign trill without signs, and asks the staff to lay out again', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const chord = renderChordByNotes(makeStaff(), [
+      { value: 'C', octave: 4 },
+      { value: 'E', octave: 4 },
+    ]);
+    const handler = jest.fn();
+    chord.addEventListener(NOTE_EVENTS.NOTE_Y_CHANGE, handler);
+    chord.setAttribute('sign-trill', '');
+    expect(handler).toHaveBeenCalled();
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('sign-trill needs a sign')
+      )
+    ).toHaveLength(1);
+    warn.mockRestore();
+  });
+});
+
 describe(`${MUSIC_CHORD} stem length`, () => {
   const renderChord = (
     staffYCoordinates: number[],

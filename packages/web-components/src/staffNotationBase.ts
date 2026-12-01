@@ -131,6 +131,8 @@ import {
   levelStackRows,
   marksWidthPx,
   type NoteMarks,
+  signBlock,
+  type SignBlock,
   splitArticulationForSigns,
   stackHeightPx,
 } from './rules/markStackRules';
@@ -170,7 +172,13 @@ import {
   describeReminderEquals,
 } from './rules/repeatWarningRules';
 import { restShiftClearOfBeam, restToYCoordinate } from './rules/restRules';
-import { signHeightPx } from './rules/signRules';
+import {
+  signArrowSegments,
+  type SignBox,
+  signHeightPx,
+  signLineSpans,
+  signWidthPx,
+} from './rules/signRules';
 import {
   type BarSpacing,
   columnOffsetAt,
@@ -300,6 +308,7 @@ import type {
   Note,
   NoteheadType,
   NoteLetter,
+  NoteSign,
   Octave,
   OctaveShiftAmount,
   TimeSignature,
@@ -442,7 +451,14 @@ import {
   REST_AFTER_DOWN_TAIL_EXTRA_ADVANCE_PX,
   REST_AFTER_UP_TAIL_EXTRA_ADVANCE_PX,
   REST_HALF_WIDTH_PX,
+  SIGN_ARROW_GAP_PX,
+  SIGN_ARROW_HEAD_WIDTH_PX,
+  SIGN_ARROW_HEADED_MIN_PX,
   SIGN_GAP_PX,
+  SIGN_LINE_END_GAP_PX,
+  SIGN_LINE_START_GAP_PX,
+  SIGN_STAFF_CLEARANCE_PX,
+  SIGN_TRILL_GAP_PX,
   SLUR_ARTICULATION_CLEARANCE_PX,
   SLUR_BEYOND_BEAM_CLEARANCE_PX,
   SLUR_MAX_EXTRA_BULGE_PX,
@@ -471,6 +487,7 @@ import {
   TRILL_LINE_END_GAP_PX,
   TRILL_SIGN_HEIGHT_PX,
   TRILL_SIGN_LINE_GAP_PX,
+  TRILL_WAVE_HEIGHT_PX,
   TRILL_WRITTEN_NOTE_GAP_PX,
   TUPLET_HOOK_LENGTH_PX,
   TUPLET_NUMERAL_BEAM_GAP_PX,
@@ -513,6 +530,12 @@ import {
   trillSignLeftX,
 } from './utils/svgCreator/note';
 import { restInkBottomPx, restInkTopPx } from './utils/svgCreator/rest';
+import {
+  createSignArrowSvg,
+  createSignLineSvg,
+  createSignTrillSvg,
+} from './utils/svgCreator/signLine';
+import { createSignGlyph } from './utils/svgCreator/signs';
 import {
   createTechniqueLabel,
   type TechniqueLabel,
@@ -832,6 +855,34 @@ export type PhonemeContinuations = {
   continued: ReadonlySet<Element>;
   rows: ReadonlyMap<VoiceKey, number>;
 };
+
+/**
+ * A passage line carried in from an earlier bar: its start entry, and whether
+ * this bar starts a new system, where the start's top sign is drawn again.
+ */
+export type SignLineEntering = { start: Element; restate: boolean };
+
+/**
+ * What the composition hands a staff for passage lines over a barline: each
+ * voice's line running in from an earlier bar, the voices whose line runs on
+ * past this bar, and each line's height shared over the bars it crosses in
+ * one system (local px), by its start entry.
+ */
+export type SignLineContinuations = {
+  entering: ReadonlyMap<VoiceKey, SignLineEntering>;
+  leaving: ReadonlySet<VoiceKey>;
+  rows: ReadonlyMap<Element, number>;
+};
+
+/** One voice's passage lines, sign arrows and sign trills (container px). */
+type PlacedSignLines = {
+  lines: { x1: number; x2: number; y: number; hook: boolean }[];
+  restated: { sign: NoteSign; x: number; y: number }[];
+  arrows: { x1: number; x2: number; y: number; head: boolean }[];
+  trills: { x1: number; x2: number; y: number }[];
+};
+
+type InkRect = { left: number; right: number; top: number };
 
 /** What the composition hands a staff for swells over a barline. */
 export type SwellContinuations = {
@@ -1174,6 +1225,14 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   #notesAreaEndX = 0;
   #warnedSwells = new WeakSet<NoteOrChordElementType>();
   #phonemeContainers: Map<VoiceKey, SVGSVGElement> = new Map();
+  #signLineContainers: Map<VoiceKey, SVGSVGElement> = new Map();
+  // Each signed entry's signs, as #layoutMarks placed them (container px).
+  #signBlocks = new Map<Element, SignBlock>();
+  #placedSignLines = new Map<VoiceKey, PlacedSignLines>();
+  #signInk = new Map<VoiceKey, InkRect[]>();
+  #ownSignLineRows = new Map<Element, number>();
+  #signLineContinuations: SignLineContinuations | null = null;
+  #signWarnings = new WeakMap<Element, string>();
   #placedPhonemes = new Map<VoiceKey, VoicePhonemes>();
   #warnedPhonemes = new WeakSet<Element>();
   #phonemeContinuations: PhonemeContinuations = {
@@ -3309,6 +3368,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     this.#prepareVoiceContainers(this.#breathMarkContainers, activeKeys);
     this.#prepareVoiceContainers(this.#bendContainers, activeKeys);
     this.#prepareVoiceContainers(this.#phonemeContainers, activeKeys);
+    this.#prepareVoiceContainers(this.#signLineContainers, activeKeys);
 
     this.#spaceElements();
 
@@ -4343,6 +4403,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       breathMark === null ? 0 : breathMarkReservedWidthPx(breathMark),
       this.#dynamicsReserve(state, index),
       this.#phonemeReserve(state, index),
+      this.#signArrowReserve(state, index),
       this.#glissandoReserve(state, index),
       this.#bendReserve(voiceKey, state, index)
     );
@@ -5502,6 +5563,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     // Bends and labels are placed once x is known, so the budgets count where
     // they really are.
     this.#renderBends(remainingWidth);
+    this.#layoutSignLines();
     this.#layoutTechniqueLabels();
     this.#layoutBelowTexts();
     this.#layoutPhonemes();
@@ -5679,6 +5741,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
 
     const placedAboveStaff = this.#renderTechniqueLabels(remainingWidth);
     this.#renderPhonemes(remainingWidth);
+    this.#renderSignLines(remainingWidth);
     this.#renderBreathMarks(remainingWidth, placedAboveStaff);
 
     this.#renderUnisonOverlay(placementColumns, remainingWidth);
@@ -6490,9 +6553,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     if (runOnInkY !== null) {
       baseline = Math.min(baseline, runOnInkY - TECHNIQUE_LABEL_GAP_PX);
     }
-    const connectorTop = this.#connectorTopUnderLabel(span);
-    if (connectorTop !== null) {
-      baseline = Math.min(baseline, connectorTop - TECHNIQUE_LABEL_GAP_PX);
+    for (const top of [
+      this.#connectorTopUnderLabel(span),
+      this.#signInkTopOver(span),
+    ]) {
+      if (top !== null) {
+        baseline = Math.min(baseline, top - TECHNIQUE_LABEL_GAP_PX);
+      }
     }
     for (const [otherKey, otherState] of this.#voiceRenderStates) {
       if (label.kind === 'tremolo' && otherKey === voiceKey) {
@@ -6616,9 +6683,10 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       voiceSide === null
         ? !stemTowardSide || isChordNodeName(element.nodeName)
         : (voiceSide === 'above') === above;
+    // Ties stay at the heads, under any signs.
     const edge = stemTowardSide
       ? this.#outerHeadEdgeY(state, i, above)
-      : this.#entryInkY(state, i, above);
+      : this.#entryInkY(state, i, above, false);
     return !reachesSide || edge === null
       ? null
       : edge +
@@ -6818,7 +6886,8 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     state: VoiceRenderState,
     j: number,
     span: { left: number; right: number },
-    above = true
+    above = true,
+    tupletsOnly = false
   ): number | null {
     const tops: number[] = [];
     const consider = (
@@ -6855,7 +6924,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     consider(
       heads,
       above
-        ? this.#aboveStaffDecorationTopY(voiceKey, state, j)
+        ? this.#aboveStaffDecorationTopY(voiceKey, state, j, tupletsOnly)
         : this.#belowTupletBottomY(state, j)
     );
     const column = this.#accidentalColumn(state, j);
@@ -7604,6 +7673,12 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       }
     }
     inkTopYs.push(this.#aboveStaffDecorationTopY(voiceKey, state, i));
+    const entryX = state.noteXPositions.get(i) ?? 0;
+    inkTopYs.push(
+      this.#signInkTopOver(
+        xRange ?? { left: entryX, right: entryX + NOTE_SVG_WIDTH }
+      )
+    );
     if (xRange === null && techniqueLabelsOf(state.elements[i]).length > 0) {
       inkTopYs.push(this.#techniqueLabelTopY(voiceKey));
     }
@@ -7677,11 +7752,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
 
   // Topmost Y (container) of what is drawn above the stave over entry i: a
   // tuplet bracket over it, a trill sign or line over it, and this voice's
-  // above-staff dynamics row. Null with none.
+  // above-staff dynamics row (the bracket alone with `tupletsOnly`). Null with
+  // none.
   #aboveStaffDecorationTopY(
     voiceKey: VoiceKey,
     state: VoiceRenderState,
-    i: number
+    i: number,
+    tupletsOnly = false
   ): number | null {
     let top: number | null = null;
     const consider = (y: number | null): void => {
@@ -7697,6 +7774,9 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       ) {
         consider(this.#tupletGroupExtremeY(state, group, true));
       }
+    }
+    if (tupletsOnly) {
+      return top;
     }
     for (const span of resolveTrillSpans(state.elements)) {
       const covers =
@@ -7734,6 +7814,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   #layoutMarks(): void {
     this.#markTopYs.clear();
     this.#markBottomYs.clear();
+    this.#signBlocks.clear();
     const placed = new Set<NoteElementType | ChordElementType>();
     const staffTopLineY = containerYOfStaffY(STAFF_TOP_LINE_Y);
     const staffBottomLineY = containerYOfStaffY(STAFF_BOTTOM_LINE_Y);
@@ -7837,7 +7918,11 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           ? null
           : belowStackTopY({ inkBottomY, staffBottomLineY });
       });
-      const levelledBottoms = levelStackRows(bottoms, true);
+      const levelledBottoms = levelStackRows(
+        bottoms,
+        true,
+        this.#signArrowPairs(state)
+      );
       const levelledTops = levelStackRows(tops, false);
       const stackTops = levelledBottoms.map((bottomY, i) =>
         bottomY === null ? null : bottomY - stackHeightPx(heightsOf[i])
@@ -7869,6 +7954,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         }
         const noteOrChord = element as NoteElementType | ChordElementType;
         const fermataY = fermataBottoms[i];
+        const block =
+          bottomY === null
+            ? null
+            : signBlock(marks, this.#headCenterX(state, i), bottomY);
+        if (block !== null) {
+          this.#signBlocks.set(element, block);
+        }
         noteOrChord.markPlacement = {
           aboveBottomY: bottomY === null ? null : staffYOfContainerY(bottomY),
           articulationLiftPx: lifts[i] ?? 0,
@@ -7903,6 +7995,437 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       }
     }
     this.#markedElements = placed;
+  }
+
+  // Entry i's note or chord; null for a rest.
+  #noteOrChordAt(
+    state: VoiceRenderState,
+    i: number
+  ): NoteElementType | ChordElementType | null {
+    const element = state.elements[i];
+    return element !== undefined &&
+      (isNoteNodeName(element.nodeName) || isChordNodeName(element.nodeName))
+      ? (element as NoteElementType | ChordElementType)
+      : null;
+  }
+
+  // The next note or chord after entry i in its voice, past rests; null at
+  // the bar's end.
+  #nextNoteOrChordIndex(state: VoiceRenderState, i: number): number | null {
+    for (let j = i + 1; j < state.elements.length; j++) {
+      if (this.#noteOrChordAt(state, j) !== null) {
+        return j;
+      }
+    }
+    return null;
+  }
+
+  // Entries joined by a sign arrow, whose sign rows line up as one.
+  #signArrowPairs(state: VoiceRenderState): [number, number][] {
+    const pairs: [number, number][] = [];
+    state.elements.forEach((_, i) => {
+      if (this.#noteOrChordAt(state, i)?.signArrow !== true) {
+        return;
+      }
+      const j = this.#nextNoteOrChordIndex(state, i);
+      if (j !== null) {
+        pairs.push([i, j]);
+      }
+    });
+    return pairs;
+  }
+
+  // Where an arrow meets entry i's signs (container px); with none, the
+  // head's centre.
+  #signBoxOf(state: VoiceRenderState, i: number): SignBox {
+    const block = this.#signBlocks.get(state.elements[i]);
+    if (block === undefined) {
+      const x = this.#headCenterX(state, i);
+      return { left: x, right: x, y: 0, signed: false };
+    }
+    return {
+      left: block.bottom.left,
+      right: block.right,
+      y: block.bottom.centerY,
+      signed: true,
+    };
+  }
+
+  #warnSign(element: Element, message: string): void {
+    if (this.#signWarnings.get(element) !== message) {
+      this.#signWarnings.set(element, message);
+      console.warn(`[music-staff] ${message}`, element);
+    }
+  }
+
+  // Room (px) past an entry's SVG box for the shortest sign arrow with a
+  // head, from its signs (or its head's centre) to the next entry's.
+  #signArrowReserve(state: VoiceRenderState, index: number): number {
+    const element = this.#noteOrChordAt(state, index);
+    if (element === null || !element.signArrow) {
+      return 0;
+    }
+    const next = this.#nextNoteOrChordIndex(state, index);
+    const nextSigns =
+      next === null ? [] : this.#noteOrChordAt(state, next)?.sign ?? [];
+    const ownSigns = element.sign ?? [];
+    const ownHalf =
+      ownSigns.length === 0
+        ? 0
+        : Math.max(...ownSigns.map(signWidthPx)) / 2 + SIGN_ARROW_GAP_PX;
+    const nextHalf = nextSigns.length === 0 ? 0 : signWidthPx(nextSigns[0]) / 2;
+    return (
+      NOTE_SVG_WIDTH / 2 +
+      entryCenterShiftPx(state.elements[index]) +
+      ownHalf +
+      SIGN_ARROW_HEADED_MIN_PX +
+      SIGN_ARROW_GAP_PX +
+      nextHalf -
+      NOTE_SVG_WIDTH
+    );
+  }
+
+  // Topmost ink (container Y) under a passage line over `span`: every
+  // entry's own ink and marks, tuplet brackets, and the slurs, ties and
+  // glissandos there. Null with none.
+  #signLineInkTopY(span: { left: number; right: number }): number | null {
+    const tops: number[] = [];
+    for (const [voiceKey, state] of this.#voiceRenderStates) {
+      for (const j of state.noteXPositions.keys()) {
+        const top = this.#inkTopUnderLabel(
+          voiceKey,
+          state,
+          j,
+          span,
+          true,
+          true
+        );
+        if (top !== null) {
+          tops.push(top);
+        }
+      }
+    }
+    const connectorTop = this.#connectorTopUnderLabel(span);
+    if (connectorTop !== null) {
+      tops.push(connectorTop);
+    }
+    return tops.length === 0 ? null : Math.min(...tops);
+  }
+
+  // Places each voice's passage lines (over every entry between their ends,
+  // level, clear of the ink under them), the arrows from one entry's signs to
+  // the next one's, and the sign trills to the end of their tie chains.
+  #layoutSignLines(): void {
+    this.#placedSignLines.clear();
+    this.#signInk.clear();
+    this.#ownSignLineRows.clear();
+    const inComposition = this.closest(MUSIC_COMPOSITION) !== null;
+    const continuations = this.#signLineContinuations;
+    const staffTopLineY = containerYOfStaffY(STAFF_TOP_LINE_Y);
+    const leftEdgeX = -this.describeEndX;
+    const rightEdgeX =
+      this.#notesAreaEndX + this.endWarningSpace.width + this.endBarlineReserve;
+    for (const [voiceKey, state] of this.#voiceRenderStates) {
+      const placed: PlacedSignLines = {
+        lines: [],
+        restated: [],
+        arrows: [],
+        trills: [],
+      };
+      const entering = continuations?.entering.get(voiceKey) ?? null;
+      const { spans, warnings } = signLineSpans(
+        state.elements.map((element, i) => {
+          const entry = this.#noteOrChordAt(state, i);
+          return {
+            signLine: entry?.signLine ?? null,
+            signed: this.#signBlocks.has(element),
+            rest: entry === null,
+          };
+        }),
+        {
+          openStart: entering !== null,
+          openEnd:
+            inComposition &&
+            (continuations === null || continuations.leaving.has(voiceKey)),
+        }
+      );
+      if (!inComposition) {
+        for (const { index, message } of warnings) {
+          this.#warnSign(state.elements[index], message);
+        }
+      }
+      for (const span of spans) {
+        const startElement =
+          span.start === null ? entering?.start : state.elements[span.start];
+        if (startElement === undefined) {
+          continue;
+        }
+        let x1: number;
+        let signY: number;
+        let restated: { sign: NoteSign; x: number; half: number } | null = null;
+        const startBlock =
+          span.start === null ? undefined : this.#signBlocks.get(startElement);
+        if (startBlock !== undefined) {
+          x1 = startBlock.top.right + SIGN_LINE_START_GAP_PX;
+          signY = startBlock.top.centerY;
+        } else {
+          const signs =
+            (startElement as NoteElementType | ChordElementType).sign ?? [];
+          const first = this.#nextNoteOrChordIndex(state, -1);
+          if (
+            entering?.restate === true &&
+            signs.length > 0 &&
+            first !== null
+          ) {
+            const sign = signs[signs.length - 1];
+            const x = this.#headCenterX(state, first);
+            const half = signWidthPx(sign) / 2;
+            restated = { sign, x, half };
+            x1 = x + half + SIGN_LINE_START_GAP_PX;
+            signY =
+              staffTopLineY - SIGN_STAFF_CLEARANCE_PX - signHeightPx(sign) / 2;
+          } else {
+            x1 = leftEdgeX;
+            signY = staffTopLineY - SIGN_STAFF_CLEARANCE_PX;
+          }
+        }
+        const x2 =
+          span.end === null
+            ? rightEdgeX
+            : (state.noteXPositions.get(span.end) ?? 0) +
+              this.#entryInkRight(state, span.end) +
+              SIGN_LINE_END_GAP_PX;
+        const inkTop = this.#signLineInkTopY({
+          left: restated === null ? x1 : restated.x - restated.half,
+          right: x2,
+        });
+        let y =
+          inkTop === null
+            ? signY
+            : Math.min(
+                signY,
+                inkTop - SIGN_GAP_PX - (restated === null ? 0 : restated.half)
+              );
+        if (span.start === null || span.end === null) {
+          this.#ownSignLineRows.set(startElement, y);
+          const shared = continuations?.rows.get(startElement);
+          if (shared !== undefined) {
+            y = Math.min(y, shared);
+          }
+        }
+        placed.lines.push({ x1, x2, y, hook: span.hook });
+        if (restated !== null) {
+          placed.restated.push({ sign: restated.sign, x: restated.x, y });
+        }
+      }
+      state.elements.forEach((element, i) => {
+        const entry = this.#noteOrChordAt(state, i);
+        if (entry === null || !entry.signArrow) {
+          return;
+        }
+        const next = this.#nextNoteOrChordIndex(state, i);
+        if (next === null) {
+          if (!inComposition) {
+            this.#warnSign(
+              element,
+              'sign-arrow leads to no next note; drawing no arrow'
+            );
+          }
+          return;
+        }
+        if (!this.#signBlocks.has(state.elements[next])) {
+          this.#warnSign(
+            element,
+            'sign-arrow leads to a note with no sign; drawing no arrow'
+          );
+          return;
+        }
+        const arrow = signArrowSegments(
+          this.#signBoxOf(state, i),
+          this.#signBoxOf(state, next)
+        );
+        if (arrow === null) {
+          this.#warnSign(
+            element,
+            'no room for the sign arrow; drawing no arrow'
+          );
+          return;
+        }
+        placed.arrows.push(arrow);
+      });
+      state.elements.forEach((element, i) => {
+        const block = this.#signBlocks.get(element);
+        if (
+          block === undefined ||
+          this.#noteOrChordAt(state, i)?.drawnSignTrill !== true
+        ) {
+          return;
+        }
+        let last = i;
+        while (
+          last + 1 < state.elements.length &&
+          tiesOn(this.#noteOrChordAt(state, last)?.tie) &&
+          this.#noteOrChordAt(state, last + 1) !== null
+        ) {
+          last++;
+        }
+        const leaves =
+          last === state.elements.length - 1 &&
+          tiesOn(this.#noteOrChordAt(state, last)?.tie);
+        const x1 = block.right + SIGN_TRILL_GAP_PX;
+        const x2 =
+          leaves && inComposition
+            ? rightEdgeX
+            : this.#phonemeSpanEndX(voiceKey, state, last);
+        if (x2 > x1) {
+          placed.trills.push({ x1, x2, y: block.middleY });
+        }
+      });
+      this.#placedSignLines.set(voiceKey, placed);
+      this.#signInk.set(voiceKey, [
+        ...placed.lines.map(({ x1, x2, y }) => ({
+          left: x1,
+          right: x2,
+          top: y,
+        })),
+        ...placed.restated.map(({ sign, x, y }) => ({
+          left: x - signWidthPx(sign) / 2,
+          right: x + signWidthPx(sign) / 2,
+          top: y - signHeightPx(sign) / 2,
+        })),
+        ...placed.arrows.map(({ x1, x2, y }) => ({
+          left: x1,
+          right: x2,
+          top: y - SIGN_ARROW_HEAD_WIDTH_PX / 2,
+        })),
+        ...placed.trills.map(({ x1, x2, y }) => ({
+          left: x1,
+          right: x2,
+          top: y - TRILL_WAVE_HEIGHT_PX / 2,
+        })),
+      ]);
+    }
+  }
+
+  // Topmost Y (container) of the passage lines, arrows and sign trills over
+  // `span` (any voice's, or `voiceKey`'s only); null with none.
+  #signInkTopOver(
+    span: { left: number; right: number } | null,
+    voiceKey: VoiceKey | null = null
+  ): number | null {
+    const tops = [...this.#signInk]
+      .filter(([key]) => voiceKey === null || key === voiceKey)
+      .flatMap(([, rects]) => rects)
+      .filter(
+        (rect) =>
+          span === null || (rect.left <= span.right && rect.right >= span.left)
+      )
+      .map((rect) => rect.top);
+    return tops.length === 0 ? null : Math.min(...tops);
+  }
+
+  #renderSignLines(remainingWidth: number): void {
+    for (const voiceKey of this.#voiceRenderStates.keys()) {
+      const container = this.#containerFor(
+        this.#signLineContainers,
+        voiceKey,
+        'sign-lines-container'
+      );
+      this.#sizeVoiceContainer(container, remainingWidth);
+      container.innerHTML = '';
+      const placed = this.#placedSignLines.get(voiceKey);
+      if (placed === undefined) {
+        continue;
+      }
+      for (const { x1, x2, y, hook } of placed.lines) {
+        container.appendChild(createSignLineSvg(x1, x2, y, hook));
+      }
+      for (const { sign, x, y } of placed.restated) {
+        container.appendChild(createSignGlyph(sign, x, y));
+      }
+      for (const { x1, x2, y, head } of placed.arrows) {
+        container.appendChild(createSignArrowSvg(x1, x2, y, head));
+      }
+      for (const { x1, x2, y } of placed.trills) {
+        const trill = createSignTrillSvg(x1, x2, y);
+        if (trill !== null) {
+          container.appendChild(trill);
+        }
+      }
+    }
+  }
+
+  /**
+   * Where an arrow meets an entry's signs, and the middle of its signs a
+   * sign trill runs at (client px). Null for an entry not drawn here.
+   */
+  signBoxes(element: Element): { box: SignBox; middleY: number } | null {
+    for (const [voiceKey, state] of this.#voiceRenderStates) {
+      const i = state.elements.indexOf(element as NoteChordOrRestElementType);
+      if (i < 0 || this.#noteOrChordAt(state, i) === null) {
+        continue;
+      }
+      const matrix = this.#signLineContainers
+        .get(voiceKey)
+        ?.getScreenCTM?.() ?? { a: 1, d: 1, e: 0, f: 0 };
+      const box = this.#signBoxOf(state, i);
+      const block = this.#signBlocks.get(element);
+      const toClientX = (x: number) => matrix.a * x + matrix.e;
+      const toClientY = (y: number) => matrix.d * y + matrix.f;
+      return {
+        box: {
+          left: toClientX(box.left),
+          right: toClientX(box.right),
+          y: toClientY(box.y),
+          signed: box.signed,
+        },
+        middleY: toClientY(block?.middleY ?? box.y),
+      };
+    }
+    return null;
+  }
+
+  /**
+   * The height each passage line crossing this bar's barlines needs here
+   * (local px), by its start entry, before any shared with other bars.
+   */
+  ownSignLineRows(): ReadonlyMap<Element, number> {
+    return this.#ownSignLineRows;
+  }
+
+  /**
+   * Set by the ancestor <music-composition> for passage lines over a
+   * barline. Compared by content.
+   */
+  get signLineContinuations(): SignLineContinuations | null {
+    return this.#signLineContinuations;
+  }
+
+  set signLineContinuations(value: SignLineContinuations | null) {
+    const current = this.#signLineContinuations;
+    const near = (a: number | undefined, b: number | undefined) =>
+      a !== undefined && b !== undefined && Math.abs(a - b) < 0.5;
+    if (
+      current !== null &&
+      value !== null &&
+      current.entering.size === value.entering.size &&
+      [...value.entering].every(([key, entering]) => {
+        const other = current.entering.get(key);
+        return (
+          other !== undefined &&
+          other.start === entering.start &&
+          other.restate === entering.restate
+        );
+      }) &&
+      current.leaving.size === value.leaving.size &&
+      [...value.leaving].every((key) => current.leaving.has(key)) &&
+      current.rows.size === value.rows.size &&
+      [...value.rows].every(([start, y]) => near(current.rows.get(start), y))
+    ) {
+      return;
+    }
+    this.#signLineContinuations = value;
+    this.#renderNotes();
   }
 
   // Entry i's articulation, split around its marks; null for a rest.
@@ -8770,6 +9293,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         lift = Math.max(lift, TRILL_ABOVE_STAFF_BOTTOM_Y - requiredY);
       }
     }
+    const signInkTop = this.#signInkTopOver({ left: startX, right: endX });
+    if (signInkTop !== null) {
+      lift = Math.max(
+        lift,
+        TRILL_ABOVE_STAFF_BOTTOM_Y - (signInkTop - TRILL_ABOVE_STAFF_GAP_PX)
+      );
+    }
     // Signs under the line, in any voice.
     for (const state of this.#voiceRenderStates.values()) {
       for (const [i, x] of state.noteXPositions) {
@@ -9345,9 +9875,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       }
     }
 
-    const marksTop = this.#markReachY(state, true);
-    if (marksTop !== null && marksTop < 0) {
-      budget = Math.max(budget, Math.ceil(-marksTop) + 2);
+    for (const top of [
+      this.#markReachY(state, true),
+      this.#signInkTopOver(null, voiceKey),
+    ]) {
+      if (top !== null && top < 0) {
+        budget = Math.max(budget, Math.ceil(-top) + 2);
+      }
     }
 
     const breathMarkTop = this.#breathMarkTopY(voiceKey, state);

@@ -2148,6 +2148,39 @@ export const SIGN_STAFF_CLEARANCE_PX = STAFF_LINE_SPACING * 0.5;
 /** Signs of neighbouring notes closer in height than this (px) line up level. = 0.5 × STAFF_LINE_SPACING */
 export const SIGN_LEVEL_TOLERANCE_PX = STAFF_LINE_SPACING * 0.5;
 
+// ─── Hand-position signs ────────────────────────────────────────────────────
+
+/** Gap (px) from a sign to the passage line after it. = 0.5 × STAFF_LINE_SPACING */
+export const SIGN_LINE_START_GAP_PX = STAFF_LINE_SPACING * 0.5;
+
+/** Gap (px) from the last held entry's ink to the line's end hook. = 0.3 × STAFF_LINE_SPACING */
+export const SIGN_LINE_END_GAP_PX = STAFF_LINE_SPACING * 0.3;
+
+/** Length (px) of the hook down at a passage line's end. = 0.5 × STAFF_LINE_SPACING */
+export const SIGN_LINE_HOOK_PX = STAFF_LINE_SPACING * 0.5;
+
+/** How far (px) a standalone note's passage line, arrow or sign trill runs past it. = 2 × STAFF_LINE_SPACING */
+export const SIGN_STANDALONE_RUN_PX = STAFF_LINE_SPACING * 2;
+
+/** Gap (px) between a sign arrow and the signs it joins. = 0.4 × STAFF_LINE_SPACING */
+export const SIGN_ARROW_GAP_PX = STAFF_LINE_SPACING * 0.4;
+
+/** A sign arrow's narrow filled head: its length and its width (px). = 0.6 × / 0.3 × STAFF_LINE_SPACING */
+export const SIGN_ARROW_HEAD_LENGTH_PX = STAFF_LINE_SPACING * 0.6;
+export const SIGN_ARROW_HEAD_WIDTH_PX = STAFF_LINE_SPACING * 0.3;
+
+/** Shortest sign arrow (px) drawn with a head; shorter, it is a plain line. = 2 × SIGN_ARROW_HEAD_LENGTH_PX */
+export const SIGN_ARROW_HEADED_MIN_PX = SIGN_ARROW_HEAD_LENGTH_PX * 2;
+
+/** Shortest sign arrow (px) drawn at all. = SIGN_ARROW_HEAD_LENGTH_PX */
+export const SIGN_ARROW_MIN_PX = SIGN_ARROW_HEAD_LENGTH_PX;
+
+/** Gap (px) between signs side by side. = 0.2 × STAFF_LINE_SPACING */
+export const SIGN_ROW_GAP_PX = STAFF_LINE_SPACING * 0.2;
+
+/** Gap (px) from a note's signs to its sign trill. = 0.5 × STAFF_LINE_SPACING */
+export const SIGN_TRILL_GAP_PX = STAFF_LINE_SPACING * 0.5;
+
 // ─── Fingering ──────────────────────────────────────────────────────────────
 
 /** Diameter (px) of a fingering diagram's key. = 0.7 × STAFF_LINE_SPACING */

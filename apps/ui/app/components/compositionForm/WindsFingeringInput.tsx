@@ -22,6 +22,7 @@ const SIGN_LABELS: Record<NoteSign, string> = {
   half: '◑ half',
   plus: '+ plus (key slap, stopped)',
   cross: '× cross',
+  'circle-plus': '⊕ circle-plus (half-stopped)',
 };
 
 // The small signs above a note, and its fingering diagram and chart number.

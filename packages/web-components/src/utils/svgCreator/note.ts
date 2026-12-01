@@ -93,7 +93,7 @@ import {
 import { createAugmentationDotsSvg } from './augmentationDots';
 import { breathMarkWidthPx, createBreathMarkSvg } from './breathMarks';
 import { bendTargetWidthPx, createBendSvg } from './glissando';
-import { appendNoteMarks } from './markStack';
+import { appendNoteMarks, type StandaloneSignExtras } from './markStack';
 import {
   createNoteheadGlyphPath,
   placeNoteheadGlyph,
@@ -253,6 +253,8 @@ export type NoteProps = {
   // The staff's placement of the marks; null stacks them beside the note's
   // own ink.
   markPlacement?: MarkPlacement | null;
+  // Drawn from the signs only standalone; a staff draws its own.
+  signExtras?: StandaloneSignExtras | null;
   // Tuplet numeral beyond the stem's end (or the strokes on a stemless head).
   tremoloTuplet?: number | null;
   // Times the articulation's length mark repeats across a row.
@@ -332,6 +334,7 @@ export const createNoteSvg = ({
   stemMark = null,
   marks = null,
   markPlacement = null,
+  signExtras = null,
   tremoloTuplet = null,
   articulationRepeatCount = 1,
   tremoloLabel = null,
@@ -682,7 +685,8 @@ export const createNoteSvg = ({
         scale,
         unitPx: NOTE_SCALE,
         fermataBottomY: toLocal(markPlacement?.fermataBottomY),
-      }
+      },
+      signExtras
     );
     inkTopY = Math.min(inkTopY, reach.topY ?? inkTopY);
     inkBottomY = Math.max(inkBottomY, reach.bottomY ?? inkBottomY);

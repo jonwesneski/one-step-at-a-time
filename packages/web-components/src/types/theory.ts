@@ -486,9 +486,27 @@ export type StemMark = 'cross' | 'multiphonic';
  * A sign above a note, by shape: `circle` ○ (a harmonic, two for a double
  * harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑, its
  * right half filled (between the two), `plus` + (a key slap or clapped key; horn stopped),
- * `cross` × (a key slap).
+ * `cross` × (a key slap), `circle-plus` ⊕ (horn half-stopped).
  */
-export type NoteSign = 'circle' | 'filled' | 'half' | 'plus' | 'cross';
+export type NoteSign =
+  | 'circle'
+  | 'filled'
+  | 'half'
+  | 'plus'
+  | 'cross'
+  | 'circle-plus';
+
+/**
+ * A line after a note's signs that holds them over a passage: `start` opens
+ * it, `end` on a later entry of the voice closes it with a hook.
+ */
+export type SignLine = 'start' | 'end';
+
+/**
+ * A note's signs stacked outward from the note (`vertical`), or side by side
+ * in one row, read left to right (`horizontal`, a sudden change).
+ */
+export type SignDirection = 'vertical' | 'horizontal';
 
 /** A key or hole in a fingering diagram: written `o`, `x` and `h`. */
 export type FingeringKey = 'open' | 'closed' | 'half';

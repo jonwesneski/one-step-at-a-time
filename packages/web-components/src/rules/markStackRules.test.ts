@@ -1,6 +1,9 @@
 import {
   CURVE_MID_THICKNESS_PX,
+  SIGN_CIRCLE_DIAMETER_PX,
+  SIGN_CROSS_SIZE_PX,
   SIGN_GAP_PX,
+  SIGN_ROW_GAP_PX,
   SIGN_STAFF_CLEARANCE_PX,
 } from '../utils/notationDimensions';
 import { fingeringRefSizePx } from './fingeringRules';
@@ -13,6 +16,7 @@ import {
   levelStackRows,
   marksWidthPx,
   resolveNoteMarks,
+  signBlock,
   splitArticulationForSigns,
   stackCenterOffsets,
   stackHeightPx,
@@ -119,7 +123,60 @@ describe('belowStackTopY', () => {
   });
 });
 
+describe('signs side by side', () => {
+  const row = resolveNoteMarks({
+    sign: ['circle', 'plus'],
+    signDirection: 'horizontal',
+    fingering: null,
+    fingeringDirection: 'vertical',
+    fingeringPlacement: 'above',
+    fingeringRef: null,
+  })!;
+  const rowWidth =
+    SIGN_CIRCLE_DIAMETER_PX + SIGN_ROW_GAP_PX + SIGN_CROSS_SIZE_PX;
+
+  it('take one item of the stack, as tall as the tallest sign, and its width', () => {
+    expect(aboveMarkHeightsPx(row)).toEqual([SIGN_CROSS_SIZE_PX]);
+    expect(marksWidthPx(row)).toBeCloseTo(rowWidth);
+  });
+
+  it('sit on one middle, centred on the head, read left to right', () => {
+    const block = signBlock(row, 100, 50)!;
+    expect(block.left).toBeCloseTo(100 - rowWidth / 2);
+    expect(block.right).toBeCloseTo(100 + rowWidth / 2);
+    expect(block.bottom.left).toBeCloseTo(block.left);
+    expect(block.middleY).toBeCloseTo(50 - SIGN_CROSS_SIZE_PX / 2);
+    expect(block.centers.map(({ y }) => y)).toEqual([
+      block.middleY,
+      block.middleY,
+    ]);
+    expect(block.centers[0].x).toBeLessThan(block.centers[1].x);
+  });
+
+  it('stack upward otherwise: the bottom sign first, the top one last', () => {
+    const stacked = { ...row, signsHorizontal: false };
+    const block = signBlock(stacked, 100, 50)!;
+    expect(block.bottom).toEqual({
+      left: 100 - SIGN_CIRCLE_DIAMETER_PX / 2,
+      centerY: 50 - SIGN_CIRCLE_DIAMETER_PX / 2,
+    });
+    expect(block.top.centerY).toBeCloseTo(
+      50 - SIGN_CIRCLE_DIAMETER_PX - SIGN_GAP_PX - SIGN_CROSS_SIZE_PX / 2
+    );
+    expect(block.right).toBeCloseTo(100 + SIGN_CROSS_SIZE_PX / 2);
+    expect(signBlock({ ...stacked, signs: [] }, 100, 50)).toBeNull();
+  });
+});
+
 describe('levelStackRows', () => {
+  it('levels entries joined by a sign arrow whatever lies between', () => {
+    expect(levelStackRows([90, null, 60], true, [[0, 2]])).toEqual([
+      60,
+      null,
+      60,
+    ]);
+  });
+
   it('raises neighbours within the tolerance to the highest of them', () => {
     expect(levelStackRows([90, 93, 89], true)).toEqual([89, 89, 89]);
   });

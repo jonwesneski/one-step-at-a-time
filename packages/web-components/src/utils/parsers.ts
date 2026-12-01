@@ -30,6 +30,8 @@ import type {
   OctaveShiftAmount,
   QuarterTone,
   RestStaffSide,
+  SignDirection,
+  SignLine,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -80,6 +82,8 @@ import {
   OCTAVE_SHIFT_AMOUNTS,
   QUARTER_TONES,
   REST_STAFF_SIDES,
+  SIGN_DIRECTIONS,
+  SIGN_LINES,
   SLUR_STYLES,
   STAFF_GROUPS,
   STEM_DIRECTIONS,
@@ -495,6 +499,18 @@ export const parseFingeringDirection = (
 ): FingeringDirection | null =>
   value !== null && (FINGERING_DIRECTIONS as string[]).includes(value)
     ? (value as FingeringDirection)
+    : null;
+
+export const parseSignLine = (value: string | null): SignLine | null =>
+  value !== null && (SIGN_LINES as string[]).includes(value)
+    ? (value as SignLine)
+    : null;
+
+export const parseSignDirection = (
+  value: string | null
+): SignDirection | null =>
+  value !== null && (SIGN_DIRECTIONS as string[]).includes(value)
+    ? (value as SignDirection)
     : null;
 
 export const parseTextStyle = (value: string | null): TextStyle | null =>

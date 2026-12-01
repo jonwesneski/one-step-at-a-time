@@ -765,6 +765,42 @@
             },
             {
               "kind": "field",
+              "name": "signLine",
+              "type": {
+                "text": "SignLine | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signArrow",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signDirection",
+              "type": {
+                "text": "SignDirection"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signTrill",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSignTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
               "name": "fingering",
               "type": {
                 "text": "string | null"
@@ -1476,6 +1512,12 @@
               ]
             },
             {
+              "kind": "field",
+              "name": "#lastSignWarnings",
+              "privacy": "private",
+              "default": "new Set<string>()"
+            },
+            {
               "kind": "method",
               "name": "render",
               "privacy": "private",
@@ -2177,6 +2219,34 @@
                 "text": "string"
               },
               "description": "Vowels or phonemes to form while the chord sounds, below the stave in square brackets: `,` separates them (`i,u`), `>` (or `→`) joins them with an arrow (`oo>ah`), and a trailing `>` leads to the next note's first phoneme, over a barline too. The first stands under the head; with an arrow out they are spaced evenly toward the next phoneme, else the last ends with the chord's value."
+            },
+            {
+              "type": {
+                "text": "SignLine"
+              },
+              "description": "A passage line held after the chord's top sign (`start`) to a later entry's hook (`end`), as on `<music-note>`.",
+              "name": "sign-line"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "An arrow from the chord's signs to the next entry's, as on `<music-note>`.",
+              "name": "sign-arrow"
+            },
+            {
+              "type": {
+                "text": "SignDirection"
+              },
+              "description": "`vertical` (default) or `horizontal`, signs side by side, as on `<music-note>`.",
+              "name": "sign-direction"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A wavy line after the signs to the end of the tie chain, as on `<music-note>`.",
+              "name": "sign-trill"
             }
           ],
           "superclass": {
@@ -2695,6 +2765,128 @@
                   "text": "boolean"
                 }
               }
+            },
+            {
+              "kind": "method",
+              "name": "#trackVoices",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{\n      track: { staff: HTMLElement; rowIndex: number }[];\n      voice: VoiceNumber;\n      elements: NoteChordOrRestElementType[];\n      barOf: number[];\n    }[]"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signWarnings",
+              "privacy": "private",
+              "default": "new WeakMap<Element, string>()"
+            },
+            {
+              "kind": "method",
+              "name": "#warnSignOnce",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "Element"
+                  }
+                },
+                {
+                  "name": "message",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#updateSignLineContinuations",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#rowNotesLeftOf",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "staff",
+                  "type": {
+                    "text": "Element"
+                  }
+                },
+                {
+                  "name": "rootRect",
+                  "type": {
+                    "text": "DOMRect"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#drawSignArrows",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "overlay",
+                  "type": {
+                    "text": "SVGSVGElement"
+                  }
+                },
+                {
+                  "name": "rootRect",
+                  "type": {
+                    "text": "DOMRect"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#drawSignTrillContinuations",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "overlay",
+                  "type": {
+                    "text": "SVGSVGElement"
+                  }
+                },
+                {
+                  "name": "rootRect",
+                  "type": {
+                    "text": "DOMRect"
+                  }
+                }
+              ]
             },
             {
               "kind": "method",
@@ -4101,6 +4293,62 @@
             },
             {
               "kind": "field",
+              "name": "signLine",
+              "type": {
+                "text": "SignLine | null"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signArrow",
+              "type": {
+                "text": "boolean"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signDirection",
+              "type": {
+                "text": "SignDirection"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSignTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "fingering",
               "type": {
                 "text": "string | null"
@@ -5152,6 +5400,16 @@
               }
             },
             {
+              "kind": "field",
+              "name": "#lastSignWarnings",
+              "privacy": "private",
+              "default": "new Set<string>()",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
               "kind": "method",
               "name": "render",
               "privacy": "private",
@@ -6196,6 +6454,50 @@
                 "name": "ChordElement",
                 "module": "src/chord/chord.ts"
               }
+            },
+            {
+              "type": {
+                "text": "SignLine"
+              },
+              "description": "A passage line held after the chord's top sign (`start`) to a later entry's hook (`end`), as on `<music-note>`.",
+              "name": "sign-line",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "An arrow from the chord's signs to the next entry's, as on `<music-note>`.",
+              "name": "sign-arrow",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SignDirection"
+              },
+              "description": "`vertical` (default) or `horizontal`, signs side by side, as on `<music-note>`.",
+              "name": "sign-direction",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A wavy line after the signs to the end of the tie chain, as on `<music-note>`.",
+              "name": "sign-trill",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
             }
           ],
           "superclass": {
@@ -7062,6 +7364,62 @@
               "type": {
                 "text": "NoteSign[] | null"
               },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signLine",
+              "type": {
+                "text": "SignLine | null"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signArrow",
+              "type": {
+                "text": "boolean"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signDirection",
+              "type": {
+                "text": "SignDirection"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSignTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "readonly": true,
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -9138,6 +9496,50 @@
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
               }
+            },
+            {
+              "type": {
+                "text": "SignLine"
+              },
+              "description": "`start` (on a note with signs) holds its top sign over a passage with a line after it; `end` on a later note of the voice closes the line with a hook, over barlines and system breaks too (the sign is drawn again on a new system). A line with no end stops on the last note, with a warning.",
+              "name": "sign-line",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "An arrow from this note's signs (or from over its head, with none) to the next note's signs in the voice, past rests: a gradual change of hand position. A next note without signs draws no arrow, with a warning.",
+              "name": "sign-arrow",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SignDirection"
+              },
+              "description": "`vertical` (default) stacks the signs upward; `horizontal` sets them side by side in list order (`circle,plus` draws ○+, a sudden change), and the note keeps room for the row's width.",
+              "name": "sign-direction",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A wavy line after the signs to the end of the note's tie chain: a trill between the hand positions they show. Needs a sign; with `trill` only the trill is drawn.",
+              "name": "sign-trill",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
             }
           ],
           "superclass": {
@@ -11141,6 +11543,42 @@
             },
             {
               "kind": "field",
+              "name": "signLine",
+              "type": {
+                "text": "SignLine | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signArrow",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signDirection",
+              "type": {
+                "text": "SignDirection"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signTrill",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSignTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
               "name": "fingering",
               "type": {
                 "text": "string | null"
@@ -12416,7 +12854,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Comma-separated signs above the note, stacked upward in that order: `circle` ○ (a harmonic, two for a double harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑ (between them), `plus` + (a key slap or clapped key; horn stopped), `cross` × (a key slap). Always above, outside an articulation there (`articulation=\"tenuto\" sign=\"plus\"` draws ±), clear of the stave; the signs of neighbouring notes line up level. Unknown entries are dropped with a warning; on a chord's own note it is ignored (set it on the chord). The property is a `NoteSign[]`."
+              "description": "Comma-separated signs above the note, stacked upward in that order: `circle` ○ (a harmonic, two for a double harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑ (between them), `plus` + (a key slap or clapped key; horn stopped), `cross` × (a key slap), `circle-plus` ⊕ (horn half-stopped). Always above, outside an articulation there (`articulation=\"tenuto\" sign=\"plus\"` draws ±), clear of the stave; the signs of neighbouring notes line up level. Unknown entries are dropped with a warning; on a chord's own note it is ignored (set it on the chord). The property is a `NoteSign[]`."
             },
             {
               "name": "fingering",
@@ -12522,6 +12960,34 @@
                 "text": "string"
               },
               "description": "Vowels or phonemes to form while the note sounds, below the stave in square brackets: `,` separates them (`i,u`), `>` (or `→`) joins them with an arrow (`oo>ah`), and a trailing `>` leads to the next note's first phoneme, over a barline too. The first stands under the head; with an arrow out they are spaced evenly toward the next phoneme, else the last ends with the note's value."
+            },
+            {
+              "type": {
+                "text": "SignLine"
+              },
+              "description": "`start` (on a note with signs) holds its top sign over a passage with a line after it; `end` on a later note of the voice closes the line with a hook, over barlines and system breaks too (the sign is drawn again on a new system). A line with no end stops on the last note, with a warning.",
+              "name": "sign-line"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "An arrow from this note's signs (or from over its head, with none) to the next note's signs in the voice, past rests: a gradual change of hand position. A next note without signs draws no arrow, with a warning.",
+              "name": "sign-arrow"
+            },
+            {
+              "type": {
+                "text": "SignDirection"
+              },
+              "description": "`vertical` (default) stacks the signs upward; `horizontal` sets them side by side in list order (`circle,plus` draws ○+, a sudden change), and the note keeps room for the row's width.",
+              "name": "sign-direction"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A wavy line after the signs to the end of the note's tie chain: a trill between the hand positions they show. Needs a sign; with `trill` only the trill is drawn.",
+              "name": "sign-trill"
             }
           ],
           "superclass": {
@@ -13599,6 +14065,82 @@
                 "text": "Map<VoiceKey, SVGSVGElement>"
               },
               "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signLineContainers",
+              "privacy": "private",
+              "type": {
+                "text": "Map<VoiceKey, SVGSVGElement>"
+              },
+              "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signBlocks",
+              "privacy": "private",
+              "default": "new Map<Element, SignBlock>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#placedSignLines",
+              "privacy": "private",
+              "default": "new Map<VoiceKey, PlacedSignLines>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signInk",
+              "privacy": "private",
+              "default": "new Map<VoiceKey, InkRect[]>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#ownSignLineRows",
+              "privacy": "private",
+              "default": "new Map<Element, number>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signLineContinuations",
+              "privacy": "private",
+              "type": {
+                "text": "SignLineContinuations | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signWarnings",
+              "privacy": "private",
+              "default": "new WeakMap<Element, string>()",
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -17248,6 +17790,10 @@
                 {
                   "name": "above",
                   "default": "true"
+                },
+                {
+                  "name": "tupletsOnly",
+                  "default": "false"
                 }
               ],
               "inheritedFrom": {
@@ -18118,6 +18664,10 @@
                   "type": {
                     "text": "number"
                   }
+                },
+                {
+                  "name": "tupletsOnly",
+                  "default": "false"
                 }
               ],
               "inheritedFrom": {
@@ -18134,6 +18684,303 @@
                   "text": "void"
                 }
               },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#noteOrChordAt",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "NoteElementType | ChordElementType | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#nextNoteOrChordIndex",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signArrowPairs",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "[number, number][]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signBoxOf",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "SignBox"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#warnSign",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "Element"
+                  }
+                },
+                {
+                  "name": "message",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signArrowReserve",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signLineInkTopY",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "span",
+                  "type": {
+                    "text": "{ left: number; right: number }"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#layoutSignLines",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signInkTopOver",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "span",
+                  "type": {
+                    "text": "{ left: number; right: number } | null"
+                  }
+                },
+                {
+                  "name": "voiceKey",
+                  "default": "null",
+                  "type": {
+                    "text": "VoiceKey | null"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#renderSignLines",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "remainingWidth",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "signBoxes",
+              "return": {
+                "type": {
+                  "text": "{ box: SignBox; middleY: number } | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "Element"
+                  }
+                }
+              ],
+              "description": "Where an arrow meets an entry's signs, and the middle of its signs a\nsign trill runs at (client px). Null for an entry not drawn here.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "ownSignLineRows",
+              "return": {
+                "type": {
+                  "text": "ReadonlyMap<Element, number>"
+                }
+              },
+              "description": "The height each passage line crossing this bar's barlines needs here\n(local px), by its start entry, before any shared with other bars.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signLineContinuations",
+              "type": {
+                "text": "SignLineContinuations | null"
+              },
+              "description": "Set by the ancestor <music-composition> for passage lines over a\nbarline. Compared by content.",
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -23692,6 +24539,82 @@
             },
             {
               "kind": "field",
+              "name": "#signLineContainers",
+              "privacy": "private",
+              "type": {
+                "text": "Map<VoiceKey, SVGSVGElement>"
+              },
+              "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signBlocks",
+              "privacy": "private",
+              "default": "new Map<Element, SignBlock>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#placedSignLines",
+              "privacy": "private",
+              "default": "new Map<VoiceKey, PlacedSignLines>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signInk",
+              "privacy": "private",
+              "default": "new Map<VoiceKey, InkRect[]>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#ownSignLineRows",
+              "privacy": "private",
+              "default": "new Map<Element, number>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signLineContinuations",
+              "privacy": "private",
+              "type": {
+                "text": "SignLineContinuations | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signWarnings",
+              "privacy": "private",
+              "default": "new WeakMap<Element, string>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "#placedPhonemes",
               "privacy": "private",
               "default": "new Map<VoiceKey, VoicePhonemes>()",
@@ -27289,6 +28212,10 @@
                 {
                   "name": "above",
                   "default": "true"
+                },
+                {
+                  "name": "tupletsOnly",
+                  "default": "false"
                 }
               ],
               "inheritedFrom": {
@@ -28159,6 +29086,10 @@
                   "type": {
                     "text": "number"
                   }
+                },
+                {
+                  "name": "tupletsOnly",
+                  "default": "false"
                 }
               ],
               "inheritedFrom": {
@@ -28175,6 +29106,303 @@
                   "text": "void"
                 }
               },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#noteOrChordAt",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "NoteElementType | ChordElementType | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#nextNoteOrChordIndex",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signArrowPairs",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "[number, number][]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signBoxOf",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "SignBox"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#warnSign",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "Element"
+                  }
+                },
+                {
+                  "name": "message",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signArrowReserve",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signLineInkTopY",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "span",
+                  "type": {
+                    "text": "{ left: number; right: number }"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#layoutSignLines",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signInkTopOver",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "span",
+                  "type": {
+                    "text": "{ left: number; right: number } | null"
+                  }
+                },
+                {
+                  "name": "voiceKey",
+                  "default": "null",
+                  "type": {
+                    "text": "VoiceKey | null"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#renderSignLines",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "remainingWidth",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "signBoxes",
+              "return": {
+                "type": {
+                  "text": "{ box: SignBox; middleY: number } | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "Element"
+                  }
+                }
+              ],
+              "description": "Where an arrow meets an entry's signs, and the middle of its signs a\nsign trill runs at (client px). Null for an entry not drawn here.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "ownSignLineRows",
+              "return": {
+                "type": {
+                  "text": "ReadonlyMap<Element, number>"
+                }
+              },
+              "description": "The height each passage line crossing this bar's barlines needs here\n(local px), by its start entry, before any shared with other bars.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signLineContinuations",
+              "type": {
+                "text": "SignLineContinuations | null"
+              },
+              "description": "Set by the ancestor <music-composition> for passage lines over a\nbarline. Compared by content.",
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"

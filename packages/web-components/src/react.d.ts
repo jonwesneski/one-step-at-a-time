@@ -45,6 +45,8 @@ import type {
   PercussionInstrument,
   QuarterTone,
   RestStaffSide,
+  SignDirection,
+  SignLine,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -105,6 +107,10 @@ type DrumNotationProps = {
   'stem-mark'?: StemMark;
   // Comma-separated NoteSign list, nearest the note first.
   sign?: string;
+  'sign-line'?: SignLine;
+  'sign-arrow'?: boolean;
+  'sign-direction'?: SignDirection;
+  'sign-trill'?: boolean;
   // Keys `o` / `x` / `h`, comma-separated, `|` between groups.
   fingering?: string;
   'fingering-direction'?: FingeringDirection;
@@ -263,6 +269,10 @@ declare module 'react' {
         'accidental-reminder'?: boolean | AccidentalReminder;
         'stem-mark'?: StemMark;
         sign?: string;
+        'sign-line'?: SignLine;
+        'sign-arrow'?: boolean;
+        'sign-direction'?: SignDirection;
+        'sign-trill'?: boolean;
         fingering?: string;
         'fingering-direction'?: FingeringDirection;
         'fingering-placement'?: TextPlacement;
@@ -359,6 +369,10 @@ declare module 'react' {
         'accidental-reminder'?: boolean | AccidentalReminder;
         'stem-mark'?: StemMark;
         sign?: string;
+        'sign-line'?: SignLine;
+        'sign-arrow'?: boolean;
+        'sign-direction'?: SignDirection;
+        'sign-trill'?: boolean;
         fingering?: string;
         'fingering-direction'?: FingeringDirection;
         'fingering-placement'?: TextPlacement;

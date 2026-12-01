@@ -3,6 +3,7 @@ import type {
   ArticulationType,
   FingeringDirection,
   NoteSign,
+  SignDirection,
   StressType,
   TextPlacement,
 } from '../types/theory';
@@ -19,7 +20,7 @@ import {
   parseFingeringRef,
   type FingeringLayout,
 } from './fingeringRules';
-import { signHeightPx } from './signRules';
+import { horizontalSignLayout, signHeightPx, signWidthPx } from './signRules';
 
 // The marks a note stacks outside its ink, away from the stave: its signs,
 // a fingering diagram and a fingering reference. Each item is a height; a gap
@@ -46,6 +47,8 @@ export const stackHeightPx = (heights: readonly number[]): number =>
 /** What a note stacks outside its ink. */
 export type NoteMarks = {
   signs: readonly NoteSign[];
+  /** The signs side by side in one row (`sign-direction="horizontal"`). */
+  signsHorizontal: boolean;
   fingering: FingeringLayout | null;
   fingeringBelow: boolean;
   fingeringRef: string | null;
@@ -54,6 +57,7 @@ export type NoteMarks = {
 /** A note's marks from its attributes, or null with none. */
 export function resolveNoteMarks(input: {
   sign: readonly NoteSign[] | null;
+  signDirection?: SignDirection;
   fingering: string | null;
   fingeringDirection: FingeringDirection;
   fingeringPlacement: TextPlacement;
@@ -66,10 +70,77 @@ export function resolveNoteMarks(input: {
   }
   return {
     signs: input.sign ?? [],
+    signsHorizontal: input.signDirection === 'horizontal',
     fingering:
       keys === null ? null : fingeringLayout(keys, input.fingeringDirection),
     fingeringBelow: input.fingeringPlacement === 'below',
     fingeringRef,
+  };
+}
+
+/** Heights (px) of a note's signs as stack items: one row when side by side. */
+export const signItemHeightsPx = (marks: NoteMarks): number[] =>
+  marks.signs.length === 0
+    ? []
+    : marks.signsHorizontal
+    ? [Math.max(...marks.signs.map(signHeightPx))]
+    : marks.signs.map(signHeightPx);
+
+/**
+ * Where a note's signs sit, given its stack's inner edge (`bottomY`) and the
+ * head's centre: the whole block's edges, the bottom sign (the first in a
+ * row) and the top one (the last), and the block's middle. Null without
+ * signs.
+ */
+export type SignBlock = {
+  left: number;
+  right: number;
+  bottom: { left: number; centerY: number };
+  top: { right: number; centerY: number };
+  middleY: number;
+  /** Each sign's centre, in list order. */
+  centers: { x: number; y: number }[];
+};
+
+export function signBlock(
+  marks: NoteMarks,
+  centerX: number,
+  bottomY: number
+): SignBlock | null {
+  const { signs } = marks;
+  if (signs.length === 0) {
+    return null;
+  }
+  if (marks.signsHorizontal) {
+    const { width, centersX } = horizontalSignLayout(signs);
+    const centerY = bottomY - signItemHeightsPx(marks)[0] / 2;
+    const left = centerX - width / 2;
+    const right = centerX + width / 2;
+    return {
+      left,
+      right,
+      bottom: { left, centerY },
+      top: { right, centerY },
+      middleY: centerY,
+      centers: centersX.map((x) => ({ x: centerX + x, y: centerY })),
+    };
+  }
+  const heights = signs.map(signHeightPx);
+  const centers = stackCenterOffsets(heights).map((offset, k) => ({
+    x: centerX,
+    y: bottomY - offset,
+    half: signWidthPx(signs[k]) / 2,
+  }));
+  const half = Math.max(...centers.map((center) => center.half));
+  const first = centers[0];
+  const last = centers[centers.length - 1];
+  return {
+    left: centerX - half,
+    right: centerX + half,
+    bottom: { left: centerX - first.half, centerY: first.y },
+    top: { right: centerX + last.half, centerY: last.y },
+    middleY: bottomY - stackHeightPx(heights) / 2,
+    centers: centers.map(({ x, y }) => ({ x, y })),
   };
 }
 
@@ -83,7 +154,7 @@ export function aboveMarkHeightsPx(
   outsideHeightPx = 0
 ): number[] {
   return [
-    ...marks.signs.map(signHeightPx),
+    ...signItemHeightsPx(marks),
     ...(outsideHeightPx > 0 ? [outsideHeightPx] : []),
     ...(marks.fingering === null || marks.fingeringBelow
       ? []
@@ -201,6 +272,7 @@ export const markPlacementEquals = (
 export const marksWidthPx = (marks: NoteMarks): number =>
   Math.max(
     0,
+    marks.signsHorizontal ? horizontalSignLayout(marks.signs).width : 0,
     marks.fingering?.width ?? 0,
     marks.fingeringRef === null
       ? 0
@@ -261,34 +333,55 @@ export const belowStackTopY = (input: {
 /**
  * Lines up the stacks of neighbouring notes: each run of consecutive entries
  * with a stack (null breaks a run) whose inner edges lie within
- * SIGN_LEVEL_TOLERANCE_PX of the next moves out to its outermost.
+ * SIGN_LEVEL_TOLERANCE_PX of the next moves out to its outermost. Each
+ * `links` pair (two entries joined by a sign arrow) is one row whatever lies
+ * between or however far apart they are.
  */
 export function levelStackRows(
   edges: readonly (number | null)[],
-  above: boolean
+  above: boolean,
+  links: readonly (readonly [number, number])[] = []
 ): (number | null)[] {
-  const levelled = [...edges];
-  let start = 0;
-  while (start < levelled.length) {
-    if (edges[start] === null) {
-      start++;
-      continue;
+  const group = edges.map((_, i) => i);
+  const find = (i: number): number => {
+    while (group[i] !== i) {
+      group[i] = group[group[i]];
+      i = group[i];
     }
-    let end = start;
-    while (
-      end + 1 < edges.length &&
-      edges[end + 1] !== null &&
-      Math.abs((edges[end + 1] as number) - (edges[end] as number)) <
-        SIGN_LEVEL_TOLERANCE_PX
-    ) {
-      end++;
+    return i;
+  };
+  const join = (a: number, b: number): void => {
+    group[find(a)] = find(b);
+  };
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const a = edges[i];
+    const b = edges[i + 1];
+    if (a !== null && b !== null && Math.abs(b - a) < SIGN_LEVEL_TOLERANCE_PX) {
+      join(i, i + 1);
     }
-    const run = edges.slice(start, end + 1) as number[];
-    const outermost = above ? Math.min(...run) : Math.max(...run);
-    for (let index = start; index <= end; index++) {
-      levelled[index] = outermost;
-    }
-    start = end + 1;
   }
-  return levelled;
+  for (const [a, b] of links) {
+    if (edges[a] != null && edges[b] != null) {
+      join(a, b);
+    }
+  }
+  const outermost = new Map<number, number>();
+  edges.forEach((edge, i) => {
+    if (edge === null) {
+      return;
+    }
+    const root = find(i);
+    const current = outermost.get(root);
+    outermost.set(
+      root,
+      current === undefined
+        ? edge
+        : above
+        ? Math.min(current, edge)
+        : Math.max(current, edge)
+    );
+  });
+  return edges.map((edge, i) =>
+    edge === null ? null : outermost.get(find(i)) ?? edge
+  );
 }

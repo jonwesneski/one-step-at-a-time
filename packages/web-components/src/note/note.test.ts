@@ -3672,6 +3672,124 @@ describe('signs', () => {
   });
 });
 
+describe('hand-position signs', () => {
+  it('round-trips sign-line, sign-arrow, sign-direction and sign-trill, with defaults', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    expect(note.signLine).toBeNull();
+    expect(note.signArrow).toBe(false);
+    expect(note.signDirection).toBe('vertical');
+    expect(note.signTrill).toBe(false);
+    note.signLine = 'start';
+    note.signArrow = true;
+    note.signDirection = 'horizontal';
+    note.signTrill = true;
+    expect(note.getAttribute('sign-line')).toBe('start');
+    expect(note.hasAttribute('sign-arrow')).toBe(true);
+    expect(note.getAttribute('sign-direction')).toBe('horizontal');
+    expect(note.hasAttribute('sign-trill')).toBe(true);
+    note.signLine = null;
+    note.signArrow = false;
+    note.removeAttribute('sign-direction');
+    note.signTrill = false;
+    expect(
+      ['sign-line', 'sign-arrow', 'sign-direction', 'sign-trill'].some((name) =>
+        note.hasAttribute(name)
+      )
+    ).toBe(false);
+  });
+
+  it('draws a half-stopped sign as a circle with a plus inside', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('sign', 'circle-plus');
+    document.body.appendChild(note);
+    const glyph = note.shadowRoot!.querySelector('.sign-circle-plus')!;
+    expect(glyph.querySelectorAll('circle')).toHaveLength(1);
+    expect(glyph.querySelectorAll('line')).toHaveLength(2);
+  });
+
+  it('draws side-by-side signs in one row, in list order', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('sign', 'circle,plus');
+    note.setAttribute('sign-direction', 'horizontal');
+    document.body.appendChild(note);
+    const circle = note.shadowRoot!.querySelector('.sign-circle circle')!;
+    const arm = note.shadowRoot!.querySelector('.sign-plus line')!;
+    expect(Number(arm.getAttribute('y1'))).toBeCloseTo(
+      Number(circle.getAttribute('cy'))
+    );
+    expect(Number(arm.getAttribute('x1'))).toBeGreaterThan(
+      Number(circle.getAttribute('cx'))
+    );
+  });
+
+  it('runs a line, an arrow or a sign trill out of its signs standalone', () => {
+    const make = (attributes: Record<string, string>) => {
+      const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+      note.setAttribute('sign', 'plus');
+      for (const [name, value] of Object.entries(attributes)) {
+        note.setAttribute(name, value);
+      }
+      document.body.appendChild(note);
+      return note.shadowRoot!;
+    };
+    const line = make({ 'sign-line': 'start' }).querySelector('.sign-line')!;
+    expect(line.getAttribute('d')).not.toContain('V');
+    expect(
+      make({ 'sign-arrow': '' }).querySelector('.sign-arrow path')
+    ).not.toBeNull();
+    expect(
+      make({ 'sign-trill': '' }).querySelector('.sign-trill')
+    ).not.toBeNull();
+    const ended = make({ 'sign-line': 'end' });
+    expect(ended.querySelector('.sign-line')).toBeNull();
+  });
+
+  it('warns about values, a sign trill it can’t draw and these on a chord’s note', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const messages = () => warn.mock.calls.map(([message]) => String(message));
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('sign-line', 'begin');
+    note.setAttribute('sign-direction', 'diagonal');
+    note.setAttribute('sign-trill', '');
+    document.body.appendChild(note);
+    expect(messages()).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('sign-line="begin"'),
+        expect.stringContaining('sign-direction="diagonal"'),
+        expect.stringContaining('sign-trill needs a sign'),
+      ])
+    );
+    note.setAttribute('sign', 'plus');
+    note.setAttribute('trill', '');
+    expect(messages()).toContainEqual(
+      expect.stringContaining('drawing only the trill')
+    );
+    expect(note.shadowRoot!.querySelector('.sign-trill')).toBeNull();
+    const chord = document.createElement(MUSIC_CHORD);
+    const tone = document.createElement(MUSIC_NOTE);
+    tone.setAttribute('note', 'C');
+    tone.setAttribute('sign-arrow', '');
+    chord.appendChild(tone);
+    document.body.appendChild(chord);
+    expect(messages()).toContainEqual(
+      expect.stringContaining("sign-arrow on a chord's note is ignored")
+    );
+    warn.mockRestore();
+  });
+
+  it.each(['sign-line', 'sign-arrow', 'sign-direction', 'sign-trill'])(
+    'asks the staff to lay out again when %s changes',
+    (name) => {
+      const staff = makeStaff();
+      const note = renderNote(staff, 'G', 4);
+      const handler = jest.fn();
+      note.addEventListener(NOTE_EVENTS.NOTE_Y_CHANGE, handler);
+      note.setAttribute(name, name === 'sign-line' ? 'start' : 'horizontal');
+      expect(handler).toHaveBeenCalled();
+    }
+  );
+});
+
 describe('fingering', () => {
   it('round-trips its attributes, with defaults', () => {
     const note = document.createElement(MUSIC_NOTE) as NoteElementType;

@@ -885,6 +885,118 @@ describe(`${MUSIC_COMPOSITION} swells over a barline`, () => {
   });
 });
 
+describe(`${MUSIC_COMPOSITION} hand-position signs over a barline`, () => {
+  const note = (attributes: Record<string, string> = {}): Element => {
+    const element = document.createElement(MUSIC_NOTE);
+    element.setAttribute('note', 'E');
+    element.setAttribute('octave', '5');
+    element.setAttribute('duration', 'whole');
+    for (const [attribute, value] of Object.entries(attributes)) {
+      element.setAttribute(attribute, value);
+    }
+    return element;
+  };
+  // jsdom lays nothing out, so each measure reports the row it sits on.
+  const placeOnRows = (staves: any[], rows: number[]) => {
+    staves.forEach((staff, index) => {
+      staff.parentElement.getBoundingClientRect = () =>
+        ({ top: rows[index] * 100 } as DOMRect);
+    });
+  };
+  const signLines = (staff: any) =>
+    Array.from(
+      staff.shadowRoot.querySelectorAll('.sign-lines-container .sign-line')
+    ).map((line: any) => line.getAttribute('d') as string);
+
+  it('carries a passage line over the barline at one height, hooked only at its end', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const start = note({ sign: 'plus', 'sign-line': 'start' });
+    const first = addMeasure(composition, {}, () => [start]);
+    const second = addMeasure(composition, {}, () => [
+      note({ 'sign-line': 'end' }),
+    ]);
+    await nextFrame();
+
+    expect(first.signLineContinuations.leaving.has(1)).toBe(true);
+    expect(second.signLineContinuations.entering.get(1)).toEqual({
+      start,
+      restate: false,
+    });
+    const [out] = signLines(first);
+    const [into] = signLines(second);
+    expect(out).not.toContain('V');
+    expect(into).toContain('V');
+    const yOf = (d: string) => Number(d.split(' ')[2]);
+    expect(yOf(into)).toBeCloseTo(yOf(out), 0);
+    expect(
+      second.shadowRoot.querySelector('.sign-lines-container .sign')
+    ).toBeNull();
+  });
+
+  it('draws the sign again where the line starts a new system', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const staves = [
+      addMeasure(composition, {}, () => [
+        note({ sign: 'plus', 'sign-line': 'start' }),
+      ]),
+      addMeasure(composition, {}, () => [note({ 'sign-line': 'end' })]),
+    ];
+    placeOnRows(staves, [0, 1]);
+    staves[0].setAttribute('key-sig', 'C');
+    await nextFrame();
+    await nextFrame();
+
+    expect(staves[1].signLineContinuations.entering.get(1)?.restate).toBe(true);
+    expect(
+      staves[1].shadowRoot.querySelector('.sign-lines-container .sign-plus')
+    ).not.toBeNull();
+    expect(signLines(staves[0])[0]).not.toContain('V');
+  });
+
+  it('warns once about a line the composition never ends', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    addMeasure(composition, {}, () => [
+      note({ sign: 'plus', 'sign-line': 'start' }),
+    ]);
+    const last = addMeasure(composition, {}, () => [note()]);
+    await nextFrame();
+    await nextFrame();
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('no sign-line="end"')
+      )
+    ).toHaveLength(1);
+    expect(signLines(last)[0]).toContain('V');
+    warn.mockRestore();
+  });
+
+  it('draws an arrow over the barline to the next bar’s sign', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const first = addMeasure(composition, {}, () => [
+      note({ sign: 'circle', 'sign-arrow': '' }),
+    ]);
+    const second = addMeasure(composition, {}, () => [note({ sign: 'plus' })]);
+    // jsdom lays nothing out: each bar's signs, where a browser has them.
+    const boxAt = (left: number) => () => ({
+      box: { left, right: left + 6, y: 20, signed: true },
+      middleY: 20,
+    });
+    first.signBoxes = boxAt(20);
+    second.signBoxes = boxAt(120);
+    await nextFrame();
+
+    expect(first.shadowRoot.querySelector('.sign-arrow')).toBeNull();
+    expect(
+      composition.shadowRoot!.querySelector('.connectors-overlay .sign-arrow')
+    ).not.toBeNull();
+  });
+});
+
 describe(`${MUSIC_COMPOSITION} phonemes over a barline`, () => {
   const note = (attributes: Record<string, string>): Element => {
     const element = document.createElement(MUSIC_NOTE);

@@ -1,17 +1,29 @@
 import {
   aboveMarkHeightsPx,
+  signBlock,
   stackCenterOffsets,
   stackHeightPx,
   type ArticulationSplit,
   type NoteMarks,
 } from '../../rules/markStackRules';
 import { SVG_NS } from '../consts';
-import { SIGN_GAP_PX } from '../notationDimensions';
+import {
+  SIGN_ARROW_GAP_PX,
+  SIGN_GAP_PX,
+  SIGN_LINE_START_GAP_PX,
+  SIGN_STANDALONE_RUN_PX,
+  SIGN_TRILL_GAP_PX,
+} from '../notationDimensions';
 import {
   articulationRowsHeight,
   createArticulationRowsAbove,
 } from './articulations';
 import { createFingeringRefSvg, createFingeringSvg } from './fingering';
+import {
+  createSignArrowSvg,
+  createSignLineSvg,
+  createSignTrillSvg,
+} from './signLine';
 import { createSignGlyph } from './signs';
 
 /**
@@ -46,6 +58,16 @@ export const stackedFermataHeightPx = (
     : 0;
 
 /**
+ * What a note drawn on its own runs out of its signs: a passage line, an
+ * arrow or a sign trill, each a short way past the signs.
+ */
+export type StandaloneSignExtras = {
+  line: boolean;
+  arrow: boolean;
+  trill: boolean;
+};
+
+/**
  * Draws a note's marks centred on `centerX`: its signs, the stress marks
  * outside them, a diagram above and its fingering reference stacked up from
  * `aboveBottomY`, a fermata on top, and a diagram below hanging from
@@ -57,7 +79,8 @@ export function appendNoteMarks(
   centerX: number,
   aboveBottomY: number,
   belowTopY: number,
-  stacked: StackedArticulation | null = null
+  stacked: StackedArticulation | null = null,
+  extras: StandaloneSignExtras | null = null
 ): { topY: number | null; bottomY: number | null } {
   const outsideHeight =
     stacked === null ? 0 : outsideArticulationHeightPx(stacked);
@@ -66,13 +89,19 @@ export function appendNoteMarks(
     (offset) => aboveBottomY - offset
   );
   let item = 0;
-  if (marks.signs.length > 0) {
+  const block = signBlock(marks, centerX, aboveBottomY);
+  if (block !== null) {
     const signs = document.createElementNS(SVG_NS, 'g');
     signs.classList.add('signs');
-    for (const sign of marks.signs) {
-      signs.appendChild(createSignGlyph(sign, centerX, centers[item++]));
-    }
+    marks.signs.forEach((sign, k) => {
+      const { x, y } = block.centers[k];
+      signs.appendChild(createSignGlyph(sign, x, y));
+    });
     svg.appendChild(signs);
+    item += marks.signsHorizontal ? 1 : marks.signs.length;
+    if (extras !== null) {
+      appendStandaloneSignExtras(svg, block, extras);
+    }
   }
   if (stacked !== null && outsideHeight > 0) {
     const rows = createArticulationRowsAbove({
@@ -138,4 +167,44 @@ export function appendNoteMarks(
   }
   svg.setAttribute('overflow', 'visible');
   return { topY, bottomY };
+}
+
+function appendStandaloneSignExtras(
+  svg: SVGElement,
+  block: NonNullable<ReturnType<typeof signBlock>>,
+  extras: StandaloneSignExtras
+): void {
+  if (extras.line) {
+    const x1 = block.top.right + SIGN_LINE_START_GAP_PX;
+    svg.appendChild(
+      createSignLineSvg(
+        x1,
+        x1 + SIGN_STANDALONE_RUN_PX,
+        block.top.centerY,
+        false
+      )
+    );
+  }
+  if (extras.arrow) {
+    const x1 = block.right + SIGN_ARROW_GAP_PX;
+    svg.appendChild(
+      createSignArrowSvg(
+        x1,
+        x1 + SIGN_STANDALONE_RUN_PX,
+        block.bottom.centerY,
+        true
+      )
+    );
+  }
+  if (extras.trill) {
+    const x1 = block.right + SIGN_TRILL_GAP_PX;
+    const trill = createSignTrillSvg(
+      x1,
+      x1 + SIGN_STANDALONE_RUN_PX,
+      block.middleY
+    );
+    if (trill !== null) {
+      svg.appendChild(trill);
+    }
+  }
 }

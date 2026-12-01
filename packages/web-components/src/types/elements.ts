@@ -36,6 +36,8 @@ import type {
   PercussionInstrument,
   QuarterTone,
   RestStaffSide,
+  SignDirection,
+  SignLine,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -227,6 +229,12 @@ export interface INoteElement {
   /** A mark through the stem. */
   stemMark: StemMark | null;
   sign: NoteSign[] | null;
+  signLine: SignLine | null;
+  signArrow: boolean;
+  signDirection: SignDirection;
+  signTrill: boolean;
+  /** Whether the sign trill is drawn: it has signs and no `trill`. */
+  readonly drawnSignTrill: boolean;
   markPlacement: MarkPlacement | null;
   fingering: string | null;
   fingeringDirection: FingeringDirection;
@@ -494,6 +502,12 @@ export interface IChordElement {
   /** A mark through the stem. */
   stemMark: StemMark | null;
   sign: NoteSign[] | null;
+  signLine: SignLine | null;
+  signArrow: boolean;
+  signDirection: SignDirection;
+  signTrill: boolean;
+  /** Whether the sign trill is drawn: it has signs and no `trill`. */
+  readonly drawnSignTrill: boolean;
   markPlacement: MarkPlacement | null;
   fingering: string | null;
   fingeringDirection: FingeringDirection;

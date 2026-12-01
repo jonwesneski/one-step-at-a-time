@@ -48,7 +48,14 @@ import {
   unpitchedWarnings,
 } from '../rules/noteheadRules';
 import { parsePhonemes, phonemesWarning } from '../rules/phonemeRules';
-import { parseSigns, signWarning } from '../rules/signRules';
+import {
+  drawsSignTrill,
+  parseSigns,
+  SIGN_LAYOUT_ATTRIBUTES,
+  signTrillWarnings,
+  signValueWarning,
+  signWarning,
+} from '../rules/signRules';
 import { textAttributeWarning } from '../rules/techniqueTextRules';
 import {
   articulationRepeatCount,
@@ -99,6 +106,8 @@ import type {
   OctaveDisplayMode,
   OctaveShiftAmount,
   QuarterTone,
+  SignDirection,
+  SignLine,
   SlurStyle,
   StemDirection,
   StemMark,
@@ -185,6 +194,8 @@ import {
   parseDuration,
   parseFingeringDirection,
   parseNoteSize,
+  parseSignDirection,
+  parseSignLine,
   parseStemMark,
   parseTextPlacement,
   parseTextStyle,
@@ -237,7 +248,11 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {boolean} dynamic-reminder - Draws `dynamic` in brackets, "(f)", as a reminder, e.g. at the start of a repeated section. Needs `dynamic`.
  * @attr {AccidentalReminder} accidental-reminder - Shows the accidental already in force as a reminder, e.g. at the start of a repeated section: bare or `bracketed` in parentheses, "(♮)", `plain` without. An accidental that is required anyway draws plainly.
  * @attr {UnpitchedPlacement} unpitched - Marks an unpitched sound (breath, key or valve noise): no accidental or ledger line, and no effect on later accidentals. `top` draws it in the space above the stave, `bottom` below it, and bare or `written` at its `note`/`octave` (which `top` and `bottom` don't need). Ignored on a triangle notehead. Its grace notes stand at the same place.
- * @attr {string} sign - Comma-separated signs above the note, stacked upward in that order: `circle` ○ (a harmonic, two for a double harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑ (between them), `plus` + (a key slap or clapped key; horn stopped), `cross` × (a key slap). Always above, outside an articulation there (`articulation="tenuto" sign="plus"` draws ±), clear of the stave; the signs of neighbouring notes line up level. Unknown entries are dropped with a warning; on a chord's own note it is ignored (set it on the chord). The property is a `NoteSign[]`.
+ * @attr {string} sign - Comma-separated signs above the note, stacked upward in that order: `circle` ○ (a harmonic, two for a double harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑ (between them), `plus` + (a key slap or clapped key; horn stopped), `cross` × (a key slap), `circle-plus` ⊕ (horn half-stopped). Always above, outside an articulation there (`articulation="tenuto" sign="plus"` draws ±), clear of the stave; the signs of neighbouring notes line up level. Unknown entries are dropped with a warning; on a chord's own note it is ignored (set it on the chord). The property is a `NoteSign[]`.
+ * @attr {SignLine} sign-line - `start` (on a note with signs) holds its top sign over a passage with a line after it; `end` on a later note of the voice closes the line with a hook, over barlines and system breaks too (the sign is drawn again on a new system). A line with no end stops on the last note, with a warning.
+ * @attr {boolean} sign-arrow - An arrow from this note's signs (or from over its head, with none) to the next note's signs in the voice, past rests: a gradual change of hand position. A next note without signs draws no arrow, with a warning.
+ * @attr {SignDirection} sign-direction - `vertical` (default) stacks the signs upward; `horizontal` sets them side by side in list order (`circle,plus` draws ○+, a sudden change), and the note keeps room for the row's width.
+ * @attr {boolean} sign-trill - A wavy line after the signs to the end of the note's tie chain: a trill between the hand positions they show. Needs a sign; with `trill` only the trill is drawn.
  * @attr {string} fingering - A fingering diagram at the note: keys `o` (open ○), `x` (closed ●) and `h` (half open ◑), comma-separated, `|` starting a new group (e.g. left hand | right hand): `fingering="x,x,o|x,h,o"`. Drawn above the note, over its signs, or below the stave with `fingering-placement="below"`; a short rule separates the groups. Unknown keys and empty groups are dropped with a warning.
  * @attr {FingeringDirection} fingering-direction - `vertical` (default) stacks the keys top to bottom; `horizontal` runs them left to right (the flute), and the note keeps room for the diagram's width.
  * @attr {TextPlacement} fingering-placement - `above` (default) or `below` the note.
@@ -370,6 +385,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       'unpitched',
       'stem-mark',
       'sign',
+      ...SIGN_LAYOUT_ATTRIBUTES,
       'fingering',
       'fingering-direction',
       'fingering-placement',
@@ -888,6 +904,53 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     }
   }
 
+  get signLine(): SignLine | null {
+    return parseSignLine(this.readAttribute('sign-line'));
+  }
+  set signLine(value: SignLine | null) {
+    if (value === null) {
+      this.removeAttribute('sign-line');
+    } else {
+      this.setAttribute('sign-line', value);
+    }
+  }
+
+  get signArrow(): boolean {
+    return this.readsAttribute('sign-arrow');
+  }
+  set signArrow(value: boolean) {
+    this.toggleAttribute('sign-arrow', value);
+  }
+
+  get signDirection(): SignDirection {
+    return (
+      parseSignDirection(this.readAttribute('sign-direction')) ?? 'vertical'
+    );
+  }
+  set signDirection(value: SignDirection | null) {
+    if (value === null) {
+      this.removeAttribute('sign-direction');
+    } else {
+      this.setAttribute('sign-direction', value);
+    }
+  }
+
+  get signTrill(): boolean {
+    return this.readsAttribute('sign-trill');
+  }
+  set signTrill(value: boolean) {
+    this.toggleAttribute('sign-trill', value);
+  }
+
+  // A sign trill drawn: one with signs and no trill.
+  get drawnSignTrill(): boolean {
+    return drawsSignTrill({
+      signTrill: this.signTrill,
+      signed: (this.sign?.length ?? 0) > 0,
+      trill: this.trill,
+    });
+  }
+
   get fingering(): string | null {
     return this.readAttribute('fingering');
   }
@@ -941,6 +1004,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
   get marks(): NoteMarks | null {
     return resolveNoteMarks({
       sign: this.sign,
+      signDirection: this.signDirection,
       fingering: this.fingering,
       fingeringDirection: this.fingeringDirection,
       fingeringPlacement: this.fingeringPlacement,
@@ -1852,6 +1916,10 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
         console.warn(`[music-note] ${warning}`);
       }
     }
+    const signProblem = signValueWarning(name, newValue);
+    if (signProblem !== null) {
+      console.warn(`[music-note] ${signProblem}`);
+    }
     const fingeringProblem =
       name === 'fingering'
         ? fingeringWarning(newValue)
@@ -2070,6 +2138,10 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       name === 'unpitched' ||
       name === 'stem-mark' ||
       name === 'sign' ||
+      name === 'sign-line' ||
+      name === 'sign-arrow' ||
+      name === 'sign-direction' ||
+      name === 'sign-trill' ||
       name === 'fingering' ||
       name === 'fingering-direction' ||
       name === 'fingering-placement' ||
@@ -2188,10 +2260,18 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
             )}" isn't ${STEM_MARKS.join(' or ')}; drawing no mark`,
           ]
         : []),
-      ...(this.readAttribute('sign') !== null &&
-      isChordNodeName(this.parentElement?.nodeName ?? '')
-        ? ["sign on a chord's note is ignored; set it on the chord"]
-        : []),
+      ...(isChordNodeName(this.parentElement?.nodeName ?? '')
+        ? ['sign', ...SIGN_LAYOUT_ATTRIBUTES]
+            .filter((name) => this.readAttribute(name) !== null)
+            .map(
+              (name) =>
+                `${name} on a chord's note is ignored; set it on the chord`
+            )
+        : signTrillWarnings({
+            signTrill: this.signTrill,
+            signed: (this.sign?.length ?? 0) > 0,
+            trill: this.trill,
+          })),
       ...unpitchedWarnings({
         value: this.readAttribute('unpitched'),
         placement: parseUnpitched(this.readAttribute('unpitched')),
@@ -2449,6 +2529,13 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       stemMark: this.stemMark,
       marks: this.marks,
       markPlacement: this.#markPlacement,
+      signExtras: this.closest(STAFF_TAGS)
+        ? null
+        : {
+            line: this.signLine === 'start',
+            arrow: this.signArrow,
+            trill: this.drawnSignTrill,
+          },
       tremoloTuplet: drawnTremoloTuplet(this.tremolo, this.tremoloTuplet),
       articulationRepeatCount: this.#repeatCount(),
       tremoloLabel: this.closest(STAFF_TAGS) ? null : this.tremoloLabel,

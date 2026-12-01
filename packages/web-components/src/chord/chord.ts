@@ -28,7 +28,14 @@ import {
   triangleUnsupportedWarning,
 } from '../rules/noteheadRules';
 import { parsePhonemes, phonemesWarning } from '../rules/phonemeRules';
-import { parseSigns, signWarning } from '../rules/signRules';
+import {
+  drawsSignTrill,
+  parseSigns,
+  SIGN_LAYOUT_ATTRIBUTES,
+  signTrillWarnings,
+  signValueWarning,
+  signWarning,
+} from '../rules/signRules';
 import { textAttributeWarning } from '../rules/techniqueTextRules';
 import { durationToDotCount } from '../rules/theoryConsts';
 import { generateYCoordinates, getChordNotes } from '../rules/theoryHelpers';
@@ -84,6 +91,8 @@ import type {
   OctaveDisplayMode,
   OctaveShiftAmount,
   QuarterTone,
+  SignDirection,
+  SignLine,
   SlurStyle,
   StemDirection,
   StemMark,
@@ -167,6 +176,8 @@ import {
   parseDuration,
   parseFingeringDirection,
   parseNoteSize,
+  parseSignDirection,
+  parseSignLine,
   parseStemMark,
   parseTextPlacement,
   parseTextStyle,
@@ -218,6 +229,10 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {boolean} dynamic-reminder - Draws `dynamic` in brackets, "(f)", as a reminder, e.g. at the start of a repeated section. Needs `dynamic`.
  * @attr {AccidentalReminder} accidental-reminder - Shows every tone's accidental already in force as a reminder: bare or `bracketed` in parentheses, `plain` without. A slotted `<music-note>`'s own `accidental-reminder` marks just that tone, and its own `unpitched` makes that tone unpitched.
  * @attr {string} sign - Comma-separated signs above the chord, stacked upward in that order (see `<music-note>`), centred on its main head column.
+ * @attr {SignLine} sign-line - A passage line held after the chord's top sign (`start`) to a later entry's hook (`end`), as on `<music-note>`.
+ * @attr {boolean} sign-arrow - An arrow from the chord's signs to the next entry's, as on `<music-note>`.
+ * @attr {SignDirection} sign-direction - `vertical` (default) or `horizontal`, signs side by side, as on `<music-note>`.
+ * @attr {boolean} sign-trill - A wavy line after the signs to the end of the tie chain, as on `<music-note>`.
  * @attr {string} fingering - A fingering diagram at the note: keys `o` (open ○), `x` (closed ●) and `h` (half open ◑), comma-separated, `|` starting a new group (e.g. left hand | right hand): `fingering="x,x,o|x,h,o"`. Drawn above the note, over its signs, or below the stave with `fingering-placement="below"`; a short rule separates the groups. Unknown keys and empty groups are dropped with a warning.
  * @attr {FingeringDirection} fingering-direction - `vertical` (default) stacks the keys top to bottom; `horizontal` runs them left to right (the flute), and the note keeps room for the diagram's width.
  * @attr {TextPlacement} fingering-placement - `above` (default) or `below` the note.
@@ -311,6 +326,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       'accidental-reminder',
       'stem-mark',
       'sign',
+      ...SIGN_LAYOUT_ATTRIBUTES,
       'fingering',
       'fingering-direction',
       'fingering-placement',
@@ -857,6 +873,53 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
     }
   }
 
+  get signLine(): SignLine | null {
+    return parseSignLine(this.readAttribute('sign-line'));
+  }
+  set signLine(value: SignLine | null) {
+    if (value === null) {
+      this.removeAttribute('sign-line');
+    } else {
+      this.setAttribute('sign-line', value);
+    }
+  }
+
+  get signArrow(): boolean {
+    return this.readsAttribute('sign-arrow');
+  }
+  set signArrow(value: boolean) {
+    this.toggleAttribute('sign-arrow', value);
+  }
+
+  get signDirection(): SignDirection {
+    return (
+      parseSignDirection(this.readAttribute('sign-direction')) ?? 'vertical'
+    );
+  }
+  set signDirection(value: SignDirection | null) {
+    if (value === null) {
+      this.removeAttribute('sign-direction');
+    } else {
+      this.setAttribute('sign-direction', value);
+    }
+  }
+
+  get signTrill(): boolean {
+    return this.readsAttribute('sign-trill');
+  }
+  set signTrill(value: boolean) {
+    this.toggleAttribute('sign-trill', value);
+  }
+
+  // A sign trill drawn: one with signs and no trill.
+  get drawnSignTrill(): boolean {
+    return drawsSignTrill({
+      signTrill: this.signTrill,
+      signed: (this.sign?.length ?? 0) > 0,
+      trill: this.trill,
+    });
+  }
+
   get fingering(): string | null {
     return this.readAttribute('fingering');
   }
@@ -910,6 +973,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
   get marks(): NoteMarks | null {
     return resolveNoteMarks({
       sign: this.sign,
+      signDirection: this.signDirection,
       fingering: this.fingering,
       fingeringDirection: this.fingeringDirection,
       fingeringPlacement: this.fingeringPlacement,
@@ -1860,6 +1924,10 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         console.warn(`[music-chord] ${warning}`);
       }
     }
+    const signProblem = signValueWarning(name, newValue);
+    if (signProblem !== null) {
+      console.warn(`[music-chord] ${signProblem}`);
+    }
     const fingeringProblem =
       name === 'fingering'
         ? fingeringWarning(newValue)
@@ -2058,6 +2126,10 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       name === 'accidental-reminder' ||
       name === 'stem-mark' ||
       name === 'sign' ||
+      name === 'sign-line' ||
+      name === 'sign-arrow' ||
+      name === 'sign-direction' ||
+      name === 'sign-trill' ||
       name === 'fingering' ||
       name === 'fingering-direction' ||
       name === 'fingering-placement' ||
@@ -2322,8 +2394,21 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
     }
   }
 
+  #lastSignWarnings = new Set<string>();
+
   private render(): void {
     this.#warnChildDotMismatch();
+    const signWarnings = signTrillWarnings({
+      signTrill: this.signTrill,
+      signed: (this.sign?.length ?? 0) > 0,
+      trill: this.trill,
+    });
+    for (const warning of signWarnings) {
+      if (!this.#lastSignWarnings.has(warning)) {
+        console.warn(`[music-chord] ${warning}`);
+      }
+    }
+    this.#lastSignWarnings = new Set(signWarnings);
     const toneNoteheads = this.toneNoteheads;
     if (this.#staffYCoordinates) {
       const [chordSvg] = createChordSvg({
@@ -2369,6 +2454,13 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         stemMark: this.stemMark,
         marks: this.marks,
         markPlacement: this.#markPlacement,
+        signExtras: this.#drawnByStaff
+          ? null
+          : {
+              line: this.signLine === 'start',
+              arrow: this.signArrow,
+              trill: this.drawnSignTrill,
+            },
         tremoloTuplet: drawnTremoloTuplet(this.tremolo, this.tremoloTuplet),
         articulationRepeatCount: this.#repeatCount(),
         tremoloLabel: this.#drawnByStaff ? null : this.tremoloLabel,
@@ -2481,6 +2573,13 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         stemMark: this.stemMark,
         marks: this.marks,
         markPlacement: this.#markPlacement,
+        signExtras: this.#drawnByStaff
+          ? null
+          : {
+              line: this.signLine === 'start',
+              arrow: this.signArrow,
+              trill: this.drawnSignTrill,
+            },
         tremoloTuplet: drawnTremoloTuplet(this.tremolo, this.tremoloTuplet),
         articulationRepeatCount: this.#repeatCount(),
         tremoloLabel: this.#drawnByStaff ? null : this.tremoloLabel,

@@ -4988,3 +4988,51 @@ test.describe('phonemes over a barline', () => {
     expect(await halfway()).toBeCloseTo(0.5, 1);
   });
 });
+
+test.describe(`${MUSIC_COMPOSITION} hand-stopping passage`, () => {
+  test('restates its sign where a narrowing breaks the passage onto a new system, and drops it when widened', async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      const host = document.getElementById('host');
+      if (host === null) {
+        throw new Error('host missing');
+      }
+      host.style.width = '1200px';
+      const bar = (notes: string) =>
+        `<music-measure><music-staff clef="treble" time="2/4">${notes}</music-staff></music-measure>`;
+      host.innerHTML = `<music-composition>${[
+        bar(
+          '<music-note note="G" octave="4" duration="half" sign="plus" sign-line="start"></music-note>'
+        ),
+        bar('<music-note note="A" octave="4" duration="half"></music-note>'),
+        bar('<music-note note="B" octave="4" duration="half"></music-note>'),
+        bar(
+          '<music-note note="C" octave="5" duration="half" sign-line="end"></music-note>'
+        ),
+      ].join('')}</music-composition>`;
+    });
+    await waitForRedrawCycle(page);
+    await waitForRedrawCycle(page);
+
+    const restated = () =>
+      page.evaluate(
+        () =>
+          Array.from(document.querySelectorAll('music-staff')).filter(
+            (staff) =>
+              staff.shadowRoot?.querySelector(
+                '.sign-lines-container .sign-plus'
+              ) != null
+          ).length
+      );
+    expect(await restated()).toBe(0);
+
+    await resizeHost(page, 320);
+    await waitForRedrawCycle(page);
+    expect(await restated()).toBeGreaterThan(0);
+
+    await resizeHost(page, 1200);
+    await waitForRedrawCycle(page);
+    expect(await restated()).toBe(0);
+  });
+});

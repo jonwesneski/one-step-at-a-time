@@ -33,6 +33,8 @@ import type {
   PercussionInstrument,
   QuarterTone,
   RestStaffSide,
+  SignDirection,
+  SignLine,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -501,7 +503,12 @@ export const NOTE_SIGNS: NoteSign[] = [
   'half',
   'plus',
   'cross',
+  'circle-plus',
 ];
+
+export const SIGN_LINES: SignLine[] = ['start', 'end'];
+
+export const SIGN_DIRECTIONS: SignDirection[] = ['vertical', 'horizontal'];
 
 export const NOTE_SIZES: NoteSize[] = ['normal', 'cue'];
 
