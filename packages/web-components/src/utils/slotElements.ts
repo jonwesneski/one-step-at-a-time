@@ -1,3 +1,4 @@
+import { rhythmLineIgnoredAttributes } from '../rules/rhythmLineRules';
 import {
   ArpeggioElementType,
   ArpeggioGroupPlacement,
@@ -20,6 +21,8 @@ import {
   MUSIC_CLEF_NODE,
   MUSIC_LYRICS_NODE,
   MUSIC_REST_NODE,
+  MUSIC_RHYTHM_LINE_NODE,
+  MUSIC_STAFF,
   MUSIC_TREMOLO_NODE,
   MUSIC_TUPLET_NODE,
   MUSIC_VOICE_NODE,
@@ -325,7 +328,89 @@ export type StaffFlattenResult = {
   // Ascending by voice number, always >=1 entry.
   voices: Map<VoiceNumber, VoiceFlattenResult>;
   streamMarkers: StreamMarkerPlacement[];
+  // The staff's <music-rhythm-line>: a stream of its own, not a voice.
+  rhythmLine: VoiceFlattenResult | null;
 };
+
+/**
+ * A `<music-rhythm-line>`'s notes, rests and tuplets in order. Anything else
+ * in it is hidden, and a note's attributes the line doesn't draw warn once.
+ */
+export function flattenRhythmLine(
+  children: Iterable<Element>
+): VoiceFlattenResult {
+  const flatElements: NoteChordOrRestElementType[] = [];
+  const tupletsByIndex = new Map<number, TupletElementType[]>();
+  const visit = (element: Element, tuplets: TupletElementType[]): void => {
+    const tag = element.nodeName;
+    const pitchedNote = isNoteNodeName(tag) && !isDrumNodeName(tag);
+    if (pitchedNote || tag === MUSIC_REST_NODE) {
+      (element as HTMLElement).style.display = '';
+      if (tuplets.length > 0) {
+        tupletsByIndex.set(flatElements.length, [...tuplets]);
+      }
+      flatElements.push(element as NoteChordOrRestElementType);
+      if (pitchedNote) {
+        const ignored = rhythmLineIgnoredAttributes(
+          element.getAttributeNames(),
+          (name) => element.getAttribute(name)
+        );
+        warnOncePerElement(
+          element,
+          ignored.length === 0
+            ? null
+            : `[music-rhythm-line] a rhythm line's note draws rhythm and hand positions only; ignoring ${ignored.join(
+                ', '
+              )}`
+        );
+      }
+      return;
+    }
+    if (tag === MUSIC_TUPLET_NODE) {
+      for (const child of element.children) {
+        visit(child, [...tuplets, element as TupletElementType]);
+      }
+      return;
+    }
+    if (tag === MUSIC_LYRICS_NODE) {
+      return;
+    }
+    console.warn(
+      `[music-rhythm-line] <${tag.toLowerCase()}> isn't allowed in a rhythm line; hiding it`
+    );
+    (element as HTMLElement).style.display = 'none';
+  };
+  for (const child of children) {
+    visit(child, []);
+  }
+  return {
+    flatElements,
+    tupletsByIndex,
+    arpeggioGroups: [],
+    tremoloGroups: [],
+  };
+}
+
+// A <music-staff>'s first <music-rhythm-line>, flattened; a second is
+// hidden. Any other staff has none (the line hides itself there).
+function takeRhythmLine(assigned: Element[]): VoiceFlattenResult | null {
+  const lines = assigned.filter(
+    (element) => element.nodeName === MUSIC_RHYTHM_LINE_NODE
+  );
+  lines.slice(1).forEach((line) => {
+    warnOncePerElement(
+      line,
+      '[music-rhythm-line] a staff has one rhythm line; hiding this one'
+    );
+    (line as HTMLElement).style.display = 'none';
+  });
+  if (lines.length === 0 || lines[0].parentElement?.localName !== MUSIC_STAFF) {
+    return null;
+  }
+  (lines[0] as HTMLElement).style.display = '';
+  warnOncePerElement(lines[0], null);
+  return flattenRhythmLine(lines[0].children);
+}
 
 // Partitions a staff's slotted content into voices: no <music-voice>
 // children is one voice; otherwise each child is a voice, numbered by order.
@@ -335,6 +420,10 @@ export function flattenStaffSlotElements(
   assigned: Element[],
   noteFamily: NoteFamily | null = null
 ): StaffFlattenResult {
+  const rhythmLine = takeRhythmLine(assigned);
+  assigned = assigned.filter(
+    (element) => element.nodeName !== MUSIC_RHYTHM_LINE_NODE
+  );
   const voiceElements = assigned.filter(
     (element) => element.nodeName === MUSIC_VOICE_NODE
   );
@@ -352,6 +441,7 @@ export function flattenStaffSlotElements(
         [1, { flatElements, tupletsByIndex, arpeggioGroups, tremoloGroups }],
       ]),
       streamMarkers,
+      rhythmLine,
     };
   }
 
@@ -428,5 +518,5 @@ export function flattenStaffSlotElements(
     }
   });
 
-  return { voices, streamMarkers };
+  return { voices, streamMarkers, rhythmLine };
 }

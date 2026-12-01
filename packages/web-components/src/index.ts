@@ -9,6 +9,7 @@ import './guitarNote';
 import './measure';
 import './note';
 import './rest';
+import './rhythmLine';
 import './staff';
 import './staffGuitarTab';
 import './staffPercussion';

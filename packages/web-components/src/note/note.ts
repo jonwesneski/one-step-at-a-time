@@ -53,6 +53,7 @@ import {
   unpitchedWarnings,
 } from '../rules/noteheadRules';
 import { parsePhonemes, phonemesWarning } from '../rules/phonemeRules';
+import { rhythmLineDraws } from '../rules/rhythmLineRules';
 import {
   drawsSignTrill,
   parseSigns,
@@ -449,6 +450,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
   #showAccidental: AccidentalType | null | undefined = undefined;
   #accidentalParenthesized = false;
   #staffY: number | null = null;
+  #pitchless = false;
   #resolvedGraceAccidentals: (AccidentalType | null)[] | null = null;
   #resolvedTrillFinishAccidentals: (AccidentalType | null)[] | null = null;
   #resolvedTrillPitch: ResolvedTrillPitch | null = null;
@@ -462,12 +464,20 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
 
   // Every read of this element's own attributes goes through these, so a
   // subclass can withhold attributes it doesn't support.
+  // A rhythm line's note reads only what the line draws.
   protected readAttribute(name: string): string | null {
-    return this.getAttribute(name);
+    return this.#ignores(name) ? null : this.getAttribute(name);
   }
 
   protected readsAttribute(name: string): boolean {
-    return this.hasAttribute(name);
+    return !this.#ignores(name) && this.hasAttribute(name);
+  }
+
+  #ignores(name: string): boolean {
+    return (
+      this.#pitchless &&
+      !rhythmLineDraws(name, (other) => this.getAttribute(other))
+    );
   }
 
   get duration(): DurationType {
@@ -690,6 +700,20 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
   set staffY(value: number | null) {
     this.#staffY = value;
     this.#scheduleRender();
+  }
+
+  /**
+   * Set by a staff for its rhythm line's note: it has no pitch, so no
+   * accidental or ledger line, and the staff draws its signs under the line.
+   */
+  get pitchless(): boolean {
+    return this.#pitchless;
+  }
+  set pitchless(value: boolean) {
+    if (value !== this.#pitchless) {
+      this.#pitchless = value;
+      this.#scheduleRender();
+    }
   }
 
   get nominalStaffY(): number | null {
@@ -1114,6 +1138,9 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
 
   // Signs and fingering, stacked outside the ink; null with none.
   get marks(): NoteMarks | null {
+    if (this.#pitchless) {
+      return null;
+    }
     return resolveNoteMarks({
       sign: this.sign,
       signDirection: this.signDirection,
@@ -2616,6 +2643,8 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       accidentalParenthesized = this.#accidentalParenthesized;
     }
 
+    // A staff draws these itself, as it does for a rhythm line's notes.
+    const drawnByStaff = this.#pitchless || this.closest(STAFF_TAGS) !== null;
     const [noteSvg, yHeadOffset] = createNoteSvg({
       duration: this.duration,
       stemUp,
@@ -2656,7 +2685,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       stemMark: this.stemMark,
       marks: this.marks,
       markPlacement: this.#markPlacement,
-      signExtras: this.closest(STAFF_TAGS)
+      signExtras: drawnByStaff
         ? null
         : {
             line: this.signLine === 'start',
@@ -2665,22 +2694,22 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
           },
       tremoloTuplet: drawnTremoloTuplet(this.tremolo, this.tremoloTuplet),
       articulationRepeatCount: this.#repeatCount(),
-      tremoloLabel: this.closest(STAFF_TAGS) ? null : this.tremoloLabel,
-      glissandoLabel: this.closest(STAFF_TAGS) ? null : this.glissandoLabel,
-      harmonicSeries: this.closest(STAFF_TAGS) ? null : this.harmonicSeries,
-      slides: this.closest(STAFF_TAGS) ? [] : this.drawnSlides,
+      tremoloLabel: drawnByStaff ? null : this.tremoloLabel,
+      glissandoLabel: drawnByStaff ? null : this.glissandoLabel,
+      harmonicSeries: drawnByStaff ? null : this.harmonicSeries,
+      slides: drawnByStaff ? [] : this.drawnSlides,
       slideLeftReachPx: computeGraceFootprintWidth(
         this.grace,
         this.resolvedGraceAccidentals,
         this.graceHeadLeftOverhangsPx,
         this.#scale()
       ),
-      techniqueText: this.closest(STAFF_TAGS)
+      techniqueText: drawnByStaff
         ? null
         : techniqueTextLabel(this.techniqueText, this.techniqueTextStyle),
       techniqueTextBelow: this.techniqueTextPlacement === 'below',
-      phonemes: this.closest(STAFF_TAGS) ? null : parsePhonemes(this.phonemes),
-      breathMark: this.closest(STAFF_TAGS) ? null : this.breathMark,
+      phonemes: drawnByStaff ? null : parsePhonemes(this.phonemes),
+      breathMark: drawnByStaff ? null : this.breathMark,
       bend: this.#standaloneBend(),
       scale: this.#scale(),
     });
@@ -2688,7 +2717,8 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     if (
       this.#staffY !== null &&
       !suppressesLedgerLines(notehead) &&
-      !unpitched
+      !unpitched &&
+      !this.#pitchless
     ) {
       const { cx, halfWidth } = noteHeadGeometry(
         stemUp,

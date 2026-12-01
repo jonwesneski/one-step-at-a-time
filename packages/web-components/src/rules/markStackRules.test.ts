@@ -1,3 +1,4 @@
+import type { NoteSign } from '../types/theory';
 import {
   CURVE_MID_THICKNESS_PX,
   SIGN_CIRCLE_DIAMETER_PX,
@@ -17,6 +18,7 @@ import {
   marksWidthPx,
   resolveNoteMarks,
   signBlock,
+  signBlockBelow,
   splitArticulationForSigns,
   stackCenterOffsets,
   stackHeightPx,
@@ -308,5 +310,35 @@ describe('fermataBottomY', () => {
     expect(fermataBottomY(100, [80, 120])).toBeCloseTo(
       80 - CURVE_MID_THICKNESS_PX / 2 - SIGN_GAP_PX
     );
+  });
+});
+
+describe('signBlockBelow', () => {
+  const marks = (sign: NoteSign[], horizontal = false) =>
+    resolveNoteMarks({
+      sign,
+      signDirection: horizontal ? 'horizontal' : 'vertical',
+      fingering: null,
+      fingeringDirection: 'vertical',
+      fingeringPlacement: 'above',
+      fingeringRef: null,
+    })!;
+
+  it('stacks down from its top, the first sign nearest the heads', () => {
+    const block = signBlockBelow(marks(['plus', 'circle']), 50, 100)!;
+    const [first, second] = block.centers;
+    expect(first.y).toBeCloseTo(100 + signHeightPx('plus') / 2);
+    expect(second.y).toBeGreaterThan(first.y);
+    expect(block.bottom.centerY).toBe(first.y);
+    expect(block.top.centerY).toBe(second.y);
+    expect(block.middleY).toBeCloseTo(
+      100 + stackHeightPx([signHeightPx('plus'), signHeightPx('circle')]) / 2
+    );
+  });
+
+  it('keeps a row of signs on one line', () => {
+    const block = signBlockBelow(marks(['circle', 'plus'], true), 50, 100)!;
+    expect(new Set(block.centers.map(({ y }) => y)).size).toBe(1);
+    expect(signBlockBelow(marks([]), 50, 100)).toBeNull();
   });
 });

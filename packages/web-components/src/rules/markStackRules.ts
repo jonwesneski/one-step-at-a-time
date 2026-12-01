@@ -145,6 +145,32 @@ export function signBlock(
 }
 
 /**
+ * As signBlock, for signs stacked downward from `topY` under a rhythm line's
+ * heads: the first in the list nearest the heads (`bottom`, which arrows
+ * meet) and the last farthest (`top`, which a passage line holds).
+ */
+export function signBlockBelow(
+  marks: NoteMarks,
+  centerX: number,
+  topY: number
+): SignBlock | null {
+  const above = signBlock(marks, centerX, 0);
+  if (above === null) {
+    return null;
+  }
+  const height = stackHeightPx(signItemHeightsPx(marks));
+  const flip = (y: number) => topY - y;
+  return {
+    left: above.left,
+    right: above.right,
+    bottom: { left: above.bottom.left, centerY: flip(above.bottom.centerY) },
+    top: { right: above.top.right, centerY: flip(above.top.centerY) },
+    middleY: topY + height / 2,
+    centers: above.centers.map(({ x, y }) => ({ x, y: flip(y) })),
+  };
+}
+
+/**
  * The items above a note, nearest it first: its signs, then the stress marks
  * moved outside them (`outsideHeightPx`, 0 with none), then a fingering
  * diagram, then the circled fingering reference.

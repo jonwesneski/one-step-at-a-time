@@ -847,6 +847,11 @@ export abstract class StaffElementBase extends _MaybeHTMLElement {
     return extent;
   }
 
+  // Where a lone staff finds the notes its connectors join.
+  protected get connectorRoot(): ParentNode {
+    return this as unknown as ParentNode;
+  }
+
   protected drawConnectorsWhenStandalone(): void {
     // A <music-measure> or <music-composition> ancestor owns connector
     // drawing once present — it can see this staff's siblings, which a lone
@@ -864,8 +869,7 @@ export abstract class StaffElementBase extends _MaybeHTMLElement {
       );
     }
 
-    const root = this as unknown as ParentNode;
-    const { pairs } = collectConnectorPairs(root);
+    const { pairs } = collectConnectorPairs(this.connectorRoot);
     if (pairs.length === 0) {
       this.#verticalSpace.release(STANDALONE_OVERLAY_SOURCE);
       return;

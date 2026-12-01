@@ -78,6 +78,7 @@ import {
   MUSIC_GUITAR_NOTE,
   MUSIC_MEASURE,
   MUSIC_REST,
+  MUSIC_RHYTHM_LINE,
   MUSIC_VOICE,
   MUSIC_VOICE_NODE,
   NOTE_TAGS,
@@ -226,6 +227,15 @@ function resolveVoiceNumber(note: NoteLikeElementType): VoiceNumber {
   return (resolveVoicePosition(note).index + 1) as VoiceNumber;
 }
 
+/** A rhythm line pairs its connectors apart from the staff's voices. */
+export type TrackKey = VoiceNumber | 'rhythm';
+
+function resolveTrackKey(note: NoteLikeElementType): TrackKey {
+  return note.closest(MUSIC_RHYTHM_LINE) !== null
+    ? 'rhythm'
+    : resolveVoiceNumber(note);
+}
+
 // A note's voice among its staff's, 0 of 0 outside any <music-voice>.
 function resolveVoicePosition(note: NoteLikeElementType): {
   index: number;
@@ -250,10 +260,10 @@ function resolveVoicePosition(note: NoteLikeElementType): {
 //   const pairs = [...byVoice.values()].flatMap((notes) => pairConnectors(notes));
 export function partitionByVoice(
   notes: readonly NoteLikeElementType[]
-): Map<VoiceNumber, NoteLikeElementType[]> {
-  const result = new Map<VoiceNumber, NoteLikeElementType[]>();
+): Map<TrackKey, NoteLikeElementType[]> {
+  const result = new Map<TrackKey, NoteLikeElementType[]>();
   for (const note of notes) {
-    const voiceNumber = resolveVoiceNumber(note);
+    const voiceNumber = resolveTrackKey(note);
     const bucket = result.get(voiceNumber);
     if (bucket) {
       bucket.push(note);
@@ -438,7 +448,7 @@ const breathMarkOf = (note: NoteLikeElementType): BreathMark | null =>
 const breathInsideSlurWarned = new WeakSet<NoteLikeElementType>();
 
 const warnBreathMarksInsideSlurs = (
-  byVoice: ReadonlyMap<VoiceNumber, NoteLikeElementType[]>,
+  byVoice: ReadonlyMap<TrackKey, NoteLikeElementType[]>,
   pairs: readonly ConnectorPair[]
 ): void => {
   const slurs = pairs.filter((pair) => pair.kind === 'slur');
@@ -1170,13 +1180,13 @@ const slurInteriorEntries = (
     return [];
   }
   const staffIndex = staffIndexOf(start);
-  const voice = resolveVoiceNumber(start);
+  const voice = resolveTrackKey(start);
   return entries
     .slice(Math.min(startIndex, endIndex) + 1, Math.max(startIndex, endIndex))
     .filter(
       (entry) =>
         staffIndexOf(entry) === staffIndex &&
-        resolveVoiceNumber(entry as NoteLikeElementType) === voice
+        resolveTrackKey(entry as NoteLikeElementType) === voice
     );
 };
 

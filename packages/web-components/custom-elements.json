@@ -2891,7 +2891,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "{\n      track: { staff: HTMLElement; rowIndex: number }[];\n      voice: VoiceNumber;\n      elements: NoteChordOrRestElementType[];\n      barOf: number[];\n    }[]"
+                  "text": "{\n      track: { staff: HTMLElement; rowIndex: number }[];\n      voice: VoiceNumber | 'rhythm';\n      elements: NoteChordOrRestElementType[];\n      barOf: number[];\n    }[]"
                 }
               }
             },
@@ -2924,6 +2924,16 @@
                   }
                 }
               ]
+            },
+            {
+              "kind": "method",
+              "name": "#warnRhythmLineGaps",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
             },
             {
               "kind": "method",
@@ -7212,6 +7222,19 @@
             },
             {
               "kind": "field",
+              "name": "#pitchless",
+              "privacy": "private",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "#resolvedGraceAccidentals",
               "privacy": "private",
               "type": {
@@ -7270,6 +7293,28 @@
                 "text": "boolean"
               },
               "default": "false",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#ignores",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "name",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ],
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -7479,6 +7524,18 @@
               "type": {
                 "text": "number | null"
               },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "pitchless",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Set by a staff for its rhythm line's note: it has no pitch, so no\naccidental or ledger line, and the staff draws its signs under the line.",
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -11676,6 +11733,15 @@
             },
             {
               "kind": "field",
+              "name": "#pitchless",
+              "privacy": "private",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "#resolvedGraceAccidentals",
               "privacy": "private",
               "type": {
@@ -11741,6 +11807,24 @@
               "kind": "method",
               "name": "readsAttribute",
               "privacy": "protected",
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "name",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#ignores",
+              "privacy": "private",
               "return": {
                 "type": {
                   "text": "boolean"
@@ -11896,6 +11980,14 @@
               "type": {
                 "text": "number | null"
               }
+            },
+            {
+              "kind": "field",
+              "name": "pitchless",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Set by a staff for its rhythm line's note: it has no pitch, so no\naccidental or ledger line, and the staff draws its signs under the line."
             },
             {
               "kind": "field",
@@ -13802,6 +13894,79 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/rhythmLine/rhythmLine.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "A line of rhythm above a `<music-staff>`'s stave, for changes of mute or\nhand position written as their own rhythm over the played notes. Its\n`<music-note>`, `<music-rest>` and `<music-tuplet>` children need no pitch:\nevery head sits on one invisible line above the stave, stems up, with\nties under the heads and `sign`s (and their arrows, lines and trills)\nbelow the ties. It shares the bar's beats with the staff's notes, and its\ndurations fill the bar like a voice's. Technique text over the staff goes\nabove it.\n\nInside a `<music-staff>` it is layout-only; the staff draws it. At most\none per staff, beside the staff's notes or its `<music-voice>` children;\nany other parent staff hides it. Outside a staff it lays its rhythm out\non its own, with no bar to check.\n\nA note's pitch is ignored. Its `duration`, `tie`, `slur`, `sign` and the\nother sign attributes, `notehead` shape, `size`, `technique-text` above\nand `articulation` are drawn; any other attribute is ignored with a\nwarning.",
+          "name": "RhythmLineElement",
+          "members": [
+            {
+              "kind": "field",
+              "name": "#childObserver",
+              "privacy": "private",
+              "type": {
+                "text": "MutationObserver | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "#standalone",
+              "privacy": "private",
+              "type": {
+                "text": "{ disconnect: () => void } | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "method",
+              "name": "#placeInParent",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#notify",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            }
+          ],
+          "events": [
+            {
+              "type": {
+                "text": "CustomEvent"
+              }
+            }
+          ],
+          "superclass": {
+            "name": "HTMLElement"
+          },
+          "tagName": "music-rhythm-line",
+          "customElement": true
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "MUSIC_RHYTHM_LINE",
+          "declaration": {
+            "name": "RhythmLineElement",
+            "module": "src/rhythmLine/rhythmLine.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/staff/staff.ts",
       "declarations": [
         {
@@ -14312,6 +14477,45 @@
                 "text": "Map<VoiceNumber, VoiceFlattenResult>"
               },
               "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#rhythmLine",
+              "privacy": "private",
+              "type": {
+                "text": "VoiceFlattenResult | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#rhythmLineStaffY",
+              "privacy": "private",
+              "type": {
+                "text": "number | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#rhythmSigns",
+              "privacy": "private",
+              "type": {
+                "text": "{ sign: NoteSign; x: number; y: number }[]"
+              },
+              "default": "[]",
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -15415,6 +15619,32 @@
               "type": {
                 "text": "number"
               },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "StaffElementBase",
+                "module": "src/staffBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "rhythmOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Set by a standalone `<music-rhythm-line>` on the staff it draws itself\nwith: every entry is the rhythm line, with no stave, clef, key, time\nsignature, barline or bar to fill.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "connectorRoot",
+              "type": {
+                "text": "ParentNode"
+              },
+              "privacy": "protected",
               "readonly": true,
               "inheritedFrom": {
                 "name": "StaffElementBase",
@@ -19726,6 +19956,70 @@
                   }
                 }
               ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#rhythmSignMarks",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "NoteMarks | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "NoteChordOrRestElementType"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#rhythmLineHeadStaffY",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "states",
+                  "type": {
+                    "text": "ReadonlyMap<VoiceKey, VoiceRenderState>"
+                  }
+                },
+                {
+                  "name": "rhythmElements",
+                  "type": {
+                    "text": "readonly NoteChordOrRestElementType[]"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#layoutRhythmSigns",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -24040,6 +24334,19 @@
               }
             },
             {
+              "kind": "field",
+              "name": "connectorRoot",
+              "type": {
+                "text": "ParentNode"
+              },
+              "privacy": "protected",
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "StaffElementBase",
+                "module": "src/staffBase.ts"
+              }
+            },
+            {
               "kind": "method",
               "name": "drawConnectorsWhenStandalone",
               "privacy": "protected",
@@ -25059,6 +25366,45 @@
                 "text": "Map<VoiceNumber, VoiceFlattenResult>"
               },
               "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#rhythmLine",
+              "privacy": "private",
+              "type": {
+                "text": "VoiceFlattenResult | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#rhythmLineStaffY",
+              "privacy": "private",
+              "type": {
+                "text": "number | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#rhythmSigns",
+              "privacy": "private",
+              "type": {
+                "text": "{ sign: NoteSign; x: number; y: number }[]"
+              },
+              "default": "[]",
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -26162,6 +26508,32 @@
               "type": {
                 "text": "number"
               },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "StaffElementBase",
+                "module": "src/staffBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "rhythmOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Set by a standalone `<music-rhythm-line>` on the staff it draws itself\nwith: every entry is the rhythm line, with no stave, clef, key, time\nsignature, barline or bar to fill.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "connectorRoot",
+              "type": {
+                "text": "ParentNode"
+              },
+              "privacy": "protected",
               "readonly": true,
               "inheritedFrom": {
                 "name": "StaffElementBase",
@@ -30428,6 +30800,70 @@
                   }
                 }
               ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#rhythmSignMarks",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "NoteMarks | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "NoteChordOrRestElementType"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#rhythmLineHeadStaffY",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "states",
+                  "type": {
+                    "text": "ReadonlyMap<VoiceKey, VoiceRenderState>"
+                  }
+                },
+                {
+                  "name": "rhythmElements",
+                  "type": {
+                    "text": "readonly NoteChordOrRestElementType[]"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#layoutRhythmSigns",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"

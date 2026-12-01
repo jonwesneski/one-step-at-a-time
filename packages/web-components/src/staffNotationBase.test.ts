@@ -15,6 +15,7 @@ import {
   MUSIC_MEASURE,
   MUSIC_NOTE,
   MUSIC_REST,
+  MUSIC_RHYTHM_LINE,
   MUSIC_STAFF,
   MUSIC_TUPLET,
   MUSIC_VOICE,
@@ -3227,6 +3228,139 @@ describe('glissando labels', () => {
       return margin;
     };
     expect(marginOf('bend|down')).toBeGreaterThan(marginOf('bend'));
+  });
+});
+
+describe('rhythm line in a staff', () => {
+  function renderStaff(markup: string, time = '3/4', width = 600): any {
+    const staff = document.createElement(MUSIC_STAFF) as any;
+    staff.setAttribute(COMMON_ATTRIBUTES.TIME, time);
+    document.body.appendChild(staff);
+    staff.shadowRoot.querySelector(
+      '.transcribe-container'
+    ).getBoundingClientRect = () => ({
+      width,
+      left: 0,
+      right: width,
+      top: 0,
+      bottom: 0,
+      height: 0,
+    });
+    staff.innerHTML = markup;
+    const slot = staff.shadowRoot.querySelector('slot');
+    slot.assignedElements = () => Array.from(staff.children);
+    slot.dispatchEvent(new Event('slotchange'));
+    return staff;
+  }
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+  const r2Bar1 = `
+    <music-rhythm-line>
+      <music-tuplet ratio="3">
+        <music-note duration="eighth" sign="plus"></music-note>
+        <music-note duration="eighth" sign="circle"></music-note>
+        <music-note duration="sixteenth" sign="plus"></music-note>
+        <music-note duration="sixteenth" sign="circle" tie="start"></music-note>
+      </music-tuplet>
+      <music-note duration="dotted-quarter" tie="end"></music-note>
+      <music-note duration="eighth" sign="plus" tie="start"></music-note>
+    </music-rhythm-line>
+    <music-note note="A" octave="4" duration="dotted-half" technique-text="harmon mute"></music-note>`;
+  const rhythmNotes = (staff: any): any[] =>
+    Array.from(staff.querySelectorAll(`${MUSIC_RHYTHM_LINE} ${MUSIC_NOTE}`));
+  const played = (staff: any): any =>
+    staff.querySelector(`:scope > ${MUSIC_NOTE}`);
+  const headY = (note: any) =>
+    STAFF_Y_PADDING + note.staffY - NOTE_HEAD_Y_OFFSET_CORRECTION;
+
+  it('draws R2’s rhythm on one line over the stave, stems up, signs under the heads', () => {
+    const staff = renderStaff(r2Bar1);
+    const notes = rhythmNotes(staff);
+    expect(new Set(notes.map((note) => note.staffY)).size).toBe(1);
+    expect(notes.every((note) => note.pitchless && note.stemUp)).toBe(true);
+    expect(notes[0].staffY).toBeLessThanOrEqual(
+      STAFF_TOP_LINE_Y - 3 * STAFF_LINE_SPACING
+    );
+    const signs = Array.from(
+      staff.shadowRoot.querySelectorAll('.sign-lines-container .sign')
+    );
+    expect(signs).toHaveLength(5);
+    // The notes draw no signs of their own.
+    expect(notes[0].shadowRoot.querySelector('.sign')).toBeNull();
+    const lineY = headY(notes[0]);
+    const numeral = staff.shadowRoot.querySelector('.tuplets-container text');
+    expect(Number(numeral.getAttribute('y'))).toBeLessThan(lineY);
+    const text = staff.shadowRoot.querySelector(
+      '.technique-labels-container .technique-text'
+    );
+    expect(Number(text.getAttribute('y'))).toBeLessThan(
+      Number(numeral.getAttribute('y'))
+    );
+  });
+
+  it('puts its signs below its heads and ties, above the stave', () => {
+    const staff = renderStaff(r2Bar1);
+    const [first] = rhythmNotes(staff);
+    // With no screen matrix in jsdom, the boxes are in the staff's frame.
+    const signY = staff.signBoxes(first).box.y;
+    expect(signY).toBeGreaterThan(headY(first) + STAFF_LINE_SPACING);
+    expect(signY).toBeLessThan(headY(played(staff)));
+  });
+
+  it('shares the bar’s beats with the staff’s notes', () => {
+    const staff = renderStaff(
+      `<music-rhythm-line>
+        <music-note duration="quarter"></music-note>
+        <music-note duration="quarter"></music-note>
+        <music-note duration="quarter"></music-note>
+      </music-rhythm-line>
+      <music-voice>
+        <music-note note="E" octave="5" duration="dotted-half"></music-note>
+      </music-voice>
+      <music-voice>
+        <music-note note="C" octave="4" duration="quarter"></music-note>
+        <music-note note="D" octave="4" duration="quarter"></music-note>
+        <music-note note="E" octave="4" duration="quarter"></music-note>
+      </music-voice>`
+    );
+    const left = (element: any) => parseFloat(element.style.left);
+    const rhythm = rhythmNotes(staff);
+    const [, voice2] = Array.from(staff.querySelectorAll(MUSIC_VOICE)) as any[];
+    const lower = Array.from(voice2.querySelectorAll(MUSIC_NOTE)) as any[];
+    rhythm.forEach((note, i) =>
+      expect(left(note)).toBeCloseTo(left(lower[i]), 0)
+    );
+  });
+
+  it('fills the bar like a voice, hiding what overflows with a warning', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const staff = renderStaff(
+      `<music-rhythm-line>
+        <music-note duration="half"></music-note>
+        <music-note duration="half"></music-note>
+      </music-rhythm-line>
+      <music-note note="A" octave="4" duration="dotted-half"></music-note>`
+    );
+    const [, second] = rhythmNotes(staff);
+    expect(second.style.display).toBe('none');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('[rhythm line]'));
+    warn.mockRestore();
+  });
+
+  it('rises clear of high notes and their signs', () => {
+    const height = (octave: number, sign = '') => {
+      const staff = renderStaff(
+        `<music-rhythm-line><music-note duration="dotted-half"></music-note></music-rhythm-line>
+         <music-note note="C" octave="${octave}" duration="dotted-half" ${sign}></music-note>`
+      );
+      const y = rhythmNotes(staff)[0].staffY;
+      document.body.innerHTML = '';
+      return y;
+    };
+    const high = height(6);
+    expect(high).toBeLessThan(height(4));
+    expect(height(6, 'sign="plus"')).toBeLessThan(high);
   });
 });
 

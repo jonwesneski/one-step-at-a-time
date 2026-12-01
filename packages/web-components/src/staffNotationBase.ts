@@ -135,8 +135,11 @@ import {
   levelStackRows,
   marksWidthPx,
   type NoteMarks,
+  resolveNoteMarks,
   signBlock,
   type SignBlock,
+  signBlockBelow,
+  signItemHeightsPx,
   splitArticulationForSigns,
   stackHeightPx,
 } from './rules/markStackRules';
@@ -176,6 +179,7 @@ import {
   describeReminderEquals,
 } from './rules/repeatWarningRules';
 import { restShiftClearOfBeam, restToYCoordinate } from './rules/restRules';
+import { rhythmLineY } from './rules/rhythmLineRules';
 import {
   signArrowSegments,
   type SignBox,
@@ -382,6 +386,7 @@ import {
   MUSIC_NOTE,
   MUSIC_REST,
   MUSIC_REST_NODE,
+  MUSIC_RHYTHM_LINE_NODE,
   MUSIC_TREMOLO_NODE,
   MUSIC_TUPLET_NODE,
   MUSIC_VOICE_NODE,
@@ -467,6 +472,8 @@ import {
   REST_AFTER_DOWN_TAIL_EXTRA_ADVANCE_PX,
   REST_AFTER_UP_TAIL_EXTRA_ADVANCE_PX,
   REST_HALF_WIDTH_PX,
+  RHYTHM_LINE_SIGN_DROP_PX,
+  RHYTHM_LINE_TIE_ROOM_PX,
   SIGN_ARROW_GAP_PX,
   SIGN_ARROW_HEAD_WIDTH_PX,
   SIGN_ARROW_HEADED_MIN_PX,
@@ -515,6 +522,7 @@ import {
   TUPLET_STAFF_CLEARANCE_PX,
 } from './utils/notationDimensions';
 import {
+  flattenRhythmLine,
   flattenStaffSlotElements,
   VoiceFlattenResult,
 } from './utils/slotElements';
@@ -722,7 +730,8 @@ function elementHasShownAccidental(
 // A real voice number, or one of the two synthetic v1-scoped tracks: a
 // combined-voices stem (rules/voiceCombineRules.ts) or the shared whole-bar
 // rest (rules/voiceRestRules.ts).
-type VoiceKey = VoiceNumber | 'combined' | 'shared-rest';
+// A staff's <music-rhythm-line> is drawn as the 'rhythm' track.
+type VoiceKey = VoiceNumber | 'combined' | 'shared-rest' | 'rhythm';
 
 // One real voice's resolved Y-coordinates — the shared shape Pass 1.5
 // precomputes per voice (for resolveVoiceDirections' 3-voice heuristic) and
@@ -1236,6 +1245,11 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   // Voice-partitioned flattening result (always >=1 entry — see
   // flattenStaffSlotElements()).
   #voices: Map<VoiceNumber, VoiceFlattenResult> = new Map();
+  #rhythmLine: VoiceFlattenResult | null = null;
+  // The rhythm line's heads (staff Y); null without one.
+  #rhythmLineStaffY: number | null = null;
+  // The rhythm line's signs, drawn under its heads (container px).
+  #rhythmSigns: { sign: NoteSign; x: number; y: number }[] = [];
   // One VoiceRenderState per active voice key.
   #voiceRenderStates: Map<VoiceKey, VoiceRenderState> = new Map();
   // One per voice key (#containerFor), hidden rather than removed when the
@@ -2089,8 +2103,32 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     return 5;
   }
 
+  /**
+   * Set by a standalone `<music-rhythm-line>` on the staff it draws itself
+   * with: every entry is the rhythm line, with no stave, clef, key, time
+   * signature, barline or bar to fill.
+   */
+  rhythmOnly = false;
+
+  // A standalone rhythm line's notes are its own, slotted through.
+  protected override get connectorRoot(): ParentNode {
+    const host = (this.getRootNode() as ShadowRoot).host;
+    return this.rhythmOnly && host !== undefined ? host : super.connectorRoot;
+  }
+
   protected override get additionalStyles(): string {
-    return `
+    const rhythmOnly = this.rhythmOnly
+      ? `
+      .staff-container {
+        border: none !important;
+      }
+      .staff-line,
+      .end-barline {
+        display: none;
+      }
+    `
+      : '';
+    return `${rhythmOnly}
       ::slotted(music-note),
       ::slotted(music-chord),
       ::slotted(music-rest) {
@@ -2186,6 +2224,10 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   // At a row start: clef, key, time. Mid-row: a changed clef, then a key
   // change's naturals and new key, then a changed time signature.
   #drawDescribeGlyphs() {
+    if (this.rhythmOnly) {
+      this.#describeContainer.innerHTML = '';
+      return;
+    }
     const reminder = this.#describeReminder;
     if (this.#showDescribe) {
       this.#describeContainer.innerHTML = this.clefSvg;
@@ -2501,7 +2543,8 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   }
 
   #renderFromSlot(slot: HTMLSlotElement) {
-    const assignedElements = slot.assignedElements();
+    // Flattened, so a standalone rhythm line's slot hands over its notes.
+    const assignedElements = slot.assignedElements({ flatten: true });
     this.upgradeAssignedElements(assignedElements);
     const assigned = assignedElements.filter(
       (e) =>
@@ -2513,14 +2556,18 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         e.nodeName === MUSIC_TREMOLO_NODE ||
         e.nodeName === MUSIC_CLEF_NODE ||
         e.nodeName === MUSIC_BARLINE_NODE ||
-        e.nodeName === MUSIC_VOICE_NODE
+        e.nodeName === MUSIC_VOICE_NODE ||
+        e.nodeName === MUSIC_RHYTHM_LINE_NODE
     );
 
-    const { voices, streamMarkers } = flattenStaffSlotElements(
+    const { voices, streamMarkers, rhythmLine } = flattenStaffSlotElements(
       assigned,
       this.isPitched ? 'pitched' : 'drum'
     );
-    this.#voices = voices;
+    this.#voices = this.rhythmOnly ? new Map() : voices;
+    this.#rhythmLine = this.rhythmOnly
+      ? flattenRhythmLine(assignedElements)
+      : rhythmLine;
     this.#setStreamMarkers(
       this.isPitched ? streamMarkers : this.#withoutClefMarkers(streamMarkers)
     );
@@ -3013,6 +3060,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         const staffY = noteStaffYCoords.get(noteElement) ?? null;
         const triangle = isTriangle(noteElement.notehead);
         noteElement.batchUpdate(() => {
+          noteElement.pitchless = voiceKey === 'rhythm';
           noteElement.stemUp = stemUp;
           if (!isExternallyBeamed) {
             noteElement.stemExtension = isBeamed
@@ -3021,7 +3069,9 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           }
           noteElement.noFlags = isBeamed;
           noteElement.showAccidental =
-            accidentals.noteShowAccidentals.get(noteElement);
+            voiceKey === 'rhythm'
+              ? null
+              : accidentals.noteShowAccidentals.get(noteElement);
           noteElement.accidentalParenthesized =
             accidentals.parenthesizedAccidentals.has(noteElement);
           noteElement.staffY = staffY;
@@ -3162,6 +3212,45 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         arpeggioGroups: voiceData.arpeggioGroups,
         tremoloGroups,
       });
+    }
+
+    // The rhythm line fills the bar like a voice and shares its beats, but
+    // is no voice: nothing else on the staff takes it into account.
+    let rhythmInput: Pass1Voice | null = null;
+    if (this.#rhythmLine !== null) {
+      const line = this.#rhythmLine;
+      const { allowedElementCount, error } = this.rhythmOnly
+        ? { allowedElementCount: line.flatElements.length, error: null }
+        : computeAllowedElementCount(
+            line.flatElements,
+            this.effectiveTimeSig,
+            line.tupletsByIndex,
+            [],
+            []
+          );
+      if (error !== null) {
+        console.warn(`[rhythm line] ${error}`);
+      }
+      line.flatElements.forEach((element, i) => {
+        element.style.display = i < allowedElementCount ? '' : 'none';
+      });
+      const elements = line.flatElements.slice(0, allowedElementCount);
+      const beatOffsets = computeBeatOffsets(
+        elements,
+        line.tupletsByIndex,
+        new Set(),
+        new Map()
+      );
+      elements.forEach((element, i) =>
+        this.#beatOffsetByElement.set(element, beatOffsets[i])
+      );
+      rhythmInput = {
+        elements,
+        beatOffsets,
+        tupletsByIndex: line.tupletsByIndex,
+        arpeggioGroups: [],
+        tremoloGroups: [],
+      };
     }
 
     this.#flutterTongued = new Set();
@@ -3419,6 +3508,37 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         typeof voiceKey === 'number' ? yCoordsByVoice.get(voiceKey) : undefined
       );
       newRenderStates.set(voiceKey, state);
+    }
+
+    this.#rhythmLineStaffY = null;
+    if (rhythmInput !== null) {
+      const lineStaffY = this.#rhythmLineHeadStaffY(
+        newRenderStates,
+        rhythmInput.elements
+      );
+      const noteStaffYCoords = new Map<NoteElementType, number>();
+      for (const element of rhythmInput.elements) {
+        if (isNoteNodeName(element.nodeName)) {
+          noteStaffYCoords.set(element as NoteElementType, lineStaffY);
+        }
+      }
+      this.#rhythmLineStaffY = lineStaffY;
+      newRenderStates.set(
+        'rhythm',
+        this.#buildVoiceRenderState(
+          'rhythm',
+          rhythmInput.elements,
+          rhythmInput.beatOffsets,
+          rhythmInput.tupletsByIndex,
+          [],
+          [],
+          'up',
+          false,
+          accidentals,
+          { noteStaffYCoords, chordStaffYCoords: new Map() }
+        )
+      );
+      activeKeys.add('rhythm');
     }
 
     // Every voice key's previous elements, so a dropped element's
@@ -5474,7 +5594,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         element.style.left = `${xInWrapper}px`;
 
         if (element.nodeName === MUSIC_REST_NODE) {
-          if (!state.externallyPositionedRestIndices.has(i)) {
+          if (voiceKey === 'rhythm' && this.#rhythmLineStaffY !== null) {
+            element.style.top = `${
+              restToYCoordinate(element.duration) +
+              this.#rhythmLineStaffY -
+              (STAFF_TOP_LINE_Y + STAFF_BOTTOM_LINE_Y) / 2
+            }px`;
+          } else if (!state.externallyPositionedRestIndices.has(i)) {
             element.style.top = `${restToYCoordinate(
               element.duration,
               state.direction === null
@@ -5650,6 +5776,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     // Signs and fingering go over the beams as drawn, before anything placed
     // beside them.
     this.#layoutMarks();
+    this.#layoutRhythmSigns();
 
     // Bends and labels are placed once x is known, so the budgets count where
     // they really are.
@@ -8590,6 +8717,99 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     return tops.length === 0 ? null : Math.min(...tops);
   }
 
+  // A rhythm line's note's signs, as marks of their own: the note leaves
+  // them to the staff.
+  #rhythmSignMarks(element: NoteChordOrRestElementType): NoteMarks | null {
+    if (!isNoteNodeName(element.nodeName)) {
+      return null;
+    }
+    const note = element as NoteElementType;
+    const marks = resolveNoteMarks({
+      sign: note.sign,
+      signDirection: note.signDirection,
+      fingering: null,
+      fingeringDirection: 'vertical',
+      fingeringPlacement: 'above',
+      fingeringRef: null,
+    });
+    return marks === null || marks.signs.length === 0 ? null : marks;
+  }
+
+  // Where the rhythm line's heads sit (staff Y): over the stave, clear of
+  // every other track's ink and the signs above it, with room under the
+  // heads for its ties and its own signs.
+  #rhythmLineHeadStaffY(
+    states: ReadonlyMap<VoiceKey, VoiceRenderState>,
+    rhythmElements: readonly NoteChordOrRestElementType[]
+  ): number {
+    let ownInkTopY: number | null = null;
+    for (const [voiceKey, state] of states) {
+      state.elements.forEach((element, j) => {
+        let top = this.#entryInkY(state, j, true, false);
+        if (top === null) {
+          return;
+        }
+        // A tuplet's bracket stays with its notes, under the line.
+        top = Math.min(
+          top,
+          this.#aboveStaffDecorationTopY(voiceKey, state, j, true) ?? top
+        );
+        const marks =
+          isNoteNodeName(element.nodeName) || isChordNodeName(element.nodeName)
+            ? (element as NoteElementType | ChordElementType).marks
+            : null;
+        if (marks !== null) {
+          top -= SIGN_GAP_PX + stackHeightPx(aboveMarkHeightsPx(marks));
+        }
+        ownInkTopY = ownInkTopY === null ? top : Math.min(ownInkTopY, top);
+      });
+    }
+    const signsPx = Math.max(
+      0,
+      ...rhythmElements.map((element) => {
+        const marks = this.#rhythmSignMarks(element);
+        return marks === null ? 0 : stackHeightPx(signItemHeightsPx(marks));
+      })
+    );
+    if (this.rhythmOnly) {
+      return (STAFF_TOP_LINE_Y + STAFF_BOTTOM_LINE_Y) / 2;
+    }
+    const headY = rhythmLineY({
+      staffTopY: containerYOfStaffY(STAFF_TOP_LINE_Y),
+      ownInkTopY,
+      belowHeadPx:
+        signsPx > 0
+          ? RHYTHM_LINE_SIGN_DROP_PX + signsPx
+          : RHYTHM_LINE_TIE_ROOM_PX,
+    });
+    return headY - STAFF_Y_PADDING + NOTE_HEAD_Y_OFFSET_CORRECTION;
+  }
+
+  // The rhythm line's signs, stacked down from under its ties.
+  #layoutRhythmSigns(): void {
+    this.#rhythmSigns = [];
+    const state = this.#voiceRenderStates.get('rhythm');
+    if (state === undefined || this.#rhythmLineStaffY === null) {
+      return;
+    }
+    const topY =
+      containerYOfStaffY(this.#rhythmLineStaffY) + RHYTHM_LINE_SIGN_DROP_PX;
+    state.elements.forEach((element, i) => {
+      const marks = this.#rhythmSignMarks(element);
+      const block =
+        marks === null
+          ? null
+          : signBlockBelow(marks, this.#headCenterX(state, i), topY);
+      if (marks === null || block === null) {
+        return;
+      }
+      this.#signBlocks.set(element, block);
+      block.centers.forEach(({ x, y }, k) =>
+        this.#rhythmSigns.push({ sign: marks.signs[k], x, y })
+      );
+    });
+  }
+
   // Places each voice's passage lines (over every entry between their ends,
   // level, clear of the ink under them), the arrows from one entry's signs to
   // the next one's, and the sign trills to the end of their tie chains.
@@ -8610,6 +8830,12 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         arrows: [],
         trills: [],
       };
+      // A rhythm line's signs hang under its heads: its lines keep to them.
+      const rhythmSignTopY =
+        voiceKey === 'rhythm' && this.#rhythmLineStaffY !== null
+          ? containerYOfStaffY(this.#rhythmLineStaffY) +
+            RHYTHM_LINE_SIGN_DROP_PX
+          : null;
       const entering = continuations?.entering.get(voiceKey) ?? null;
       const { spans, warnings } = signLineSpans(
         state.elements.map((element, i) => {
@@ -8661,15 +8887,26 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
             restated = { sign, x, half };
             x1 = x + half + SIGN_LINE_START_GAP_PX;
             signY =
-              staffTopLineY - SIGN_STAFF_CLEARANCE_PX - signHeightPx(sign) / 2;
+              rhythmSignTopY !== null
+                ? rhythmSignTopY + signHeightPx(sign) / 2
+                : staffTopLineY -
+                  SIGN_STAFF_CLEARANCE_PX -
+                  signHeightPx(sign) / 2;
           } else {
             x1 = leftEdgeX;
-            signY = staffTopLineY - SIGN_STAFF_CLEARANCE_PX;
+            signY = rhythmSignTopY ?? staffTopLineY - SIGN_STAFF_CLEARANCE_PX;
           }
         }
+        // It stops short of the end entry's own signs.
+        const endBlock =
+          span.end === null
+            ? undefined
+            : this.#signBlocks.get(state.elements[span.end]);
         const x2 =
           span.end === null
             ? rightEdgeX
+            : endBlock !== undefined
+            ? endBlock.left - SIGN_LINE_END_GAP_PX
             : (state.noteXPositions.get(span.end) ?? 0) +
               this.#entryInkRight(state, span.end) +
               SIGN_LINE_END_GAP_PX;
@@ -8678,7 +8915,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           right: x2,
         });
         let y =
-          inkTop === null
+          inkTop === null || rhythmSignTopY !== null
             ? signY
             : Math.min(
                 signY,
@@ -8820,6 +9057,11 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       }
       for (const { sign, x, y } of placed.restated) {
         container.appendChild(createSignGlyph(sign, x, y));
+      }
+      if (voiceKey === 'rhythm') {
+        for (const { sign, x, y } of this.#rhythmSigns) {
+          container.appendChild(createSignGlyph(sign, x, y));
+        }
       }
       for (const { x1, x2, y, head } of placed.arrows) {
         container.appendChild(createSignArrowSvg(x1, x2, y, head));

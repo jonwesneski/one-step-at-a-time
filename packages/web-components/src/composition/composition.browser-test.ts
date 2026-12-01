@@ -5126,3 +5126,89 @@ test.describe(`${MUSIC_COMPOSITION} jazz slides`, () => {
     expect(await fallWidth()).toBeCloseTo(full as number, 0);
   });
 });
+
+test.describe(`${MUSIC_COMPOSITION} rhythm line`, () => {
+  const setUp = async (page: Page, width: number, withLine: boolean) => {
+    await page.evaluate(
+      ({ width, withLine }) => {
+        const host = document.getElementById('host');
+        if (host === null) {
+          throw new Error('host missing');
+        }
+        host.style.width = `${width}px`;
+        const rhythm = withLine
+          ? `<music-rhythm-line>${'<music-note duration="quarter" sign="plus"></music-note>'.repeat(
+              3
+            )}</music-rhythm-line>`
+          : '';
+        host.innerHTML = `<music-composition><music-measure><music-staff clef="treble" time="3/4">${rhythm}<music-note note="A" octave="4" duration="quarter" technique-text="harmon mute"></music-note><music-note note="B" octave="4" duration="quarter"></music-note><music-note note="C" octave="5" duration="quarter"></music-note></music-staff></music-measure></music-composition>`;
+      },
+      { width, withLine }
+    );
+    await waitForRedrawCycle(page);
+    await waitForRedrawCycle(page);
+  };
+  // How high the text stands over the stave.
+  const textTop = (page: Page) =>
+    page.evaluate(() => {
+      const root = document.querySelector('music-staff')?.shadowRoot;
+      const text = root?.querySelector('.technique-text');
+      const stave = root?.querySelector('.staff-container');
+      return text && stave
+        ? text.getBoundingClientRect().top - stave.getBoundingClientRect().top
+        : null;
+    });
+
+  test('lifts the staff’s technique text over it, and lowers it once removed', async ({
+    page,
+  }) => {
+    await setUp(page, 900, false);
+    const alone = (await textTop(page)) as number;
+    await page.evaluate(() => {
+      const staff = document.querySelector('music-staff');
+      const line = document.createElement('music-rhythm-line');
+      for (let i = 0; i < 3; i++) {
+        const note = document.createElement('music-note');
+        note.setAttribute('duration', 'quarter');
+        note.setAttribute('sign', 'plus');
+        line.appendChild(note);
+      }
+      staff?.prepend(line);
+    });
+    await waitForRedrawCycle(page);
+    await waitForRedrawCycle(page);
+    const lifted = (await textTop(page)) as number;
+    expect(lifted).toBeLessThan(alone - 10);
+    await page.evaluate(() =>
+      document.querySelector('music-rhythm-line')?.remove()
+    );
+    await waitForRedrawCycle(page);
+    await waitForRedrawCycle(page);
+    expect(await textTop(page)).toBeCloseTo(alone, 0);
+  });
+
+  test('keeps its beats over the stave’s notes as the bar narrows', async ({
+    page,
+  }) => {
+    await setUp(page, 1100, true);
+    const offsets = () =>
+      page.evaluate(() => {
+        const left = (element: Element) => element.getBoundingClientRect().left;
+        const rhythm = Array.from(
+          document.querySelectorAll('music-rhythm-line music-note')
+        );
+        const played = Array.from(
+          document.querySelectorAll('music-staff > music-note')
+        );
+        return rhythm.map((note, i) => left(note) - left(played[i]));
+      });
+    for (const offset of await offsets()) {
+      expect(Math.abs(offset)).toBeLessThan(1);
+    }
+    await resizeHost(page, 420);
+    await waitForRedrawCycle(page);
+    for (const offset of await offsets()) {
+      expect(Math.abs(offset)).toBeLessThan(1);
+    }
+  });
+});

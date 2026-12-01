@@ -2239,6 +2239,20 @@ export const SLIDE_NEXT_GAP_PX = STAFF_LINE_SPACING * 0.5;
 /** Shortest a slide-out may be shortened to, against its full length; shorter, it is dropped. */
 export const SLIDE_MIN_FRACTION = 0.6;
 
+// ─── Rhythm line ────────────────────────────────────────────────────────────
+
+/** Least height (px) of a rhythm line's heads over the top stave line. = 3 × STAFF_LINE_SPACING */
+export const RHYTHM_LINE_STAFF_GAP_PX = STAFF_LINE_SPACING * 3;
+
+/** Gap (px) from a rhythm line's lowest ink to the staff's own ink under it. = 1.25 × STAFF_LINE_SPACING */
+export const RHYTHM_LINE_INK_GAP_PX = STAFF_LINE_SPACING * 1.25;
+
+/** Drop (px) from a rhythm line's heads to the top of the signs under them, a tie between. = 1.8 × STAFF_LINE_SPACING */
+export const RHYTHM_LINE_SIGN_DROP_PX = STAFF_LINE_SPACING * 1.8;
+
+/** Drop (px) from a rhythm line's heads to the bottom of a tie under them. = 1.3 × STAFF_LINE_SPACING */
+export const RHYTHM_LINE_TIE_ROOM_PX = STAFF_LINE_SPACING * 1.3;
+
 // ─── Fingering ──────────────────────────────────────────────────────────────
 
 /** Diameter (px) of a fingering diagram's key. = 0.7 × STAFF_LINE_SPACING */

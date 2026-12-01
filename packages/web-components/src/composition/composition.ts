@@ -800,6 +800,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
           this.#updateSignLineContinuations();
           this.#alignRowStaffSpace();
         }
+        this.#warnRhythmLineGaps();
         if (this.#updateHarmonicSeriesContinuations()) {
           this.#updateHarmonicSeriesContinuations();
           this.#alignRowStaffSpace();
@@ -1833,16 +1834,17 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
       return changed;
     }
 
-    // Each voice's entries over its track, with the bar each stands in.
+    // Each voice's entries over its track, with the bar each stands in; a
+    // rhythm line is a track of its own.
     #trackVoices(): {
       track: { staff: HTMLElement; rowIndex: number }[];
-      voice: VoiceNumber;
+      voice: VoiceNumber | 'rhythm';
       elements: NoteChordOrRestElementType[];
       barOf: number[];
     }[] {
       const voices: {
         track: { staff: HTMLElement; rowIndex: number }[];
-        voice: VoiceNumber;
+        voice: VoiceNumber | 'rhythm';
         elements: NoteChordOrRestElementType[];
         barOf: number[];
       }[] = [];
@@ -1850,11 +1852,15 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
         const flattened = track.map(({ staff }) =>
           flattenStaffSlotElements(Array.from(staff.children))
         );
-        for (const voice of [1, 2, 3] as VoiceNumber[]) {
+        for (const voice of [1, 2, 3, 'rhythm'] as const) {
           const elements: NoteChordOrRestElementType[] = [];
           const barOf: number[] = [];
           flattened.forEach((flatten, bar) => {
-            const voiceElements = flatten.voices.get(voice)?.flatElements ?? [];
+            const voiceElements =
+              (voice === 'rhythm'
+                ? flatten.rhythmLine
+                : flatten.voices.get(voice)
+              )?.flatElements ?? [];
             elements.push(...voiceElements);
             barOf.push(...voiceElements.map(() => bar));
           });
@@ -1872,6 +1878,30 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
       if (this.#signWarnings.get(element) !== message) {
         this.#signWarnings.set(element, message);
         console.warn(`[music-composition] ${message}`, element);
+      }
+    }
+
+    // A rhythm line just stops at a bar without one; a tie into that bar has
+    // nothing to end on.
+    #warnRhythmLineGaps(): void {
+      for (const { track, voice, elements, barOf } of this.#trackVoices()) {
+        if (voice !== 'rhythm') {
+          continue;
+        }
+        elements.forEach((element, i) => {
+          const tie = noteOrChordOf(element)?.tie ?? null;
+          const nextBar = barOf[i] + 1;
+          if (
+            tiesOn(tie) &&
+            nextBar < track.length &&
+            (i === elements.length - 1 || barOf[i + 1] > nextBar)
+          ) {
+            this.#warnSignOnce(
+              element,
+              "a rhythm line's tie runs into a bar with no rhythm line"
+            );
+          }
+        });
       }
     }
 
@@ -1927,8 +1957,8 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
       levelVoice = false
     ): boolean {
       type Continuations = {
-        entering: Map<VoiceNumber, SignLineEntering>;
-        leaving: Set<VoiceNumber>;
+        entering: Map<VoiceNumber | 'rhythm', SignLineEntering>;
+        leaving: Set<VoiceNumber | 'rhythm'>;
         rows: Map<Element, number>;
       };
       const byStaff = new Map<Element, Continuations>();

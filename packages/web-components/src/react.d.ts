@@ -222,6 +222,7 @@ declare module 'react' {
         'technique-text-placement'?: TextPlacement;
         'technique-text-style'?: TextStyle;
       };
+      'music-rhythm-line': WebComponentProps;
       'music-voice': WebComponentProps & {
         /** `cue` draws every note and chord in the voice at ¾ size. */
         size?: NoteSize;

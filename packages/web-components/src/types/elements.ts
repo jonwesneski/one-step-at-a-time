@@ -397,6 +397,8 @@ export interface INoteElement {
   // in-staff triangle), so ornaments stay on their real staff positions. Null
   // otherwise.
   nominalStaffY: number | null;
+  // Set by the staff for its rhythm line's notes (see <music-rhythm-line>).
+  pitchless: boolean;
   batchUpdate(fn: () => void): void;
 }
 

@@ -3,6 +3,7 @@
  */
 import '../index';
 import type { StaffElementType } from '../types/elements';
+import { collectConnectorPairs } from '../utils/connectorsBuilder';
 import {
   COMMON_ATTRIBUTES,
   MUSIC_BARLINE,
@@ -11,6 +12,7 @@ import {
   MUSIC_MEASURE,
   MUSIC_NOTE,
   MUSIC_REST,
+  MUSIC_RHYTHM_LINE,
   MUSIC_STAFF,
   MUSIC_VOICE,
 } from '../utils/consts';
@@ -1118,6 +1120,107 @@ describe(`${MUSIC_COMPOSITION} harmonic series over a barline`, () => {
     expect(
       warn.mock.calls.filter(([message]) =>
         String(message).includes('harmonic-series-stop closes no')
+      )
+    ).toHaveLength(1);
+    warn.mockRestore();
+  });
+});
+
+describe(`${MUSIC_COMPOSITION} rhythm line over a barline`, () => {
+  const rhythmNote = (attributes: Record<string, string>): Element => {
+    const note = document.createElement(MUSIC_NOTE);
+    for (const [name, value] of Object.entries(attributes)) {
+      note.setAttribute(name, value);
+    }
+    return note;
+  };
+  const playedNote = (attributes: Record<string, string> = {}): Element =>
+    rhythmNote({ note: 'A', octave: '4', duration: 'whole', ...attributes });
+  const line = (notes: Element[]): Element => {
+    const element = document.createElement(MUSIC_RHYTHM_LINE);
+    element.append(...notes);
+    return element;
+  };
+
+  it('ties its last note into the next bar’s rhythm line, not the played notes', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const from = rhythmNote({ duration: 'whole', sign: 'plus', tie: 'start' });
+    const into = rhythmNote({ duration: 'half', tie: 'end' });
+    addMeasure(composition, {}, () => [
+      line([from]),
+      playedNote({ tie: 'start' }),
+    ]);
+    addMeasure(composition, {}, () => [
+      line([into, rhythmNote({ duration: 'half' })]),
+      playedNote({ tie: 'end' }),
+    ]);
+    await nextFrame();
+    const ties = collectConnectorPairs(composition).pairs.filter(
+      ({ kind }) => kind === 'tie'
+    );
+    expect(ties.map(({ start, end }) => [start, end])).toContainEqual([
+      from,
+      into,
+    ]);
+    expect(ties).toHaveLength(2);
+  });
+
+  it('draws bar 2’s arrows from tied notes to the next sign (R2)', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const staff = addMeasure(
+      composition,
+      {},
+      () => [
+        line([
+          rhythmNote({ duration: 'sixteenth', tie: 'end' }),
+          rhythmNote({
+            duration: 'dotted-eighth',
+            sign: 'circle',
+            tie: 'start',
+          }),
+          rhythmNote({ duration: 'sixteenth', tie: 'end', 'sign-arrow': '' }),
+          rhythmNote({ duration: 'dotted-eighth', sign: 'plus', tie: 'start' }),
+          rhythmNote({ duration: 'eighth', tie: 'end', 'sign-arrow': '' }),
+          rhythmNote({ duration: 'eighth', sign: 'circle' }),
+        ]),
+        playedNote({ duration: 'dotted-half' }),
+      ],
+      { time: '3/4' }
+    );
+    staff.shadowRoot.querySelector(
+      '.transcribe-container'
+    ).getBoundingClientRect = () =>
+      ({
+        width: 500,
+        left: 0,
+        right: 500,
+        top: 0,
+        bottom: 0,
+        height: 0,
+      } as DOMRect);
+    staff.setAttribute('key-sig', 'C');
+    await nextFrame();
+    expect(
+      staff.shadowRoot.querySelectorAll('.sign-lines-container .sign-arrow')
+    ).toHaveLength(2);
+  });
+
+  it('warns about a tie into a bar with no rhythm line', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    addMeasure(composition, {}, () => [
+      line([rhythmNote({ duration: 'whole', tie: 'start' })]),
+      playedNote(),
+    ]);
+    addMeasure(composition, {}, () => [playedNote()]);
+    await nextFrame();
+    await nextFrame();
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('runs into a bar with no rhythm line')
       )
     ).toHaveLength(1);
     warn.mockRestore();
