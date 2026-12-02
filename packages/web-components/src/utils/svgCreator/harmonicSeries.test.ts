@@ -44,6 +44,21 @@ describe('createHarmonicSeriesLabel', () => {
       Number(glyph.getAttribute('y')) + Number(glyph.getAttribute('height'))
     ).toBeCloseTo(40);
   });
+
+  it('closes the bracket against the accidental', () => {
+    const parts = harmonicSeriesLabelParts('Eb', true);
+    const label = createHarmonicSeriesLabel(10, 40, parts);
+    const glyph = label.querySelector('.harmonic-series-accidental')!;
+    const after = label.querySelectorAll('text')[1];
+    expect(Number(after.getAttribute('x'))).toBeCloseTo(
+      Number(glyph.getAttribute('x')) + Number(glyph.getAttribute('width'))
+    );
+    expect(harmonicSeriesLabelWidthPx(parts)).toBeCloseTo(
+      Number(after.getAttribute('x')) -
+        10 +
+        harmonicSeriesLabelWidthPx({ before: ')', accidental: null, after: '' })
+    );
+  });
 });
 
 describe('fitDashGap', () => {

@@ -241,6 +241,13 @@ describe('secondaryBeamBreaks', () => {
     ]).toEqual([4]);
   });
 
+  it('leaves a run that takes no time whole, on a beat or off it', () => {
+    const arpeggioRun = (offset: number) =>
+      Array.from({ length: 4 }, () => ({ offset, beamCount: 3 }));
+    expect(secondaryBeamBreaks(arpeggioRun(0), [4, 4], false).size).toBe(0);
+    expect(secondaryBeamBreaks(arpeggioRun(1 / 8), [4, 4], false).size).toBe(0);
+  });
+
   it('breaks semiquavers over half a 4/4 bar at the beat', () => {
     expect([
       ...secondaryBeamBreaks(run(Array(8).fill(s16)), [4, 4], false),

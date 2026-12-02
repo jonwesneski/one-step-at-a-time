@@ -263,7 +263,7 @@ import {
   resolveStemlessClusters,
   type UnisonPartDescriptor,
 } from './rules/unisonRules';
-import type { VerticalBand } from './rules/verticalSpaceRules';
+import { bottomClearOf, type VerticalBand } from './rules/verticalSpaceRules';
 import {
   CombinedGroup,
   detectCombinableGroups,
@@ -430,6 +430,7 @@ import {
   HAIRPIN_AXIS_RISE_PX,
   HAIRPIN_DYNAMIC_GAP_PX,
   HAIRPIN_OPEN_HEIGHT,
+  HARMONIC_SERIES_DASH_PX,
   HARMONIC_SERIES_END_GAP_PX,
   HARMONIC_SERIES_HOOK_PX,
   HARMONIC_SERIES_LINE_RAISE_PX,
@@ -5119,12 +5120,14 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   // Sets the standard x/width/viewBox/height attributes shared by every
   // per-voice overlay container (beams/tuplets/dynamics/trill-lines) — they
   // all cover exactly the same notes area.
+  // A staff measured before it has a width has no notes area.
   #sizeVoiceContainer(container: SVGSVGElement, remainingWidth: number): void {
+    const width = Math.max(0, remainingWidth);
     container.setAttribute('x', `${this.describeEndX}`);
-    container.setAttribute('width', `${remainingWidth}`);
+    container.setAttribute('width', `${width}`);
     container.setAttribute(
       'viewBox',
-      `0 0 ${remainingWidth} ${STAFF_TRANSCRIPTION_HEIGHT}`
+      `0 0 ${width} ${STAFF_TRANSCRIPTION_HEIGHT}`
     );
     container.setAttribute('height', `${STAFF_TRANSCRIPTION_HEIGHT}`);
   }
@@ -5999,11 +6002,12 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           );
           const span = { left, right };
           const height = techniqueLabelHeightPx(label);
-          const bottom = this.#clearOfPlaced(
+          const bottom = bottomClearOf(
             this.#techniqueLabelClearBaselineY(voiceKey, state, i, label, span),
             height,
             span,
-            [...carried, ...placed]
+            [...carried, ...placed],
+            TECHNIQUE_LABEL_GAP_PX
           );
           placed.push({
             voiceKey,
@@ -6079,13 +6083,18 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
             drawn === null
               ? leftEdgeX
               : drawn.right + HARMONIC_SERIES_START_GAP_PX;
+          // A closed passage keeps its hook, past its label when the label
+          // reaches beyond the last note.
           const x2 =
             span.end === null
               ? rightEdgeX
               : Math.min(
-                  (state.noteXPositions.get(span.end) ?? 0) +
-                    this.#entryInkRight(state, span.end) +
-                    HARMONIC_SERIES_END_GAP_PX,
+                  Math.max(
+                    (state.noteXPositions.get(span.end) ?? 0) +
+                      this.#entryInkRight(state, span.end) +
+                      HARMONIC_SERIES_END_GAP_PX,
+                    x1 + HARMONIC_SERIES_DASH_PX
+                  ),
                   nextLabelLeft(span.start ?? -1) - HARMONIC_SERIES_NEXT_GAP_PX
                 );
           if (x2 > x1) {
@@ -6123,11 +6132,12 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
             HARMONIC_SERIES_HOOK_PX - HARMONIC_SERIES_LINE_RAISE_PX
           );
         }
-        bottom = this.#clearOfPlaced(
+        bottom = bottomClearOf(
           bottom,
           TECHNIQUE_LABEL_FONT_SIZE_PX,
           rect,
-          [...carried, ...placed]
+          [...carried, ...placed],
+          TECHNIQUE_LABEL_GAP_PX
         );
         candidates.push({
           voiceKey,
@@ -7454,31 +7464,6 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       : graceHeadsBottomY(descriptors, containerYOfStaffY(headStaffY), ratio);
   }
 
-  // A label's baseline moved up past the placed labels it would overlap.
-  #clearOfPlaced(
-    from: number,
-    height: number,
-    { left, right }: { left: number; right: number },
-    placed: readonly PlacedAboveStaffRect[]
-  ): number {
-    let baseline = from;
-    let moved = true;
-    while (moved) {
-      moved = false;
-      for (const other of placed) {
-        const overlapsAcross = other.left < right && left < other.right;
-        const overlapsDown =
-          baseline - height < other.bottom + TECHNIQUE_LABEL_GAP_PX &&
-          baseline + TECHNIQUE_LABEL_GAP_PX > other.top;
-        if (overlapsAcross && overlapsDown) {
-          baseline = other.top - TECHNIQUE_LABEL_GAP_PX;
-          moved = true;
-        }
-      }
-    }
-    return baseline;
-  }
-
   // An entry's slides, each at the head it leaves or enters (container Y):
   // a chord's own slide into its lowest head from below or its highest from
   // above, and out of its highest upward or its lowest downward; a slotted
@@ -7916,20 +7901,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           }
         }
         const height = breathMarkHeightPx(kind);
-        let moved = true;
-        while (moved) {
-          moved = false;
-          for (const other of placed) {
-            const overlapsAcross = other.left < right && left < other.right;
-            const overlapsDown =
-              bottom - height < other.bottom + BREATH_MARK_INK_GAP_PX &&
-              bottom + BREATH_MARK_INK_GAP_PX > other.top;
-            if (overlapsAcross && overlapsDown) {
-              bottom = other.top - BREATH_MARK_INK_GAP_PX;
-              moved = true;
-            }
-          }
-        }
+        bottom = bottomClearOf(
+          bottom,
+          height,
+          { left, right },
+          placed,
+          BREATH_MARK_INK_GAP_PX
+        );
         placed.push({ left, right, top: bottom - height, bottom });
         container.appendChild(createBreathMarkSvg(kind, centerX, bottom));
       }

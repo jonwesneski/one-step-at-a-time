@@ -2243,11 +2243,849 @@ export const WoodwindSectionLayout: Story = {
   `,
 };
 
+// A hand-stopped passage: tied minims into a quaver, then a beamed run;
+// `perNote` signs every note, otherwise one `+` starts a passage line that
+// ends with a hook after the run.
+const handStoppedPassage = (perNote: boolean) => html`
+  <music-measure>
+    <music-staff clef="treble" label=${perNote ? 'Horn' : nothing}>
+      <music-note
+        note="C"
+        octave="5"
+        duration="half"
+        sign="plus"
+        sign-line=${perNote ? nothing : 'start'}
+        tie="start"
+      ></music-note>
+    </music-staff>
+  </music-measure>
+  <music-measure>
+    <music-staff clef="treble">
+      <music-note
+        note="C"
+        octave="5"
+        duration="half"
+        sign=${perNote ? 'plus' : nothing}
+        tie="continue"
+      ></music-note>
+    </music-staff>
+  </music-measure>
+  <music-measure>
+    <music-staff clef="treble">
+      <music-note
+        note="C"
+        octave="5"
+        duration="eighth"
+        sign=${perNote ? 'plus' : nothing}
+        tie="end"
+      ></music-note>
+      <music-rest duration="eighth"></music-rest>
+      <music-note
+        note="F"
+        octave="4"
+        duration="eighth"
+        sign=${perNote ? 'plus' : nothing}
+      ></music-note>
+      ${[0, 1, 2, 3].map(
+        (index) => html`<music-note
+          note="F"
+          octave="4"
+          duration="thirtysecond"
+          sign=${perNote ? 'plus' : nothing}
+          sign-line=${!perNote && index === 3 ? 'end' : nothing}
+        ></music-note>`
+      )}
+    </music-staff>
+  </music-measure>
+  <music-measure>
+    <music-staff clef="treble">
+      <music-rest duration="eighth"></music-rest>
+      <music-note
+        note="C"
+        octave="5"
+        duration="eighth"
+        sign="circle"
+        slur="start"
+      ></music-note>
+      <music-note
+        note="C"
+        octave="5"
+        duration="quarter"
+        slur="end"
+      ></music-note>
+    </music-staff>
+  </music-measure>
+`;
+
+// Open, stopped, open, with a glissando from the open A to the stopped B♭.
+const handStoppedGlissando = html`
+  <music-composition time="3/4">
+    <music-measure>
+      <music-staff clef="treble" label="Horn|(in F)">
+        <music-note
+          note="A"
+          octave="4"
+          duration="quarter"
+          sign="circle"
+          glissando="start"
+        ></music-note>
+        <music-note
+          note="Bb"
+          octave="4"
+          duration="quarter"
+          sign="plus"
+          glissando="end"
+        ></music-note>
+        <music-note
+          note="A"
+          octave="4"
+          duration="quarter"
+          sign="circle"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
+
+/**
+ * Horn hand-stopping. A `+` over every stopped note, the beamed run's signs
+ * levelled in one row, and `○` on the next open note; or one `+` starting a
+ * passage line (`sign-line`) that ends with a hook after the last stopped
+ * note. Narrowed, the line breaks at the system's end and restates its `+`
+ * on the next system. A slur between two neighbouring notes stays at the
+ * heads, under the `○`.
+ *
+ * Britten's hand-stopped glissando: an accent stands outside the `+`, a
+ * phrase slur from the same note as the inner one (`slur-group`) encloses
+ * it, and the fermata is outermost, over the slur's end. The open A to the
+ * stopped B♭ is the glissando's first half; a note can't both end one
+ * glissando and start another, so the line back to the open A is left out.
+ * Last, a half-stopped note: `sign="circle-plus"` ⊕.
+ */
+export const HornHandStopping: Story = {
+  name: 'Horn Hand-Stopping (Reference)',
+  render: () => html`
+    <music-composition time="2/4"
+      >${handStoppedPassage(true)}</music-composition
+    >
+    <music-composition time="2/4">
+      ${handStoppedPassage(false)}
+    </music-composition>
+    <div style="max-width: 420px">
+      <music-composition time="2/4">
+        ${handStoppedPassage(false)}
+      </music-composition>
+    </div>
+    ${handStoppedGlissando}
+    <music-composition time="4/4">
+      <music-measure>
+        <music-staff clef="treble" label="Horn|(in F)">
+          <music-rest duration="quarter"></music-rest>
+          <music-note
+            note="D#"
+            octave="5"
+            duration="quarter"
+            sign="circle"
+            slur="start"
+            slur-group="phrase"
+            dynamic="pp"
+          ></music-note>
+          <music-note
+            note="D"
+            octave="5"
+            duration="half"
+            sign="plus"
+            articulation="accent"
+            slur="end"
+            swell
+          ></music-note>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="treble">
+          <music-note
+            note="D#"
+            octave="5"
+            duration="quarter"
+            sign="circle"
+            slur="start"
+            swell="crescendo"
+          ></music-note>
+          <music-note
+            note="D"
+            octave="5"
+            duration="dotted-quarter"
+            sign="plus"
+            articulation="accent"
+            glissando="start"
+            swell="diminuendo"
+          ></music-note>
+          <music-note
+            note="D#"
+            octave="5"
+            duration="dotted-quarter"
+            sign="circle"
+            articulation="fermata"
+            glissando="end"
+            slur="end"
+            slur-group="phrase"
+            dynamic="pp"
+            swell="diminuendo"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+    <music-composition time="2/4">
+      <music-measure>
+        <music-staff clef="treble" label="Horn">
+          <music-note
+            note="G"
+            octave="4"
+            duration="half"
+            sign="circle-plus"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+  `,
+};
+
+/**
+ * Hand positions for a harmon or plunger mute. The legend as notes:
+ * covered `+`, uncovered `○`; a gradual change, an arrow to the next sign
+ * (`sign-arrow`); a sudden change, signs side by side
+ * (`sign-direction="horizontal"`); and a trill between the two
+ * (`sign-trill`). A trombone with a plunger mute writes the changes as tied
+ * rhythm, the arrows starting over the tied, unsigned note; a trumpet with a
+ * harmon mute writes them as a line of rhythm above the stave
+ * (`<music-rhythm-line>`), its signs under its heads and the mute's name
+ * above it.
+ */
+export const MutesAndHandPositions: Story = {
+  name: 'Mutes And Hand Positions (Reference)',
+  render: () => html`
+    <music-composition time="4/4">
+      <music-measure>
+        <music-staff clef="bass">
+          <music-note
+            note="F"
+            octave="3"
+            duration="half"
+            sign="plus"
+          ></music-note>
+          <music-note
+            note="F"
+            octave="3"
+            duration="half"
+            sign="circle"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="bass">
+          <music-note
+            note="F"
+            octave="3"
+            duration="quarter"
+            sign="circle"
+            sign-arrow
+          ></music-note>
+          <music-note
+            note="F"
+            octave="3"
+            duration="quarter"
+            sign="plus"
+            sign-arrow
+          ></music-note>
+          <music-note
+            note="F"
+            octave="3"
+            duration="half"
+            sign="circle"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="bass">
+          <music-note
+            note="F"
+            octave="3"
+            duration="half"
+            sign="circle,plus"
+            sign-direction="horizontal"
+          ></music-note>
+          <music-note
+            note="F"
+            octave="3"
+            duration="half"
+            sign="plus,circle"
+            sign-direction="horizontal"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="bass">
+          <music-note
+            note="F"
+            octave="3"
+            duration="whole"
+            sign="circle,plus"
+            sign-direction="horizontal"
+            sign-trill
+          ></music-note>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+    <music-composition time="2/4">
+      <music-measure>
+        <music-staff clef="bass" label="Trombone">
+          <music-tuplet ratio="3">
+            <music-note
+              note="F"
+              octave="3"
+              duration="eighth"
+              sign="plus"
+              tie="start"
+              technique-text="plunger mute"
+            ></music-note>
+            <music-note
+              note="F"
+              octave="3"
+              duration="eighth"
+              sign="circle"
+              tie="continue"
+            ></music-note>
+            <music-note
+              note="F"
+              octave="3"
+              duration="eighth"
+              sign="plus"
+              tie="continue"
+            ></music-note>
+          </music-tuplet>
+          <music-note
+            note="F"
+            octave="3"
+            duration="dotted-eighth"
+            tie="continue"
+          ></music-note>
+          <music-note
+            note="F"
+            octave="3"
+            duration="sixteenth"
+            sign="circle"
+            tie="continue"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="bass">
+          <music-note
+            note="F"
+            octave="3"
+            duration="quarter"
+            tie="continue"
+            sign-arrow
+          ></music-note>
+          <music-note
+            note="F"
+            octave="3"
+            duration="eighth"
+            sign="plus"
+            sign-arrow
+            tie="continue"
+          ></music-note>
+          <music-note
+            note="F"
+            octave="3"
+            duration="eighth"
+            sign="circle"
+            tie="end"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+    <music-composition time="3/4">
+      <music-measure>
+        <music-staff clef="treble" label="Trumpet">
+          <music-rhythm-line>
+            <music-tuplet ratio="3">
+              <music-note duration="eighth" sign="plus"></music-note>
+              <music-note duration="eighth" sign="circle"></music-note>
+              <music-note duration="sixteenth" sign="plus"></music-note>
+              <music-note
+                duration="sixteenth"
+                sign="circle"
+                tie="start"
+              ></music-note>
+            </music-tuplet>
+            <music-note duration="dotted-quarter" tie="end"></music-note>
+            <music-note duration="eighth" sign="plus" tie="start"></music-note>
+          </music-rhythm-line>
+          <music-note
+            note="A"
+            octave="4"
+            duration="dotted-half"
+            tie="start"
+            technique-text="harmon mute"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="treble">
+          <music-rhythm-line>
+            <music-note duration="sixteenth" tie="end"></music-note>
+            <music-note
+              duration="dotted-eighth"
+              sign="circle"
+              tie="start"
+            ></music-note>
+            <music-note duration="sixteenth" tie="end" sign-arrow></music-note>
+            <music-note
+              duration="dotted-eighth"
+              sign="plus"
+              tie="start"
+            ></music-note>
+            <music-note duration="eighth" tie="end" sign-arrow></music-note>
+            <music-note duration="eighth" sign="circle"></music-note>
+          </music-rhythm-line>
+          <music-note
+            note="A"
+            octave="4"
+            duration="dotted-half"
+            tie="end"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+  `,
+};
+
+/**
+ * A horn's valve tremolo, alternating fingerings of one pitch
+ * (`tremolo-label="valve-trem"`), and a trombone moving its slide while
+ * holding the pitch in the tenor clef, the positions written as technique
+ * text with _e sim._ in italics (`_…_`).
+ */
+export const ValveTremoloAndSlidePositions: Story = {
+  name: 'Valve Tremolo And Slide Positions (Reference)',
+  render: () => html`
+    <music-composition time="1/4">
+      <music-measure>
+        <music-staff clef="treble" label="Horn">
+          <music-note
+            note="C#"
+            octave="5"
+            duration="quarter"
+            stem-direction="down"
+            tremolo="unmeasured"
+            tremolo-label="valve-trem"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+    <music-composition time="4/4">
+      <music-measure>
+        <music-staff clef="tenor" label="Trombone">
+          <music-note
+            note="E"
+            octave="4"
+            duration="whole"
+            tie="start"
+            technique-text="move slide while holding pitch|II-V-VII-V-II _e sim._"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="tenor">
+          <music-note
+            note="E"
+            octave="4"
+            duration="whole"
+            tie="end"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+  `,
+};
+
+/**
+ * Brass glissandos: a trumpet's half-valve glissando
+ * (`glissando-label="half-valve"`); a hand-stopped glissando on the horn; a
+ * lip glissando over the harmonic series (Benjamin: _At First Light_), its
+ * _gliss._ written as italic text below the stave; a trombone run over two
+ * harmonic series, slide positions `I` and `II` (`harmonic-series`),
+ * changing from bass to tenor clef inside the beamed run; and an unmeasured
+ * harmonic glissando (`glissando-label="harm"`).
+ */
+export const BrassGlissandos: Story = {
+  name: 'Brass Glissandos (Reference)',
+  render: () => html`
+    <music-composition time="2/4">
+      <music-measure>
+        <music-staff clef="treble" label="Trumpet">
+          <music-note
+            note="F#"
+            octave="4"
+            duration="quarter"
+            glissando="start"
+            glissando-label="half-valve"
+          ></music-note>
+          <music-note
+            note="A"
+            octave="4"
+            duration="quarter"
+            glissando="end"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+    ${handStoppedGlissando}
+    <music-composition time="3/4">
+      <music-measure>
+        <music-staff clef="treble" label="Horn|(in F)">
+          <music-rest duration="eighth"></music-rest>
+          <music-note
+            note="C"
+            octave="3"
+            duration="eighth"
+            tie="start"
+            slur="start"
+            dynamic="p"
+            crescendo="start"
+          ></music-note>
+          ${(
+            [
+              ['C', '3'],
+              ['G', '3'],
+              ['C', '4'],
+              ['E', '4'],
+              ['G', '4'],
+              ['Bb', '4'],
+              ['C', '5'],
+              ['D', '5'],
+            ] as const
+          ).map(
+            ([note, octave], index) => html`<music-note
+              note=${note}
+              octave=${octave}
+              duration="thirtysecond"
+              tie=${index === 0 ? 'end' : nothing}
+              technique-text=${index === 0
+                ? '_dolce_'
+                : index === 3
+                ? '_gliss._'
+                : nothing}
+              technique-text-placement=${index === 3 ? 'below' : nothing}
+            ></music-note>`
+          )}
+          <music-tuplet ratio="7">
+            ${(
+              [
+                ['C', '5'],
+                ['Bb', '4'],
+                ['G', '4'],
+                ['E', '4'],
+                ['C', '4'],
+                ['G', '3'],
+                ['C', '3'],
+              ] as const
+            ).map(
+              ([note, octave], index) => html`<music-note
+                note=${note}
+                octave=${octave}
+                duration="sixteenth"
+                crescendo=${index === 0 ? 'end' : nothing}
+                dynamic=${index === 0 ? 'f' : nothing}
+                tie=${index === 6 ? 'start' : nothing}
+                decrescendo=${index === 6 ? 'start' : nothing}
+              ></music-note>`
+            )}
+          </music-tuplet>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="treble">
+          <music-note
+            note="C"
+            octave="3"
+            duration="sixteenth"
+            tie="end"
+            slur="end"
+            decrescendo="end"
+          ></music-note>
+          <music-rest duration="sixteenth"></music-rest>
+          <music-rest duration="eighth"></music-rest>
+          <music-rest duration="half"></music-rest>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+    <music-composition time="2/4">
+      <music-measure>
+        <music-staff clef="bass" label="Trombone">
+          ${(
+            [
+              ['Bb', '2'],
+              ['F', '3'],
+              ['Bb', '3'],
+              ['D', '4'],
+            ] as const
+          ).map(
+            ([note, octave], index) => html`<music-note
+              note=${note}
+              octave=${octave}
+              duration="thirtysecond"
+              harmonic-series=${index === 0 ? 'I' : nothing}
+              dynamic=${index === 0 ? 'f' : nothing}
+              crescendo=${index === 0 ? 'start' : nothing}
+              slur=${index === 0 ? 'start' : nothing}
+            ></music-note>`
+          )}
+          <music-clef clef="tenor"></music-clef>
+          ${(
+            [
+              ['E', '4'],
+              ['G', '4'],
+              ['A', '4'],
+              ['B', '4'],
+            ] as const
+          ).map(
+            ([note, octave], index) => html`<music-note
+              note=${note}
+              octave=${octave}
+              duration="thirtysecond"
+              harmonic-series=${index === 0 ? 'II' : nothing}
+            ></music-note>`
+          )}
+          <music-note
+            note="C#"
+            octave="5"
+            duration="eighth"
+            crescendo="end"
+            slur="end"
+          ></music-note>
+          <music-rest duration="eighth"></music-rest>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+    <div style="max-width: 220px">
+      <music-composition time="3/8">
+        <music-measure>
+          <music-staff clef="treble" label="Horn|(in F)">
+            <music-note
+              note="C"
+              octave="3"
+              duration="quarter"
+              glissando="start"
+              glissando-label="harm"
+              slur="start"
+            ></music-note>
+            <music-note
+              note="E"
+              octave="5"
+              duration="eighth"
+              glissando="end"
+              slur="end"
+              articulation="staccatissimo"
+            ></music-note>
+          </music-staff>
+        </music-measure>
+      </music-composition>
+    </div>
+  `,
+};
+
+/**
+ * Jazz slides from or to an unspecified pitch: a rip (a wavy slide in,
+ * `slide-in="up" slide-in-style="wavy"`) with its word starting at the
+ * slide, a long fall off (`slide-out="down" slide-out-style="wavy"`), and
+ * the four curved slides: a scoop from below and a plop from above
+ * (`slide-in`), a fall and a doit (`slide-out`).
+ */
+export const JazzSlides: Story = {
+  name: 'Jazz Slides (Reference)',
+  render: () => html`
+    <music-composition time="2/4">
+      <music-measure>
+        <music-staff clef="treble">
+          <music-rest duration="quarter"></music-rest>
+          <music-note
+            note="F#"
+            octave="5"
+            duration="quarter"
+            slide-in="up"
+            slide-in-style="wavy"
+            technique-text="rip"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="treble">
+          <music-note
+            note="A"
+            octave="4"
+            duration="quarter"
+            slide-out="down"
+            slide-out-style="wavy"
+            technique-text="long|fall off"
+          ></music-note>
+          <music-rest duration="quarter"></music-rest>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="treble">
+          <music-note
+            note="C"
+            octave="5"
+            duration="eighth"
+            slide-in="up"
+          ></music-note>
+          <music-rest duration="eighth"></music-rest>
+          <music-note
+            note="G"
+            octave="4"
+            duration="eighth"
+            slide-in="down"
+          ></music-note>
+          <music-rest duration="eighth"></music-rest>
+        </music-staff>
+      </music-measure>
+      <music-measure>
+        <music-staff clef="treble">
+          <music-note
+            note="D"
+            octave="5"
+            duration="eighth"
+            slide-out="down"
+          ></music-note>
+          <music-rest duration="eighth"></music-rest>
+          <music-note
+            note="F"
+            octave="4"
+            duration="eighth"
+            slide-out="up"
+          ></music-note>
+          <music-rest duration="eighth"></music-rest>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+  `,
+};
+
+// A horn at concert pitch over two harmonic series, E♭ then F, each closed
+// by `harmonic-series-stop`.
+const harmonicSeriesPassage = html`
+  <music-measure>
+    <music-staff clef="treble" label="Horn|(concert pitch)">
+      <music-note
+        note="Eb"
+        octave="4"
+        duration="eighth"
+        harmonic-series="Eb"
+        slur="start"
+      ></music-note>
+      <music-note
+        note="Db"
+        octave="4"
+        duration="quarter"
+        quarter-tone="down"
+        slur="end"
+      ></music-note>
+      <music-note
+        note="G"
+        octave="4"
+        duration="eighth"
+        slur="start"
+      ></music-note>
+      <music-note
+        note="Ab"
+        octave="4"
+        duration="eighth"
+        quarter-tone="up"
+      ></music-note>
+      <music-note
+        note="Bb"
+        octave="4"
+        duration="eighth"
+        slur="end"
+      ></music-note>
+    </music-staff>
+  </music-measure>
+  <music-measure>
+    <music-staff clef="treble">
+      <music-note
+        note="C"
+        octave="5"
+        duration="eighth"
+        quarter-tone="down"
+        slur="start"
+      ></music-note>
+      <music-note
+        note="Bb"
+        octave="4"
+        duration="eighth"
+        slur="end"
+        harmonic-series-stop
+      ></music-note>
+      <music-note
+        note="C"
+        octave="5"
+        duration="eighth"
+        harmonic-series="F"
+        slur="start"
+      ></music-note>
+      <music-note note="F" octave="4" duration="eighth" slur="end"></music-note>
+      <music-note
+        note="Eb"
+        octave="4"
+        duration="quarter"
+        quarter-tone="down"
+        tie="start"
+      ></music-note>
+    </music-staff>
+  </music-measure>
+  <music-measure>
+    <music-staff clef="treble">
+      <music-note
+        note="Eb"
+        octave="4"
+        duration="eighth"
+        quarter-tone="down"
+        tie="end"
+        harmonic-series-stop
+      ></music-note>
+      <music-rest duration="eighth"></music-rest>
+      <music-rest duration="eighth"></music-rest>
+      <music-rest duration="dotted-quarter"></music-rest>
+    </music-staff>
+  </music-measure>
+`;
+
+/**
+ * Notes from a named harmonic series: the root's letter above the first note
+ * (`harmonic-series`), a dashed line to a hook after the last
+ * (`harmonic-series-stop`), ending before the next root. Out-of-tune
+ * partials carry quarter-tone arrows; the A♭'s open-headed arrow is drawn as
+ * the usual one. Narrowed, the F line breaks at the system's end and
+ * restates `(F)` on the next system.
+ */
+export const HarmonicSeries: Story = {
+  name: 'Harmonic Series (Reference)',
+  render: () => html`
+    <music-composition time="6/8">${harmonicSeriesPassage}</music-composition>
+    <div style="max-width: 640px">
+      <music-composition time="6/8">${harmonicSeriesPassage}</music-composition>
+    </div>
+  `,
+};
+
 /**
  * Not yet: footnotes and legends (vowel qualifications, a page of
  * performance instructions, fingering charts), transposing parts, the spoken
- * part and qualifying text sounds, trombone slide positions, half-valve and
- * Berio's circle-dot notehead.
+ * part and qualifying text sounds, Berio's circle-dot notehead, the
+ * open-headed tuning arrow, and mute instructions laid out in parts and on
+ * shared staves.
  */
 export const StillToCome: Story = {
   render: () => html`
@@ -2259,12 +3097,13 @@ export const StillToCome: Story = {
       out: parts are written at the pitch and key they are to be read in, and
       concert-pitch scores aren&rsquo;t worked out. The spoken part and
       qualifying text sounds aren&rsquo;t covered (a sung multiphonic already
-      works as a chord, above). Trombone slide positions, half-valve and
-      Berio&rsquo;s circle-dot notehead aren&rsquo;t implemented; words such as
-      <em>con sord.</em> or <em>growl</em> are <code>technique-text</code>, and
-      the stopped and open horn signs are <code>sign="plus"</code> and
-      <code>sign="circle"</code>. Tracked in <code>TODO.md</code> &sect;6
-      &ldquo;Wind &amp; Brass Techniques&rdquo;.
+      works as a chord, above). Berio&rsquo;s circle-dot notehead isn&rsquo;t
+      implemented, and the open-headed arrow some horn parts use for a tuning
+      adjustment is drawn as the usual quarter-tone arrow. Mute instructions
+      laid out in parts and on staves two players share aren&rsquo;t worked out;
+      words such as <em>con sord.</em>, <em>to cup mute</em> or
+      <em>growl</em> are <code>technique-text</code>. Tracked in
+      <code>TODO.md</code> &sect;6 &ldquo;Wind &amp; Brass Techniques&rdquo;.
     </p>
   `,
 };

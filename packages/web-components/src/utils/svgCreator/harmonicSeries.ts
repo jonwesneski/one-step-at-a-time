@@ -37,7 +37,8 @@ export function harmonicSeriesLabelWidthPx({
     textWidth(before) +
     (accidental === null
       ? 0
-      : HARMONIC_SERIES_ACCIDENTAL_GAP_PX * 2 + accidentalWidthPx(accidental)) +
+      : HARMONIC_SERIES_ACCIDENTAL_GAP_PX * (after === '' ? 2 : 1) +
+        accidentalWidthPx(accidental)) +
     textWidth(after)
   );
 }
@@ -80,7 +81,8 @@ export function createHarmonicSeriesLabel(
     glyph.setAttribute('width', `${width}`);
     glyph.setAttribute('height', `${HARMONIC_SERIES_ACCIDENTAL_HEIGHT_PX}`);
     group.appendChild(glyph);
-    x += width + HARMONIC_SERIES_ACCIDENTAL_GAP_PX;
+    // A closing bracket stands against the accidental.
+    x += width + (parts.after === '' ? HARMONIC_SERIES_ACCIDENTAL_GAP_PX : 0);
   }
   if (parts.after !== '') {
     group.appendChild(createText(x, baselineY, parts.after));

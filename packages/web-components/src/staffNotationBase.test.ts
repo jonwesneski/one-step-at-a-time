@@ -3601,6 +3601,17 @@ describe('harmonic series in a staff', () => {
     expect(hookX(5)).toBeGreaterThan(hookX(2));
   });
 
+  it('keeps the hook of a passage on one note, past its label', () => {
+    const staff = renderStaff(
+      eighth('harmonic-series="Eb" harmonic-series-stop') +
+        `<music-rest duration="eighth"></music-rest>` +
+        `<music-rest duration="dotted-half"></music-rest>`
+    );
+    const [line] = lines(staff);
+    const [, y, , hookY] = line[line.length - 1];
+    expect(hookY - y).toBeCloseTo(HARMONIC_SERIES_HOOK_PX);
+  });
+
   it('draws T1’s slide positions as labels alone, from the leftmost ink', () => {
     const staff = renderStaff(
       eighth('harmonic-series="I"', 'note="Bb" octave="4"') +

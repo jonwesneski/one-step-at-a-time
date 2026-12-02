@@ -113,5 +113,10 @@ describe('harmonicSeriesLabelParts', () => {
       accidental: null,
       after: '',
     });
+    expect(harmonicSeriesLabelParts('F', true)).toEqual({
+      before: '(F)',
+      accidental: null,
+      after: '',
+    });
   });
 });

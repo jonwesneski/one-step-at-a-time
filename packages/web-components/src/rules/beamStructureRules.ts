@@ -35,8 +35,9 @@ const SUBDIVIDED_BEAM_COUNT = 3;
  * secondaries break between member i - 1 and member i. They break where a
  * beat starts (a quarter, or a dotted quarter in compound time), and in a beat
  * holding 32nds or shorter also at each eighth, so the subdivisions read; the
- * primary beam always runs on. A tuplet's members don't break. `offset` is a
- * member's start in the bar (whole-note fraction), null where unknown.
+ * primary beam always runs on. A tuplet's members don't break, nor members
+ * at the same offset. `offset` is a member's start in the bar (whole-note
+ * fraction), null where unknown.
  */
 export function secondaryBeamBreaks(
   members: readonly { offset: number | null; beamCount: number }[],
@@ -62,7 +63,10 @@ export function secondaryBeamBreaks(
   );
   for (let i = 1; i < members.length; i++) {
     const offset = members[i].offset;
-    if (offset === null) {
+    const previous = members[i - 1].offset;
+    // Members that take no time (a written-out arpeggio's run) share their
+    // offset and never break.
+    if (offset === null || (previous !== null && offset <= previous + 1e-9)) {
       continue;
     }
     if (

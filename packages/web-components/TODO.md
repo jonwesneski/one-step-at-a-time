@@ -118,42 +118,55 @@ Specific to stringed instruments (violin, cello, guitar, etc.).
 
 ## 6. Wind & Brass Techniques
 
-|          | Name                       | Notation                                    | Description                                                       |
-| -------- | -------------------------- | ------------------------------------------- | ----------------------------------------------------------------- |
-| &#x2611; | Tongue                     | `t` or `Tu`                                 | Articulate note with tongue                                       |
-| &#x2611; | Double Tongue              | `T-K`                                       | Rapid double articulation                                         |
-| &#x2611; | Triple Tongue              | `T-K-T`                                     | Rapid triple articulation                                         |
-| &#x2611; | Flutter Tongue             | `flz.` or `flutter`                         | Roll the tongue while playing                                     |
-| &#x2611; | Growl                      | `growl`                                     | Sing into instrument while playing                                |
-| &#x2611; | Multiphonics               | Chords of crosses or diamonds, `M` on stem  | Produce multiple pitches simultaneously                           |
-| &#x2610; | Half-valve                 | `(+)` or special mark                       | Depress valve halfway for microtone/effect                        |
-| &#x2611; | Glissando                  | `gliss.`                                    | Slide between pitches (trombones especially)                      |
-| &#x2611; | Quasi Glissando            | `quasi gliss.` (`glissando-label`)          | Chromatic pitches written out where a smooth slide isn't possible |
-| &#x2611; | Chromatic Glissando        | `chrom.` (`glissando-label`)                | Semitones written in full, as measured or grace notes             |
-| &#x2611; | Pitch Bend / Lip Glissando | Line after the notehead (`bend`, `bend-to`) | Alter the pitch by embouchure or throat                           |
-| &#x2611; | Stopped (Horn)             | `+` (`sign="plus"`)                         | Hand stops bell (French Horn)                                     |
-| &#x2611; | Open (Horn)                | `o` (`sign="circle"`)                       | Remove hand from bell                                             |
-| &#x2611; | Mute                       | `con sord.`                                 | Use a mute                                                        |
-| &#x2611; | Remove Mute                | `senza sord.`                               | Take off the mute                                                 |
-| &#x2610; | Sforzando Tongue           | `sfz` + note                                | Explosive tongued attack                                          |
-| &#x2611; | Breath Mark                | `✓` (`breath-mark="tick"`)                  | Break in the sound after the note                                 |
-| &#x2611; | Comma Breath Mark          | `’` (`breath-mark="comma"`)                 | Short pause or lift within a phrase                               |
-| &#x2611; | Unpitched Note             | `unpitched` (`top`, `bottom` or written)    | A sound with no pitch: no accidental or ledger line               |
-| &#x2611; | Crossed Stem               | `stem-mark="cross"`                         | Air through the instrument with the written fingering             |
-| &#x2611; | Phonemes                   | `phonemes="oo>ah>"`                         | Vowel shapes in brackets, `>` an arrow to the next                |
-| &#x2611; | Pitch Contour              | `bend-contour`                              | Approximate pitches as a freehand line after the note             |
-| &#x2610; | Circle-dot Notehead        | `⊙` (Berio)                                 | An alternative head for a sung or spoken pitch                    |
-| &#x2611; | Harmonic Circle            | `○` (`sign="circle"`)                       | A woodwind harmonic; two for a double harmonic                    |
-| &#x2611; | Key Slap                   | `+` (`sign="plus"`), or crossed heads       | Slap a key, with or without air                                   |
-| &#x2611; | Key Trill                  | `tr` with `trill-note` on the written pitch | Trill on one pitch with an alternative key                        |
-| &#x2611; | Double Trill               | Two wavy lines (`trill-line="double"`)      | Alternate two keys for one trill                                  |
-| &#x2611; | Headless Stem              | `notehead="none"`                           | Clapped keys or key clicks: a stem with no head                   |
-| &#x2611; | Plain Cross Notehead       | `notehead="x-plain"`                        | A cross never circled, for multiphonic pitches                    |
-| &#x2611; | Fingering Symbols          | `○ ● ◑` keys (`fingering`)                  | Open, closed and half-open keys at the note                       |
-| &#x2611; | Fingering Reference        | Framed numeral (`fingering-ref`)            | A fingering numbered in a chart elsewhere                         |
-| &#x2611; | Timbre Circles             | `○ ● ◑` (`sign`)                            | Finger for a bright, dark or in-between timbre                    |
-| &#x2610; | Transposing Instruments    | Transposed parts / concert pitch            | Written pitch and key worked out from the sounding ones           |
-| &#x2610; | Fingering Charts           | A chart or preface                          | Numbered fingerings defined once for the piece                    |
+|          | Name                        | Notation                                                              | Description                                                            |
+| -------- | --------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| &#x2611; | Tongue                      | `t` or `Tu`                                                           | Articulate note with tongue                                            |
+| &#x2611; | Double Tongue               | `T-K`                                                                 | Rapid double articulation                                              |
+| &#x2611; | Triple Tongue               | `T-K-T`                                                               | Rapid triple articulation                                              |
+| &#x2611; | Flutter Tongue              | `flz.` or `flutter`                                                   | Roll the tongue while playing                                          |
+| &#x2611; | Growl                       | `growl`                                                               | Sing into instrument while playing                                     |
+| &#x2611; | Multiphonics                | Chords of crosses or diamonds, `M` on stem                            | Produce multiple pitches simultaneously                                |
+| &#x2611; | Half-valve                  | `half-valve gliss.` (`glissando-label="half-valve"`)                  | Depress valve halfway for microtone/effect                             |
+| &#x2611; | Glissando                   | `gliss.`                                                              | Slide between pitches (trombones especially)                           |
+| &#x2611; | Quasi Glissando             | `quasi gliss.` (`glissando-label`)                                    | Chromatic pitches written out where a smooth slide isn't possible      |
+| &#x2611; | Chromatic Glissando         | `chrom.` (`glissando-label`)                                          | Semitones written in full, as measured or grace notes                  |
+| &#x2611; | Pitch Bend / Lip Glissando  | Line after the notehead (`bend`, `bend-to`)                           | Alter the pitch by embouchure or throat                                |
+| &#x2611; | Stopped (Horn)              | `+` (`sign="plus"`)                                                   | Hand stops bell (French Horn)                                          |
+| &#x2611; | Open (Horn)                 | `o` (`sign="circle"`)                                                 | Remove hand from bell                                                  |
+| &#x2611; | Mute                        | `con sord.`                                                           | Use a mute                                                             |
+| &#x2611; | Remove Mute                 | `senza sord.`                                                         | Take off the mute                                                      |
+| &#x2610; | Sforzando Tongue            | `sfz` + note                                                          | Explosive tongued attack                                               |
+| &#x2611; | Breath Mark                 | `✓` (`breath-mark="tick"`)                                            | Break in the sound after the note                                      |
+| &#x2611; | Comma Breath Mark           | `’` (`breath-mark="comma"`)                                           | Short pause or lift within a phrase                                    |
+| &#x2611; | Unpitched Note              | `unpitched` (`top`, `bottom` or written)                              | A sound with no pitch: no accidental or ledger line                    |
+| &#x2611; | Crossed Stem                | `stem-mark="cross"`                                                   | Air through the instrument with the written fingering                  |
+| &#x2611; | Phonemes                    | `phonemes="oo>ah>"`                                                   | Vowel shapes in brackets, `>` an arrow to the next                     |
+| &#x2611; | Pitch Contour               | `bend-contour`                                                        | Approximate pitches as a freehand line after the note                  |
+| &#x2610; | Circle-dot Notehead         | `⊙` (Berio)                                                           | An alternative head for a sung or spoken pitch                         |
+| &#x2611; | Harmonic Circle             | `○` (`sign="circle"`)                                                 | A woodwind harmonic; two for a double harmonic                         |
+| &#x2611; | Key Slap                    | `+` (`sign="plus"`), or crossed heads                                 | Slap a key, with or without air                                        |
+| &#x2611; | Key Trill                   | `tr` with `trill-note` on the written pitch                           | Trill on one pitch with an alternative key                             |
+| &#x2611; | Double Trill                | Two wavy lines (`trill-line="double"`)                                | Alternate two keys for one trill                                       |
+| &#x2611; | Headless Stem               | `notehead="none"`                                                     | Clapped keys or key clicks: a stem with no head                        |
+| &#x2611; | Plain Cross Notehead        | `notehead="x-plain"`                                                  | A cross never circled, for multiphonic pitches                         |
+| &#x2611; | Fingering Symbols           | `○ ● ◑` keys (`fingering`)                                            | Open, closed and half-open keys at the note                            |
+| &#x2611; | Fingering Reference         | Framed numeral (`fingering-ref`)                                      | A fingering numbered in a chart elsewhere                              |
+| &#x2611; | Timbre Circles              | `○ ● ◑` (`sign`)                                                      | Finger for a bright, dark or in-between timbre                         |
+| &#x2610; | Transposing Instruments     | Transposed parts / concert pitch                                      | Written pitch and key worked out from the sounding ones                |
+| &#x2610; | Fingering Charts            | A chart or preface                                                    | Numbered fingerings defined once for the piece                         |
+| &#x2611; | Half-stopped (Horn)         | `⊕` (`sign="circle-plus"`)                                            | Hand partly in the bell                                                |
+| &#x2611; | Hand-stopping Line          | `+ ———┐` (`sign-line`)                                                | One sign held over a stopped passage                                   |
+| &#x2611; | Hand Positions              | `○→+`, `○+`, `○+ ~~~` (`sign-arrow`, `sign-direction`, `sign-trill`)  | Gradual and sudden changes, and a trill, between covered and uncovered |
+| &#x2611; | Rhythm Line Above the Stave | `<music-rhythm-line>`                                                 | Mute or hand positions in their own rhythm over the played notes       |
+| &#x2611; | Valve Tremolo               | `valve trem.` (`tremolo-label="valve-trem"`)                          | Alternate fingerings of one pitch                                      |
+| &#x2611; | Trombone Slide Positions    | `I`, `II` (`harmonic-series="II"`)                                    | The slide position a passage is played in                              |
+| &#x2611; | Harmonic Series Root        | `E♭- - -┐` (`harmonic-series`, `harmonic-series-stop`)                | The fundamental a horn passage is played over                          |
+| &#x2611; | Harmonic Glissando          | `harm. gliss.` (`glissando-label="harm"`)                             | A glissando over the harmonic series                                   |
+| &#x2611; | Rip                         | Wavy line into the note (`slide-in="up" slide-in-style="wavy"`)       | A fast slide up onto a note                                            |
+| &#x2611; | Fall Off                    | Wavy line out of the note (`slide-out="down" slide-out-style="wavy"`) | A slide down away from a note                                          |
+| &#x2611; | Scoop / Plop / Doit / Fall  | Curved line into or out of the note (`slide-in`, `slide-out`)         | A short slide from or to an unspecified pitch                          |
+| &#x2610; | Open-headed Tuning Arrow    | An arrow with an open head                                            | A tuning adjustment (drawn as the quarter-tone arrow for now)          |
+| &#x2610; | Mute Instructions in Parts  | Mute changes laid out in parts and on shared staves                   | Where a part or a shared staff writes its mute changes                 |
 
 ---
 
@@ -258,6 +271,8 @@ These alter the rhythmic length of a note.
 | -------- | ------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | &#x2611; | `: :`         | Repeat barlines               | Repeat the enclosed section                                                                                    |
 | &#x2611; | `♮♮ ♯`        | Key-signature change          | Cancellation naturals and courtesy key at a barline                                                            |
+| &#x2611; | `𝄡` (alto)    | Alto Clef                     | C clef marking middle C on the middle line (`clef="alto"`)                                                     |
+| &#x2611; | `𝄡` (tenor)   | Tenor Clef                    | C clef marking middle C on the fourth line (`clef="tenor"`)                                                    |
 | &#x2611; | `(𝄞) (♮) (f)` | Repeat warnings and reminders | Clef/key/time reinstated before `:‖`, bracketed reminders at a later ending, reminder accidentals and dynamics |
 | &#x2611; | `1. / 2.`     | First/Second Ending           | Different endings for repeats                                                                                  |
 | &#x2610; | `D.C.`        | Da Capo                       | Go back to the beginning                                                                                       |
@@ -396,31 +411,32 @@ Placed above the staff to guide the character of the performance.
 
 Instructions for how to physically produce the sound. These are specific to the instrument or part they appear above.
 
-|          | Marking                  | Context        | Meaning                            |
-| -------- | ------------------------ | -------------- | ---------------------------------- |
-| &#x2611; | `arco`                   | Strings        | Return to bowing                   |
-| &#x2611; | `pizz.`                  | Strings        | Pluck the string                   |
-| &#x2611; | `col legno`              | Strings        | Play with the wood of the bow      |
-| &#x2611; | `sul pont.`              | Strings        | Bow near the bridge                |
-| &#x2611; | `sul tasto`              | Strings        | Bow over the fingerboard           |
-| &#x2611; | `flautando`              | Strings        | Light, flute-like bowing           |
-| &#x2611; | `con sord.`              | Strings/Brass  | With mute                          |
-| &#x2611; | `senza sord.`            | Strings/Brass  | Without mute                       |
-| &#x2611; | `ord.` / `ordinario`     | Any            | Return to normal technique         |
-| &#x2611; | `flutter` / `flz.`       | Wind           | Flutter tongue                     |
-| &#x2610; | `palm mute` / `P.M.----` | Guitar         | Mute strings with palm near bridge |
-| &#x2610; | `let ring` / `L.R.----`  | Guitar         | Allow strings to sustain           |
-| &#x2611; | `tap` / `T`              | Guitar         | Right-hand tapping                 |
-| &#x2611; | `w/ pick`                | Guitar         | Use a plectrum                     |
-| &#x2611; | `w/ fingers`             | Guitar         | Fingerpick                         |
-| &#x2611; | `harmonics`              | Guitar/Strings | Play harmonics                     |
-| &#x2611; | `straight mute`          | Brass          | Specific mute type                 |
-| &#x2611; | `cup mute`               | Brass          | Specific mute type                 |
-| &#x2611; | `harmon mute`            | Brass          | Specific mute type (wah effect)    |
-| &#x2611; | `open`                   | Brass          | Remove mute / open bell            |
-| &#x2611; | `loco`                   | Any            | Cancel 8va â€” play as written     |
-| &#x2611; | `ad lib.`                | Any            | At performer's discretion          |
-| &#x2611; | `sim.` / `simile`        | Any            | Continue in the same manner        |
+|          | Marking                  | Context        | Meaning                                  |
+| -------- | ------------------------ | -------------- | ---------------------------------------- |
+| &#x2611; | `arco`                   | Strings        | Return to bowing                         |
+| &#x2611; | `pizz.`                  | Strings        | Pluck the string                         |
+| &#x2611; | `col legno`              | Strings        | Play with the wood of the bow            |
+| &#x2611; | `sul pont.`              | Strings        | Bow near the bridge                      |
+| &#x2611; | `sul tasto`              | Strings        | Bow over the fingerboard                 |
+| &#x2611; | `flautando`              | Strings        | Light, flute-like bowing                 |
+| &#x2611; | `con sord.`              | Strings/Brass  | With mute                                |
+| &#x2611; | `senza sord.`            | Strings/Brass  | Without mute                             |
+| &#x2611; | `ord.` / `ordinario`     | Any            | Return to normal technique               |
+| &#x2611; | `flutter` / `flz.`       | Wind           | Flutter tongue                           |
+| &#x2610; | `palm mute` / `P.M.----` | Guitar         | Mute strings with palm near bridge       |
+| &#x2610; | `let ring` / `L.R.----`  | Guitar         | Allow strings to sustain                 |
+| &#x2611; | `tap` / `T`              | Guitar         | Right-hand tapping                       |
+| &#x2611; | `w/ pick`                | Guitar         | Use a plectrum                           |
+| &#x2611; | `w/ fingers`             | Guitar         | Fingerpick                               |
+| &#x2611; | `harmonics`              | Guitar/Strings | Play harmonics                           |
+| &#x2611; | `straight mute`          | Brass          | Specific mute type                       |
+| &#x2611; | `cup mute`               | Brass          | Specific mute type                       |
+| &#x2611; | `harmon mute`            | Brass          | Specific mute type (wah effect)          |
+| &#x2611; | `open`                   | Brass          | Remove mute / open bell                  |
+| &#x2611; | `loco`                   | Any            | Cancel 8va â€” play as written           |
+| &#x2611; | `ad lib.`                | Any            | At performer's discretion                |
+| &#x2611; | `sim.` / `simile`        | Any            | Continue in the same manner              |
+| &#x2611; | _e sim._ in upright text | Any            | Inline italics in technique text (`_…_`) |
 
 ---
 

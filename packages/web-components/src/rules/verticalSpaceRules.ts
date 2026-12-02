@@ -56,3 +56,38 @@ export function maxVerticalBand(bands: Iterable<VerticalBand>): VerticalBand {
   }
   return result;
 }
+
+/**
+ * The bottom (Y grows downward) of something `height` tall over `span`, moved
+ * up from `from` until it keeps `gap` clear of every `placed` rect it overlaps
+ * across. It only ever rises, so it settles however the gap rounds.
+ */
+export function bottomClearOf(
+  from: number,
+  height: number,
+  { left, right }: { left: number; right: number },
+  placed: readonly {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  }[],
+  gap: number
+): number {
+  let bottom = from;
+  let moved = true;
+  while (moved) {
+    moved = false;
+    for (const other of placed) {
+      const overlapsAcross = other.left < right && left < other.right;
+      const overlapsDown =
+        bottom - height < other.bottom + gap && bottom + gap > other.top;
+      const raised = other.top - gap;
+      if (overlapsAcross && overlapsDown && raised < bottom) {
+        bottom = raised;
+        moved = true;
+      }
+    }
+  }
+  return bottom;
+}

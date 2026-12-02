@@ -87,11 +87,10 @@ export function harmonicSeriesLabelParts(
   if ((ROMAN_NUMERALS as string[]).includes(root)) {
     return { before: `${open}${root}${close}`, accidental: null, after: '' };
   }
-  return {
-    before: `${open}${root.charAt(0)}`,
-    accidental: ACCIDENTALS[root.slice(1)] ?? null,
-    after: close,
-  };
+  const accidental = ACCIDENTALS[root.slice(1)] ?? null;
+  return accidental === null
+    ? { before: `${open}${root}${close}`, accidental, after: '' }
+    : { before: `${open}${root.charAt(0)}`, accidental, after: close };
 }
 
 /** A warning for a `harmonic-series` value that doesn't parse. */
