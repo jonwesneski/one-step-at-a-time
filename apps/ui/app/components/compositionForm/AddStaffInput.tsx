@@ -1,6 +1,6 @@
 import { Select } from '@/design-system';
 import type { VocalType } from '@one-step-at-a-time/web-components';
-import { VOICES } from '@one-step-at-a-time/web-components';
+import { CLEFS, VOICES } from '@one-step-at-a-time/web-components';
 import { useCompositionFormSession } from './CompositionFormSessionContext';
 import type { NewStaff } from './staffSettingsHelpers';
 
@@ -11,12 +11,11 @@ interface AddStaffInputProps {
 const VOCAL_PREFIX = 'vocal:';
 
 function parseNewStaff(value: string): NewStaff | null {
-  if (
-    value === 'treble' ||
-    value === 'bass' ||
-    value === 'guitar-tab' ||
-    value === 'percussion'
-  ) {
+  const clef = CLEFS.find((c) => c === value);
+  if (clef !== undefined) {
+    return { type: clef };
+  }
+  if (value === 'guitar-tab' || value === 'percussion') {
     return { type: value };
   }
   if (value.startsWith(VOCAL_PREFIX)) {
@@ -44,8 +43,11 @@ export function AddStaffInput({ measureId }: AddStaffInputProps) {
       <option value="" disabled>
         Add staff...
       </option>
-      <option value="treble">Treble</option>
-      <option value="bass">Bass</option>
+      {CLEFS.map((clef) => (
+        <option key={clef} value={clef}>
+          {clef.charAt(0).toUpperCase() + clef.slice(1)}
+        </option>
+      ))}
       <optgroup label="Vocal">
         {VOICES.map((voice) => (
           <option key={voice} value={`${VOCAL_PREFIX}${voice}`}>

@@ -599,3 +599,60 @@ describe('laissez-vibrer', () => {
     });
   });
 });
+
+describe('rhythm line connectors', () => {
+  // Two bars of one treble staff, each with a rhythm line (l1, l2) and a
+  // played note (p1, p2).
+  function structure(): CompositionStructure {
+    const staff = (id: string, line: string, played: string) => ({
+      ...buildSingleVoiceStaff(id, [played]),
+      rhythmLineId: `${id}-line`,
+      voicesById: {
+        ...buildSingleVoiceStaff(id, [played]).voicesById,
+        [`${id}-line`]: { id: `${id}-line`, entryIds: [line] },
+      },
+    });
+    const note = (id: string) => ({
+      id,
+      type: 'note' as const,
+      value: 'B' as const,
+      octave: 4 as const,
+      duration: 'whole' as const,
+    });
+    return {
+      timeSig: '4/4',
+      measureOrder: ['m1', 'm2'],
+      measuresById: {
+        m1: { id: 'm1', staffIds: ['s1'] },
+        m2: { id: 'm2', staffIds: ['s2'] },
+      },
+      stavesById: { s1: staff('s1', 'l1', 'p1'), s2: staff('s2', 'l2', 'p2') },
+      entriesById: {
+        l1: note('l1'),
+        p1: note('p1'),
+        l2: note('l2'),
+        p2: note('p2'),
+      },
+      connectorsById: {},
+      connectorOrder: [],
+      tupletsById: {},
+      octaveSpansById: {},
+      tremolosById: {},
+      arpeggiosById: {},
+    };
+  }
+  const select = (entryIds: string[]): Selection => ({
+    measureIds: [],
+    staffIds: [],
+    entryIds,
+  });
+
+  it('ties a rhythm line over the barline, never to the played notes', () => {
+    const s = structure();
+    expect(flattenEntryOrder(s)).toEqual(['l1', 'p1', 'l2', 'p2']);
+    const across = isConnectableSelection(select(['l1', 'l2']), s);
+    expect(across).toEqual({ startEntryId: 'l1', endEntryId: 'l2' });
+    expect(canTie(s, across!)).toBe(true);
+    expect(isConnectableSelection(select(['l1', 'p2']), s)).toBeNull();
+  });
+});

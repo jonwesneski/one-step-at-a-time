@@ -11,7 +11,7 @@ import type {
   NormalizedTremolo,
   Selection,
 } from './types';
-import { isPitchedEntry } from './types';
+import { isPitchedEntry, staffStreamIds } from './types';
 
 // Two-note (and multi-note) tremolos (`<music-tremolo>`). Mirrors the
 // library's utils/slotElements.ts#flattenTremolo: two or more notes/chords of
@@ -347,7 +347,7 @@ function tremoloRuns(
 ): Map<string, TremoloRun[]> {
   const runs = new Map<string, TremoloRun[]>();
   for (const staff of Object.values(structure.stavesById)) {
-    for (const voiceId of staff.voiceOrder) {
+    for (const voiceId of staffStreamIds(staff)) {
       let previous: string | null = null;
       for (const id of staff.voicesById[voiceId].entryIds) {
         const tremoloId = tremoloIdOf(structure.entriesById[id]);

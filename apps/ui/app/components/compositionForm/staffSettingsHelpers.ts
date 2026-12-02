@@ -1,5 +1,9 @@
 import type { VocalType } from '@one-step-at-a-time/web-components';
-import type { CompositionStructure, NormalizedStaff } from './types';
+import type {
+  ClassicalStaffType,
+  CompositionStructure,
+  NormalizedStaff,
+} from './types';
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
   ? Omit<T, K>
@@ -10,23 +14,27 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
 // one measure's text, so they stay with it.
 export type StaffSettings = DistributiveOmit<
   NormalizedStaff,
-  'id' | 'voiceOrder' | 'voicesById' | 'lyrics'
+  'id' | 'voiceOrder' | 'voicesById' | 'lyrics' | 'rhythmLineId'
 >;
 
 export function staffSettingsOf(staff: NormalizedStaff): StaffSettings {
-  const settings: Partial<NormalizedStaff> & { lyrics?: unknown } = {
+  const settings: Partial<NormalizedStaff> & {
+    lyrics?: unknown;
+    rhythmLineId?: unknown;
+  } = {
     ...staff,
   };
   delete settings.id;
   delete settings.voiceOrder;
   delete settings.voicesById;
   delete settings.lyrics;
+  delete settings.rhythmLineId;
   return settings as StaffSettings;
 }
 
 // What the Add Staff control creates.
 export type NewStaff =
-  | { type: 'treble' | 'bass' }
+  | { type: ClassicalStaffType }
   | { type: 'vocal'; voiceType: VocalType }
   | { type: 'guitar-tab' }
   | { type: 'percussion' };

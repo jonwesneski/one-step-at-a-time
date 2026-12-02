@@ -368,3 +368,64 @@ describe('rebar', () => {
     expect(rebarred).toBe(true);
   });
 });
+
+describe('rebar with a rhythm line', () => {
+  // Adds a rhythm line to measure `mi`'s first staff.
+  const withRhythmLine = (
+    s: CompositionStructure,
+    mi: number,
+    entries: MusicEntry[]
+  ): CompositionStructure => {
+    const staffId = s.measuresById[`m${mi}`].staffIds[0];
+    const staff = s.stavesById[staffId];
+    const lineId = `line${mi}`;
+    return {
+      ...s,
+      entriesById: {
+        ...s.entriesById,
+        ...Object.fromEntries(entries.map((e) => [e.id, e])),
+      },
+      stavesById: {
+        ...s.stavesById,
+        [staffId]: {
+          ...staff,
+          rhythmLineId: lineId,
+          voicesById: {
+            ...staff.voicesById,
+            [lineId]: { id: lineId, entryIds: entries.map((e) => e.id) },
+          },
+        } as NormalizedStaff,
+      },
+    };
+  };
+
+  it('reflows the rhythm line as its own stream', () => {
+    const s = withRhythmLine(build('4/4', [{ staves: [[note('whole')]] }]), 0, [
+      note('half'),
+      note('half'),
+    ]);
+    const { structure: out } = rebar({ ...s, timeSig: '3/4' }, 0);
+    const lineDurations = out.measureOrder.map((mid) => {
+      const staff = out.stavesById[out.measuresById[mid].staffIds[0]];
+      const lineId = 'rhythmLineId' in staff ? staff.rhythmLineId : null;
+      return lineId
+        ? staff.voicesById[lineId].entryIds.map(
+            (id) => (out.entriesById[id] as { duration: DurationType }).duration
+          )
+        : null;
+    });
+    expect(lineDurations).toEqual([['half', 'quarter'], ['quarter']]);
+  });
+
+  it('refuses a passage the rhythm line covers only partly', () => {
+    const s = withRhythmLine(
+      build('4/4', [
+        { staves: [[note('whole')]] },
+        { staves: [[note('whole')]] },
+      ]),
+      0,
+      [note('whole')]
+    );
+    expect(rebar({ ...s, timeSig: '3/4' }, 0).rebarred).toBe(false);
+  });
+});

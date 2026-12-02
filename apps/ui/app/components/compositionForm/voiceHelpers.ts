@@ -1,4 +1,7 @@
+import type { TimeSignature } from '@one-step-at-a-time/web-components';
 import { pruneConnectorsForEntries } from './connectorsHelpers';
+import { decomposeToDurations } from './durationHelpers';
+import { measureDuration } from './measureCapacityHelpers';
 import { pruneInvalidNotationLinks } from './notationLinksHelpers';
 import { octaveSpansWithoutEntries } from './octaveHelpers';
 import type {
@@ -6,7 +9,7 @@ import type {
   NormalizedStaff,
   NormalizedVoice,
 } from './types';
-import { isPitchedEntry } from './types';
+import { isPitchedEntry, rhythmLineIdOf, staffStreamIds } from './types';
 
 // Voice resolution for the composition form. A staff's `voiceOrder`/
 // `voicesById` mirror the library's `<music-voice>` model directly — position
@@ -20,11 +23,55 @@ export function createDefaultVoice(): NormalizedVoice {
   return { id: crypto.randomUUID(), entryIds: [] };
 }
 
-// Every entry in `staff`, in voice order, regardless of which voice it's in —
-// for anything that genuinely needs "the whole staff's stream" rather than one
-// voice's own: deletion cascades, staff-wide search, marquee hit-testing.
+// Every entry in `staff`, its rhythm line's included, regardless of which
+// stream it's in — for anything that genuinely needs "the whole staff's
+// stream" rather than one voice's own: deletion cascades, staff-wide search,
+// marquee hit-testing.
 export function staffEntryIds(staff: NormalizedStaff): string[] {
-  return staff.voiceOrder.flatMap((id) => staff.voicesById[id].entryIds);
+  return staffStreamIds(staff).flatMap((id) => staff.voicesById[id].entryIds);
+}
+
+// Adds a rhythm line to a treble, bass, alto or tenor staff, rests filling
+// the bar.
+export function addRhythmLineToStaff(
+  structure: CompositionStructure,
+  staffId: string,
+  timeSignature: TimeSignature
+): CompositionStructure {
+  const staff = structure.stavesById[staffId];
+  if (
+    !staff ||
+    staff.type === 'vocal' ||
+    staff.type === 'percussion' ||
+    staff.type === 'guitar-tab' ||
+    rhythmLineIdOf(staff)
+  ) {
+    return structure;
+  }
+  const rests = decomposeToDurations(measureDuration(timeSignature)).map(
+    (duration) => ({
+      id: crypto.randomUUID(),
+      type: 'rest' as const,
+      duration,
+    })
+  );
+  const line = createDefaultVoice();
+  line.entryIds = rests.map((rest) => rest.id);
+  return {
+    ...structure,
+    entriesById: {
+      ...structure.entriesById,
+      ...Object.fromEntries(rests.map((rest) => [rest.id, rest])),
+    },
+    stavesById: {
+      ...structure.stavesById,
+      [staffId]: {
+        ...staff,
+        rhythmLineId: line.id,
+        voicesById: { ...staff.voicesById, [line.id]: line },
+      },
+    },
+  };
 }
 
 // Appends a new empty voice to `staffId`. A no-op (warns) past MAX_VOICES,
@@ -80,10 +127,10 @@ export function addVoiceToStaff(
   };
 }
 
-// Removes a voice and its entries, dropping tuplets left under 2 members and
-// connectors to removed entries. Warns and does nothing for a staff's only
-// voice. The tuplet repair duplicates deleteSelectionHelpers.ts's, which
-// imports this file.
+// Removes a voice, or the rhythm line, and its entries, dropping tuplets left
+// under 2 members and connectors to removed entries. Warns and does nothing
+// for a staff's only voice. The tuplet repair duplicates
+// deleteSelectionHelpers.ts's, which imports this file.
 export function removeVoiceFromStaff(
   structure: CompositionStructure,
   staffId: string,
@@ -94,7 +141,8 @@ export function removeVoiceFromStaff(
   if (!staff || !voice) {
     return structure;
   }
-  if (staff.voiceOrder.length <= 1) {
+  const isRhythmLine = voiceId === rhythmLineIdOf(staff);
+  if (!isRhythmLine && staff.voiceOrder.length <= 1) {
     console.warn(
       '[voiceHelpers] a staff must keep at least one voice; ignoring'
     );
@@ -107,7 +155,12 @@ export function removeVoiceFromStaff(
   delete voicesById[voiceId];
   const stavesById = {
     ...structure.stavesById,
-    [staffId]: { ...staff, voiceOrder, voicesById },
+    [staffId]: {
+      ...staff,
+      voiceOrder,
+      voicesById,
+      ...(isRhythmLine ? { rhythmLineId: null } : {}),
+    },
   };
 
   let entriesById = Object.fromEntries(

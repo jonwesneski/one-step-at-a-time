@@ -1,12 +1,14 @@
-import { Button, Select } from '@/design-system';
+import { Button, Checkbox, Select } from '@/design-system';
 import type {
   FingeringDirection,
   NoteSign,
+  SignLine,
   TextPlacement,
 } from '@one-step-at-a-time/web-components';
 import {
   FINGERING_DIRECTIONS,
   NOTE_SIGNS,
+  SIGN_LINES,
   TEXT_PLACEMENTS,
 } from '@one-step-at-a-time/web-components';
 import { CommitTextInput } from './CommitTextInput';
@@ -72,6 +74,44 @@ export function WindsFingeringInput({
             </option>
           ))}
         </Select>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className={fieldLabelClass}>Hand positions</span>
+        <Checkbox
+          label="Side by side (a sudden change)"
+          disabled={signs.length === 0}
+          checked={entry.signDirection === 'horizontal'}
+          onChange={(e) =>
+            updateEntry({
+              ...entry,
+              signDirection: e.target.checked ? 'horizontal' : null,
+            })
+          }
+        />
+        <Checkbox
+          label="Arrow to the next sign"
+          checked={entry.signArrow ?? false}
+          onChange={(e) =>
+            updateEntry({ ...entry, signArrow: e.target.checked })
+          }
+        />
+        <Checkbox
+          label="Trill between signs"
+          disabled={signs.length === 0 || Boolean(entry.trill)}
+          checked={entry.signTrill ?? false}
+          onChange={(e) =>
+            updateEntry({ ...entry, signTrill: e.target.checked })
+          }
+        />
+        <OptionalSelect<SignLine>
+          label="Passage line"
+          options={SIGN_LINES.filter(
+            (role) => role === 'end' || signs.length > 0
+          )}
+          value={entry.signLine}
+          onChange={(signLine) => updateEntry({ ...entry, signLine })}
+        />
       </div>
 
       {!isDrum && (

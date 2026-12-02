@@ -9,7 +9,7 @@ import {
   octaveSpansWithoutEntries,
 } from './octaveHelpers';
 import type { CompositionStructure, NormalizedVoice } from './types';
-import { isPitchedEntry } from './types';
+import { isPitchedEntry, rhythmLineIdOf } from './types';
 
 // Moves one entry within its staff's entry stream and repairs what the move can
 // break. Mirrors the sibling helpers (deleteSelectionHelpers.ts,
@@ -118,8 +118,12 @@ export function moveEntryToVoice(
   const voiceOrder = staff.voiceOrder.filter(
     (voiceId, index) => index === 0 || voicesById[voiceId].entryIds.length > 0
   );
+  const rhythmLineId = rhythmLineIdOf(staff);
   const survivingVoicesById = Object.fromEntries(
-    voiceOrder.map((voiceId) => [voiceId, voicesById[voiceId]])
+    [...(rhythmLineId ? [rhythmLineId] : []), ...voiceOrder].map((voiceId) => [
+      voiceId,
+      voicesById[voiceId],
+    ])
   );
 
   let next: CompositionStructure = {

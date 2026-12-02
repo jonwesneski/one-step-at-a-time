@@ -5,6 +5,7 @@ import { ArpeggioRunInput } from './ArpeggioRunInput';
 import { arpeggioCandidate } from './arpeggiosHelpers';
 import { BarlineEntryInput } from './BarlineEntryInput';
 import { beamGroupCandidate } from './beamGroupHelpers';
+import { BrassSlideInput } from './BrassSlideInput';
 import { ClefEntryInput } from './ClefEntryInput';
 import { useCompositionFormSession } from './CompositionFormSessionContext';
 import { ConnectorInput } from './ConnectorInput';
@@ -48,7 +49,11 @@ import { TrillInput } from './TrillInput';
 import { TupletInput } from './TupletInput';
 import { crossStaffTupletCandidate, tupletCandidate } from './tupletsHelpers';
 import type { CompositionFormValues } from './types';
-import { isSingleEntrySelection } from './types';
+import {
+  isSingleEntrySelection,
+  rhythmLineIdOf,
+  staffStreamIds,
+} from './types';
 import {
   useCompositionStructure,
   useMeasureKeys,
@@ -80,7 +85,7 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
   // (measureCapacityHelpers.ts).
   const isOverfull = measure.staffIds.some((sid) => {
     const staff = structure.stavesById[sid];
-    return staff?.voiceOrder.some(
+    return (staff ? staffStreamIds(staff) : []).some(
       (voiceId) =>
         remainingDuration(
           staff.voicesById[voiceId].entryIds.map(
@@ -139,8 +144,14 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
     ? staffOfEntryId(structure, editableEntry.id)
     : null;
 
-  // A drum staff takes none of the pitch-only notation.
+  // A drum staff takes none of the pitch-only notation, and a rhythm line's
+  // note only its rhythm, connectors, signs, notehead, size, text above and
+  // articulation.
   const isDrum = editableEntryVoiceContext?.staff.type === 'percussion';
+  const isRhythmLine =
+    editableEntryVoiceContext !== null &&
+    editableEntryVoiceContext.voiceId ===
+      rhythmLineIdOf(editableEntryVoiceContext.staff);
   const isDrumEntry = (entryId: string) =>
     staffOfEntryId(structure, entryId)?.staff.type === 'percussion';
 
@@ -337,6 +348,7 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
           canTakeLoco={!isOctaveSpanMember(structure, editableEntry.id)}
           isTieEndpoint={isTieEndpoint(structure, editableEntry.id)}
           isDrum={isDrum}
+          isRhythmLine={isRhythmLine}
         />
       ),
     });
@@ -346,7 +358,9 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
       flattenEntryOrder(structure)
     );
     if (editableEntry.type !== 'rest') {
-      const pitchOnly = <T,>(tab: T): T[] => (isDrum ? [] : [tab]);
+      const pitchOnly = <T,>(tab: T): T[] =>
+        isDrum || isRhythmLine ? [] : [tab];
+      const notOnRhythmLine = <T,>(tab: T): T[] => (isRhythmLine ? [] : [tab]);
       tabs.push(
         ...pitchOnly({
           label: 'Grace',
@@ -356,10 +370,10 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
           label: 'Notehead',
           content: <NoteheadInput entry={editableEntry} isDrum={isDrum} />,
         },
-        {
+        ...notOnRhythmLine({
           label: 'Tremolo',
           content: <TremoloInput entry={editableEntry} />,
-        },
+        }),
         ...pitchOnly({
           label: 'Trill',
           content: <TrillInput entry={editableEntry} />,
@@ -368,7 +382,7 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
           label: 'Arpeggio',
           content: <ArpeggioInput entry={editableEntry} />,
         }),
-        {
+        ...notOnRhythmLine({
           label: 'Winds: Breath',
           content: (
             <WindsBreathInput
@@ -377,7 +391,7 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
               isDrum={isDrum}
             />
           ),
-        },
+        }),
         ...pitchOnly({
           label: 'Winds: Pitch',
           content: <WindsPitchInput entry={editableEntry} />,
@@ -386,13 +400,30 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
     }
     tabs.push({
       label: 'Winds: Technique',
-      content: <WindsTechniqueInput entry={editableEntry} isDrum={isDrum} />,
+      content: (
+        <WindsTechniqueInput
+          entry={editableEntry}
+          isDrum={isDrum}
+          isRhythmLine={isRhythmLine}
+        />
+      ),
     });
     if (editableEntry.type !== 'rest') {
       tabs.push({
         label: 'Winds: Fingering',
-        content: <WindsFingeringInput entry={editableEntry} isDrum={isDrum} />,
+        content: (
+          <WindsFingeringInput
+            entry={editableEntry}
+            isDrum={isDrum || isRhythmLine}
+          />
+        ),
       });
+      if (!isDrum && !isRhythmLine) {
+        tabs.push({
+          label: 'Brass: Slides',
+          content: <BrassSlideInput entry={editableEntry} />,
+        });
+      }
     }
   }
   if (showOctave && octaveRange) {

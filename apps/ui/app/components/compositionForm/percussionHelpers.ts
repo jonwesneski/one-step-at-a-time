@@ -44,7 +44,7 @@ export function instrumentAt(
 }
 
 // Props React needs whatever the element, beside the notation attributes.
-const ELEMENT_PROPS = ['id', 'className', 'onClick', 'onPointerDown'];
+export const ELEMENT_PROPS = ['id', 'className', 'onClick', 'onPointerDown'];
 
 // Drops the pitch-only attributes a drum element would ignore with a warning.
 export function drumAttributes<T extends object>(

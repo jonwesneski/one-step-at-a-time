@@ -126,9 +126,27 @@ describe('phraseSlurCandidate', () => {
     ).toEqual(['b3', 't1', 't2']);
   });
 
-  it('rejects one staff, and two staves sounding together', () => {
+  it('takes one staff only over a slur from its first note', () => {
     const structure = buildStructure();
-    expect(phraseSlurCandidate(selection(['t1', 't2']), structure)).toBeNull();
+    expect(
+      phraseSlurCandidate(selection(['t1', 't2', 't3']), structure)
+    ).toBeNull();
+    structure.connectorsById.c1 = {
+      id: 'c1',
+      kind: 'slur',
+      startEntryId: 't1',
+      endEntryId: 't2',
+    };
+    expect(
+      phraseSlurCandidate(selection(['t3', 't1', 't2']), structure)
+    ).toEqual({
+      startEntryId: 't1',
+      breakpointEntryIds: ['t1', 't3'],
+      legCount: 1,
+    });
+  });
+
+  it('rejects non-adjacent staves, and two staves sounding together', () => {
     const threeStaves = buildStructure();
     threeStaves.measuresById.m1 = { id: 'm1', staffIds: ['s1', 's2', 's5'] };
     threeStaves.stavesById.s5 = buildSingleVoiceStaff('s5', ['w1']);

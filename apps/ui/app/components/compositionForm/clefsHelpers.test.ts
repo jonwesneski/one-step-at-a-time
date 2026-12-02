@@ -166,18 +166,22 @@ describe('vocal ranges', () => {
     groupId: null,
   });
 
-  it('maps each voice type to its range', () => {
+  it('maps each voice type to its range, apart from the C clefs', () => {
     expect(staffRangeKey(vocal('soprano'))).toBe('treble');
-    expect(staffRangeKey(vocal('tenor'))).toBe('tenor');
+    expect(staffRangeKey(vocal('tenor'))).toBe('vocal-tenor');
     expect(staffRangeKey(vocal('bass'))).toBe('bass');
   });
 
   it('places an octave-less tenor note an octave below treble', () => {
-    expect(resolveEntryOctaves('tenor', [{ value: 'C' }])).toEqual([3]);
+    expect(resolveEntryOctaves('vocal-tenor', [{ value: 'C' }])).toEqual([3]);
     expect(resolveEntryOctaves('treble', [{ value: 'C' }])).toEqual([4]);
   });
+});
 
-  it('reaches down to F3 on an alto staff', () => {
-    expect(resolveEntryOctaves('alto', [{ value: 'F' }])).toEqual([3]);
+describe('C clefs', () => {
+  it('keeps notes in each clef’s range', () => {
+    expect(resolveEntryOctaves('alto', [{ value: 'D' }])).toEqual([3]);
+    expect(resolveEntryOctaves('tenor', [{ value: 'C' }])).toEqual([3]);
+    expect(resolveEntryOctaves('tenor', [{ value: 'B' }])).toEqual([2]);
   });
 });

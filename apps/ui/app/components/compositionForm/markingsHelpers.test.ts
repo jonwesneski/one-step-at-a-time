@@ -215,3 +215,71 @@ describe('sanitizeMarkings woodwind marks', () => {
     expect(result).toMatchObject({ bend: null, quarterTone: 'up' });
   });
 });
+
+describe('sanitizeMarkings hand positions', () => {
+  it('drops what needs signs once they are cleared, keeping the arrow and a line end', () => {
+    const result = sanitizeMarkings(
+      note({
+        signs: null,
+        signTrill: true,
+        signDirection: 'horizontal',
+        signLine: 'start',
+        signArrow: true,
+      })
+    );
+    expect(result).toMatchObject({
+      signTrill: false,
+      signDirection: null,
+      signLine: null,
+      signArrow: true,
+    });
+    const end = note({ signLine: 'end' });
+    expect(sanitizeMarkings(end)).toBe(end);
+  });
+});
+
+describe('sanitizeMarkings slides', () => {
+  it('drops a slide in on a note tied into, and a slide out where the tie runs on', () => {
+    const slides = note({ slideIn: 'up', slideOut: 'down' });
+    expect(sanitizeMarkings(slides, { tiedInto: true })).toMatchObject({
+      slideIn: null,
+      slideOut: 'down',
+    });
+    expect(sanitizeMarkings(slides, { tiesOn: true })).toMatchObject({
+      slideIn: 'up',
+      slideOut: null,
+    });
+  });
+
+  it('drops a slide out beside a bend, and both on a tremolo member or headless note', () => {
+    expect(
+      sanitizeMarkings(
+        note({ slideOut: 'down', slideOutStyle: 'wavy', bend: 'up' })
+      )
+    ).toMatchObject({ slideOut: null, slideOutStyle: null, bend: 'up' });
+    expect(
+      sanitizeMarkings(
+        chord({
+          slideIn: 'up',
+          notes: [{ value: 'C', slideOut: 'up' }],
+          tremoloId: 't1',
+        })
+      )
+    ).toMatchObject({ slideIn: null, notes: [{ slideOut: null }] });
+    expect(
+      sanitizeMarkings(note({ slideIn: 'down', notehead: 'none' }))
+    ).toMatchObject({ slideIn: null });
+  });
+
+  it('writes a style only beside its slide', () => {
+    expect(
+      serializeMarkings(
+        chord({ slideIn: 'up', slideInStyle: 'wavy', slideOutStyle: 'wavy' })
+      )
+    ).toMatchObject({
+      'slide-in': 'up',
+      'slide-in-style': 'wavy',
+      'slide-out-style': undefined,
+    });
+  });
+});

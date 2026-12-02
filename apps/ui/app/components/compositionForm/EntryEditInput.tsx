@@ -32,6 +32,8 @@ interface EntryEditInputProps {
   canTakeLoco: boolean;
   isTieEndpoint: boolean;
   isDrum: boolean;
+  // A rhythm line's entry: no pitch, and it stays on the line.
+  isRhythmLine?: boolean;
 }
 
 const labelClass = 'text-xs font-medium text-fg-muted';
@@ -46,6 +48,7 @@ export function EntryEditInput({
   canTakeLoco,
   isTieEndpoint,
   isDrum,
+  isRhythmLine = false,
 }: EntryEditInputProps) {
   const { updateEntry, moveEntryToVoice } = useCompositionFormSession();
 
@@ -64,7 +67,7 @@ export function EntryEditInput({
         </label>
       )}
 
-      {entry.type === 'note' && !isDrum && (
+      {entry.type === 'note' && !isDrum && !isRhythmLine && (
         <div className="flex gap-2">
           <label className="flex flex-1 flex-col gap-0.5">
             <span className={labelClass}>Pitch</span>
@@ -135,6 +138,7 @@ export function EntryEditInput({
           showStemDirection={!entry.beamGroupId}
           isChord={entry.type === 'chord'}
           isDrum={isDrum}
+          isRhythmLine={isRhythmLine}
         />
       )}
 
@@ -168,7 +172,7 @@ export function EntryEditInput({
         />
       )}
 
-      {staffId && currentVoiceId && voiceOrder.length > 1 && (
+      {staffId && currentVoiceId && voiceOrder.length > 1 && !isRhythmLine && (
         <label className="flex flex-col gap-0.5">
           <span className={labelClass}>Voice</span>
           <Select

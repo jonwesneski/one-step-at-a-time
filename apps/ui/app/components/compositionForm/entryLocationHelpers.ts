@@ -1,9 +1,10 @@
 import type { CompositionStructure, NormalizedStaff, StaffType } from './types';
+import { rhythmLineIdOf, staffStreamIds } from './types';
 
 // Inlined rather than imported from voiceHelpers.ts, which depends (through
 // connectorsHelpers.ts) on this file.
 function staffEntryIds(staff: NormalizedStaff): string[] {
-  return staff.voiceOrder.flatMap((id) => staff.voicesById[id].entryIds);
+  return staffStreamIds(staff).flatMap((id) => staff.voicesById[id].entryIds);
 }
 
 export type EntryStaffContext = {
@@ -13,6 +14,7 @@ export type EntryStaffContext = {
   staffIndex: number;
   staffType: StaffType;
   voiceId: string;
+  // -1 on the rhythm line, so it pairs only with another bar's rhythm line.
   voiceIndex: number;
 };
 
@@ -60,6 +62,21 @@ export function staffOfEntry(
       const staff = structure.stavesById[staffId];
       if (!staff) {
         continue;
+      }
+      const rhythmLineId = rhythmLineIdOf(staff);
+      if (
+        rhythmLineId &&
+        staff.voicesById[rhythmLineId].entryIds.includes(entryId)
+      ) {
+        return {
+          measureId,
+          measureIndex,
+          staffId,
+          staffIndex,
+          staffType: staff.type,
+          voiceId: rhythmLineId,
+          voiceIndex: -1,
+        };
       }
       const voiceIndex = staff.voiceOrder.findIndex((voiceId) =>
         staff.voicesById[voiceId].entryIds.includes(entryId)
