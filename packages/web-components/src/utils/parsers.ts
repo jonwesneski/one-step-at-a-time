@@ -19,6 +19,7 @@ import type {
   GraceType,
   HairpinKind,
   HairpinRole,
+  HarmonicSeriesRoot,
   MeasureEndBarline,
   MeasureNumberDisplay,
   Note,
@@ -30,6 +31,11 @@ import type {
   OctaveShiftAmount,
   QuarterTone,
   RestStaffSide,
+  RomanNumeral,
+  SignDirection,
+  SignLine,
+  SlideDirection,
+  SlideStyle,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -80,6 +86,11 @@ import {
   OCTAVE_SHIFT_AMOUNTS,
   QUARTER_TONES,
   REST_STAFF_SIDES,
+  ROMAN_NUMERALS,
+  SIGN_DIRECTIONS,
+  SIGN_LINES,
+  SLIDE_DIRECTIONS,
+  SLIDE_STYLES,
   SLUR_STYLES,
   STAFF_GROUPS,
   STEM_DIRECTIONS,
@@ -495,6 +506,42 @@ export const parseFingeringDirection = (
 ): FingeringDirection | null =>
   value !== null && (FINGERING_DIRECTIONS as string[]).includes(value)
     ? (value as FingeringDirection)
+    : null;
+
+export const parseSignLine = (value: string | null): SignLine | null =>
+  value !== null && (SIGN_LINES as string[]).includes(value)
+    ? (value as SignLine)
+    : null;
+
+export const parseHarmonicSeriesRoot = (
+  value: string | null
+): HarmonicSeriesRoot | null => {
+  const trimmed = value?.trim() ?? null;
+  return (
+    parseNote(trimmed) ??
+    (trimmed !== null && (ROMAN_NUMERALS as string[]).includes(trimmed)
+      ? (trimmed as RomanNumeral)
+      : null)
+  );
+};
+
+export const parseSlideDirection = (
+  value: string | null
+): SlideDirection | null =>
+  value !== null && (SLIDE_DIRECTIONS as string[]).includes(value)
+    ? (value as SlideDirection)
+    : null;
+
+export const parseSlideStyle = (value: string | null): SlideStyle | null =>
+  value !== null && (SLIDE_STYLES as string[]).includes(value)
+    ? (value as SlideStyle)
+    : null;
+
+export const parseSignDirection = (
+  value: string | null
+): SignDirection | null =>
+  value !== null && (SIGN_DIRECTIONS as string[]).includes(value)
+    ? (value as SignDirection)
     : null;
 
 export const parseTextStyle = (value: string | null): TextStyle | null =>

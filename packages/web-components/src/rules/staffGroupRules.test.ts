@@ -1,7 +1,12 @@
-import { STAFF_LABEL_WIDTH_PX } from '../utils/notationDimensions';
+import {
+  STAFF_LABEL_LINE_HEIGHT_PX,
+  STAFF_LABEL_WIDTH_PX,
+} from '../utils/notationDimensions';
 import {
   connectedBarlineGaps,
   resolveStaffGroups,
+  staffLabelLines,
+  staffLabelOverhangPx,
   staffLabelWidthPx,
 } from './staffGroupRules';
 
@@ -214,5 +219,30 @@ describe('staffLabelWidthPx', () => {
     const long = staffLabelWidthPx(['Flute', 'Clarinet 1 in B♭']);
     expect(long).toBeGreaterThan(STAFF_LABEL_WIDTH_PX);
     expect(long).toBe(staffLabelWidthPx(['Clarinet 1 in B♭']));
+  });
+});
+
+describe('two-line staff labels', () => {
+  it('breaks a label at |', () => {
+    expect(staffLabelLines('Horn|(in F)')).toEqual(['Horn', '(in F)']);
+    expect(staffLabelLines('r.h.')).toEqual(['r.h.']);
+  });
+
+  it('measures the widest line, not the whole text', () => {
+    const twoLines = staffLabelWidthPx(['Clarinet 1 in B♭|(sounding)']);
+    expect(twoLines).toBe(staffLabelWidthPx(['Clarinet 1 in B♭']));
+    expect(twoLines).toBeLessThan(
+      staffLabelWidthPx(['Clarinet 1 in B♭(sounding)'])
+    );
+  });
+
+  it('reaches past the stave only when taller than it, evenly each side', () => {
+    const stave = 40;
+    expect(staffLabelOverhangPx('Horn|(in F)', stave)).toBe(0);
+    const lines = Math.ceil(stave / STAFF_LABEL_LINE_HEIGHT_PX) + 1;
+    const label = Array.from({ length: lines }, (_, i) => `${i}`).join('|');
+    expect(staffLabelOverhangPx(label, stave)).toBeCloseTo(
+      (lines * STAFF_LABEL_LINE_HEIGHT_PX - stave) / 2
+    );
   });
 });

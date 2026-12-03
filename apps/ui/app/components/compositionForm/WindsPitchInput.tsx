@@ -1,4 +1,4 @@
-import { Select } from '@/design-system';
+import { Checkbox, Select } from '@/design-system';
 import type {
   BendShape,
   Note,
@@ -16,6 +16,7 @@ import { useCompositionFormSession } from './CompositionFormSessionContext';
 import { OptionalSelect } from './entryControls';
 import { fieldLabelClass } from './formLabelHelpers';
 import type { ChordEntry, ChordNote, NoteEntry, ToneMarks } from './types';
+import { harmonicSeriesRootOf } from './windsHelpers';
 
 const NONE = '';
 const CUSTOM = 'custom';
@@ -126,7 +127,7 @@ function GlissandoLabelField({
       {showCustom && (
         <CommitTextInput
           label="Label text"
-          hint="| starts a new line."
+          hint="| starts a new line; _text_ sets italics."
           value={isNamed ? null : value}
           onCommit={onChange}
         />
@@ -192,6 +193,31 @@ export function WindsPitchInput({ entry }: { entry: NoteEntry | ChordEntry }) {
         key={entry.id}
         value={entry.glissandoLabel}
         onChange={(glissandoLabel) => updateEntry({ ...entry, glissandoLabel })}
+      />
+
+      <CommitTextInput
+        label="Harmonic series"
+        placeholder="e.g. Eb or II"
+        hint="A pitch letter such as Eb (horn) or I–VII (trombone slide)."
+        value={entry.harmonicSeries}
+        validate={(text) =>
+          harmonicSeriesRootOf(text)
+            ? null
+            : 'Use a pitch letter (Eb, F#) or a numeral from I to VII.'
+        }
+        onCommit={(text) =>
+          updateEntry({
+            ...entry,
+            harmonicSeries: text === null ? null : harmonicSeriesRootOf(text),
+          })
+        }
+      />
+      <Checkbox
+        label="Harmonic series ends here"
+        checked={entry.harmonicSeriesStop ?? false}
+        onChange={(e) =>
+          updateEntry({ ...entry, harmonicSeriesStop: e.target.checked })
+        }
       />
 
       {grace?.notes.map((note, index) => (

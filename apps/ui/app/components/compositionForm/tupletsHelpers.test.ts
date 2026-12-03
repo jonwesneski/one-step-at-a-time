@@ -337,3 +337,27 @@ describe('cross-staff tuplets', () => {
     ).toBe(true);
   });
 });
+
+describe('tuplets on a rhythm line', () => {
+  it('groups contiguous rhythm-line notes like a voice’s', () => {
+    const s = buildStructure();
+    const staff = s.stavesById.s1;
+    s.stavesById.s1 = {
+      ...staff,
+      rhythmLineId: 'line',
+      voicesById: {
+        ...staff.voicesById,
+        line: { id: 'line', entryIds: ['r1', 'r2', 'r3'] },
+      },
+    } as typeof staff;
+    for (const id of ['r1', 'r2', 'r3']) {
+      s.entriesById[id] = note(id);
+    }
+    expect(
+      tupletCandidate(
+        { measureIds: [], staffIds: [], entryIds: ['r1', 'r2', 'r3'] },
+        s
+      )
+    ).toEqual({ staffId: 's1', voiceId: 'line', entryIds: ['r1', 'r2', 'r3'] });
+  });
+});

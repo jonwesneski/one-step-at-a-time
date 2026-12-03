@@ -2,7 +2,7 @@ import { pruneInvalidNotationLinks } from './notationLinksHelpers';
 import { octaveSpansWithoutEntries } from './octaveHelpers';
 import { findGroupMembers } from './staffGroupsHelpers';
 import type { CompositionStructure, Selection } from './types';
-import { isPitchedEntry } from './types';
+import { isPitchedEntry, rhythmLineIdOf, staffStreamIds } from './types';
 import { staffEntryIds } from './voiceHelpers';
 
 export function removeSelectionFromStructure(
@@ -55,7 +55,7 @@ export function removeSelectionFromStructure(
       .filter(([id]) => !staffIdsToDelete.has(id))
       .map(([id, staff]) => {
         const voicesById = Object.fromEntries(
-          staff.voiceOrder.map((voiceId) => {
+          staffStreamIds(staff).map((voiceId) => {
             const voice = staff.voicesById[voiceId];
             return [
               voiceId,
@@ -74,12 +74,16 @@ export function removeSelectionFromStructure(
         // up with a staff that has nowhere for the next entry to go, and so
         // deleting voice 1's last note never silently promotes voice 2 into
         // voice 1's own stem-direction policy.
+        // The rhythm line stays, even empty, until removed in Voices.
         const voiceOrder = staff.voiceOrder.filter(
           (voiceId, index) =>
             index === 0 || voicesById[voiceId].entryIds.length > 0
         );
+        const rhythmLineId = rhythmLineIdOf(staff);
         const survivingVoicesById = Object.fromEntries(
-          voiceOrder.map((voiceId) => [voiceId, voicesById[voiceId]])
+          [...(rhythmLineId ? [rhythmLineId] : []), ...voiceOrder].map(
+            (voiceId) => [voiceId, voicesById[voiceId]]
+          )
         );
         return [id, { ...staff, voiceOrder, voicesById: survivingVoicesById }];
       })

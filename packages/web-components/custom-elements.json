@@ -617,6 +617,23 @@
             },
             {
               "kind": "field",
+              "name": "toneSlides",
+              "type": {
+                "text": "Slide[][]"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "#toneSlideResolution",
+              "privacy": "private",
+              "type": {
+                "text": "{ slides: Slide[][]; warnings: string[] }"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
               "name": "toneBends",
               "type": {
                 "text": "(ResolvedBend | null)[]"
@@ -761,6 +778,101 @@
               "name": "sign",
               "type": {
                 "text": "NoteSign[] | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signLine",
+              "type": {
+                "text": "SignLine | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signArrow",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signDirection",
+              "type": {
+                "text": "SignDirection"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signTrill",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSignTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeries",
+              "type": {
+                "text": "HarmonicSeriesRoot | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideIn",
+              "type": {
+                "text": "SlideDirection | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOut",
+              "type": {
+                "text": "SlideDirection | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideInStyle",
+              "type": {
+                "text": "SlideStyle"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOutStyle",
+              "type": {
+                "text": "SlideStyle"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#resolvedSlides",
+              "privacy": "private",
+              "type": {
+                "text": "ReturnType<typeof resolveSlides>"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "drawnSlides",
+              "type": {
+                "text": "Slide[]"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesStop",
+              "type": {
+                "text": "boolean"
               }
             },
             {
@@ -1476,12 +1588,28 @@
               ]
             },
             {
+              "kind": "field",
+              "name": "#lastSignWarnings",
+              "privacy": "private",
+              "default": "new Set<string>()"
+            },
+            {
               "kind": "method",
               "name": "render",
               "privacy": "private",
               "return": {
                 "type": {
                   "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#standaloneSlides",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{ slide: Slide; tone: number | null }[]"
                 }
               }
             },
@@ -1683,14 +1811,14 @@
               "type": {
                 "text": "string"
               },
-              "description": "Text above the stave over this chord: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, or any other text drawn as written, `|` starting a new line. It shifts left rather than run past the bar."
+              "description": "Text above the stave over this chord: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, `half-valve` (\"half-valve gliss.\"), `harm` / `harmonic` / `overtone` (\"harm. gliss.\" etc., in italics), or any other text drawn as written, `|` starting a new line and `_…_` in italics. It shifts left rather than run past the bar."
             },
             {
               "name": "technique-text",
               "type": {
                 "text": "string"
               },
-              "description": "Technique text over the chord, `|` starting a new line (see `<music-note>`)."
+              "description": "Technique text over the chord, `|` starting a new line and `_…_` switching style (see `<music-note>`)."
             },
             {
               "name": "technique-text-placement",
@@ -2134,7 +2262,7 @@
               "type": {
                 "text": "TremoloLabel"
               },
-              "description": "Technique label above the stave: `trem` (\"trem.\") marks the start of an unmeasured tremolo passage, `non-trem` (\"non trem.\") the first measured or plain note after one; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` (\"ord.\") or another label, which goes on the ordinary note a flutter-tongued tie runs into."
+              "description": "Technique label above the stave: `trem` (\"trem.\") marks the start of an unmeasured tremolo passage, `non-trem` (\"non trem.\") the first measured or plain note after one; `valve-trem` (\"valve trem.\") a tremolo between fingerings of one pitch; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` (\"ord.\") or another label, which goes on the ordinary note a flutter-tongued tie runs into."
             },
             {
               "name": "articulation-repeat",
@@ -2177,6 +2305,76 @@
                 "text": "string"
               },
               "description": "Vowels or phonemes to form while the chord sounds, below the stave in square brackets: `,` separates them (`i,u`), `>` (or `→`) joins them with an arrow (`oo>ah`), and a trailing `>` leads to the next note's first phoneme, over a barline too. The first stands under the head; with an arrow out they are spaced evenly toward the next phoneme, else the last ends with the chord's value."
+            },
+            {
+              "type": {
+                "text": "HarmonicSeriesRoot"
+              },
+              "description": "The root of the harmonic series a passage is played on (a pitch letter or a slide position `I`–`VII`), as on `<music-note>`.",
+              "name": "harmonic-series"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Ends the open `harmonic-series` passage on this chord, as on `<music-note>`.",
+              "name": "harmonic-series-stop"
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide into the chord (into its lowest head for `up`, its highest for `down`), as on `<music-note>`. A slotted note's own `slide-in` leads into that tone alone.",
+              "name": "slide-in"
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide out of the chord (from its highest head for `up`, its lowest for `down`), as on `<music-note>`.",
+              "name": "slide-out"
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, as on `<music-note>`.",
+              "name": "slide-in-style"
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, as on `<music-note>`.",
+              "name": "slide-out-style"
+            },
+            {
+              "type": {
+                "text": "SignLine"
+              },
+              "description": "A passage line held after the chord's top sign (`start`) to a later entry's hook (`end`), as on `<music-note>`.",
+              "name": "sign-line"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "An arrow from the chord's signs to the next entry's, as on `<music-note>`.",
+              "name": "sign-arrow"
+            },
+            {
+              "type": {
+                "text": "SignDirection"
+              },
+              "description": "`vertical` (default) or `horizontal`, signs side by side, as on `<music-note>`.",
+              "name": "sign-direction"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A wavy line after the signs to the end of the tie chain, as on `<music-note>`.",
+              "name": "sign-trill"
             }
           ],
           "superclass": {
@@ -2248,7 +2446,7 @@
             {
               "name": "clef",
               "type": {
-                "text": "'treble' | 'bass'"
+                "text": "'treble' | 'bass' | 'alto' | 'tenor'"
               },
               "description": "Which clef to draw. Defaults to `treble`."
             }
@@ -2695,6 +2893,182 @@
                   "text": "boolean"
                 }
               }
+            },
+            {
+              "kind": "method",
+              "name": "#trackVoices",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{\n      track: { staff: HTMLElement; rowIndex: number }[];\n      voice: VoiceNumber | 'rhythm';\n      elements: NoteChordOrRestElementType[];\n      barOf: number[];\n    }[]"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signWarnings",
+              "privacy": "private",
+              "default": "new WeakMap<Element, string>()"
+            },
+            {
+              "kind": "method",
+              "name": "#warnSignOnce",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "Element"
+                  }
+                },
+                {
+                  "name": "message",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#warnRhythmLineGaps",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#updateSignLineContinuations",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#updateHarmonicSeriesContinuations",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#updatePassageContinuations",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "spansOf",
+                  "type": {
+                    "text": "(elements: NoteChordOrRestElementType[]) => {\n        spans: { start: number | null; end: number | null }[];\n        warnings: { index: number; message: string }[];\n      }"
+                  }
+                },
+                {
+                  "name": "ownRowsOf",
+                  "type": {
+                    "text": "(\n        staff: HTMLElement\n      ) => ReadonlyMap<Element, number> | undefined"
+                  }
+                },
+                {
+                  "name": "property",
+                  "type": {
+                    "text": "'signLineContinuations' | 'harmonicSeriesContinuations'"
+                  }
+                },
+                {
+                  "name": "levelVoice",
+                  "default": "false"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#rowNotesLeftOf",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "staff",
+                  "type": {
+                    "text": "Element"
+                  }
+                },
+                {
+                  "name": "rootRect",
+                  "type": {
+                    "text": "DOMRect"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#drawSignArrows",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "overlay",
+                  "type": {
+                    "text": "SVGSVGElement"
+                  }
+                },
+                {
+                  "name": "rootRect",
+                  "type": {
+                    "text": "DOMRect"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#drawSignTrillContinuations",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "overlay",
+                  "type": {
+                    "text": "SVGSVGElement"
+                  }
+                },
+                {
+                  "name": "rootRect",
+                  "type": {
+                    "text": "DOMRect"
+                  }
+                }
+              ]
             },
             {
               "kind": "method",
@@ -3869,6 +4243,31 @@
             },
             {
               "kind": "field",
+              "name": "toneSlides",
+              "type": {
+                "text": "Slide[][]"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#toneSlideResolution",
+              "privacy": "private",
+              "type": {
+                "text": "{ slides: Slide[][]; warnings: string[] }"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "toneBends",
               "type": {
                 "text": "(ResolvedBend | null)[]"
@@ -4093,6 +4492,153 @@
               "name": "sign",
               "type": {
                 "text": "NoteSign[] | null"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signLine",
+              "type": {
+                "text": "SignLine | null"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signArrow",
+              "type": {
+                "text": "boolean"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signDirection",
+              "type": {
+                "text": "SignDirection"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSignTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeries",
+              "type": {
+                "text": "HarmonicSeriesRoot | null"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideIn",
+              "type": {
+                "text": "SlideDirection | null"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOut",
+              "type": {
+                "text": "SlideDirection | null"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideInStyle",
+              "type": {
+                "text": "SlideStyle"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOutStyle",
+              "type": {
+                "text": "SlideStyle"
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#resolvedSlides",
+              "privacy": "private",
+              "type": {
+                "text": "ReturnType<typeof resolveSlides>"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSlides",
+              "type": {
+                "text": "Slide[]"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesStop",
+              "type": {
+                "text": "boolean"
               },
               "inheritedFrom": {
                 "name": "ChordElement",
@@ -5152,12 +5698,36 @@
               }
             },
             {
+              "kind": "field",
+              "name": "#lastSignWarnings",
+              "privacy": "private",
+              "default": "new Set<string>()",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
               "kind": "method",
               "name": "render",
               "privacy": "private",
               "return": {
                 "type": {
                   "text": "void"
+                }
+              },
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#standaloneSlides",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{ slide: Slide; tone: number | null }[]"
                 }
               },
               "inheritedFrom": {
@@ -5656,7 +6226,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Text above the stave over this chord: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, or any other text drawn as written, `|` starting a new line. It shifts left rather than run past the bar.",
+              "description": "Text above the stave over this chord: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, `half-valve` (\"half-valve gliss.\"), `harm` / `harmonic` / `overtone` (\"harm. gliss.\" etc., in italics), or any other text drawn as written, `|` starting a new line and `_…_` in italics. It shifts left rather than run past the bar.",
               "inheritedFrom": {
                 "name": "ChordElement",
                 "module": "src/chord/chord.ts"
@@ -5667,7 +6237,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Technique text over the chord, `|` starting a new line (see `<music-note>`).",
+              "description": "Technique text over the chord, `|` starting a new line and `_…_` switching style (see `<music-note>`).",
               "inheritedFrom": {
                 "name": "ChordElement",
                 "module": "src/chord/chord.ts"
@@ -6196,6 +6766,116 @@
                 "name": "ChordElement",
                 "module": "src/chord/chord.ts"
               }
+            },
+            {
+              "type": {
+                "text": "HarmonicSeriesRoot"
+              },
+              "description": "The root of the harmonic series a passage is played on (a pitch letter or a slide position `I`–`VII`), as on `<music-note>`.",
+              "name": "harmonic-series",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Ends the open `harmonic-series` passage on this chord, as on `<music-note>`.",
+              "name": "harmonic-series-stop",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide into the chord (into its lowest head for `up`, its highest for `down`), as on `<music-note>`. A slotted note's own `slide-in` leads into that tone alone.",
+              "name": "slide-in",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide out of the chord (from its highest head for `up`, its lowest for `down`), as on `<music-note>`.",
+              "name": "slide-out",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, as on `<music-note>`.",
+              "name": "slide-in-style",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, as on `<music-note>`.",
+              "name": "slide-out-style",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SignLine"
+              },
+              "description": "A passage line held after the chord's top sign (`start`) to a later entry's hook (`end`), as on `<music-note>`.",
+              "name": "sign-line",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "An arrow from the chord's signs to the next entry's, as on `<music-note>`.",
+              "name": "sign-arrow",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SignDirection"
+              },
+              "description": "`vertical` (default) or `horizontal`, signs side by side, as on `<music-note>`.",
+              "name": "sign-direction",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A wavy line after the signs to the end of the tie chain, as on `<music-note>`.",
+              "name": "sign-trill",
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
             }
           ],
           "superclass": {
@@ -6564,6 +7244,19 @@
             },
             {
               "kind": "field",
+              "name": "#pitchless",
+              "privacy": "private",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "#resolvedGraceAccidentals",
               "privacy": "private",
               "type": {
@@ -6622,6 +7315,28 @@
                 "text": "boolean"
               },
               "default": "false",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#ignores",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "name",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ],
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -6831,6 +7546,18 @@
               "type": {
                 "text": "number | null"
               },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "pitchless",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Set by a staff for its rhythm line's note: it has no pitch, so no\naccidental or ledger line, and the staff draws its signs under the line.",
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -7061,6 +7788,153 @@
               "name": "sign",
               "type": {
                 "text": "NoteSign[] | null"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signLine",
+              "type": {
+                "text": "SignLine | null"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signArrow",
+              "type": {
+                "text": "boolean"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signDirection",
+              "type": {
+                "text": "SignDirection"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSignTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeries",
+              "type": {
+                "text": "HarmonicSeriesRoot | null"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideIn",
+              "type": {
+                "text": "SlideDirection | null"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOut",
+              "type": {
+                "text": "SlideDirection | null"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideInStyle",
+              "type": {
+                "text": "SlideStyle"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOutStyle",
+              "type": {
+                "text": "SlideStyle"
+              },
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#resolvedSlides",
+              "privacy": "private",
+              "type": {
+                "text": "ReturnType<typeof resolveSlides>"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSlides",
+              "type": {
+                "text": "Slide[]"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesStop",
+              "type": {
+                "text": "boolean"
               },
               "inheritedFrom": {
                 "name": "NoteElement",
@@ -8583,7 +9457,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Text above the stave over this note: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, or any other text drawn as written, `|` starting a new line. It shifts left rather than run past the bar.",
+              "description": "Text above the stave over this note: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, `half-valve` (\"half-valve gliss.\"), `harm` / `harmonic` / `overtone` (\"harm. gliss.\" etc., in italics), or any other text drawn as written, `|` starting a new line and `_…_` in italics. It shifts left rather than run past the bar.",
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -8594,7 +9468,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Technique text over the note (`sing`, `hum`, `key slaps`, any instruction), `|` starting a new line. It starts at the head (the first grace note's, with grace notes) and may run on over later bars of its row, up to the next technique text of the staff; past the row's end it shifts left, then wraps. In text of several lines an opening quote or bracket hangs left of the margin.",
+              "description": "Technique text over the note (`sing`, `hum`, `key slaps`, any instruction), `|` starting a new line and `_…_` switching style (italic in upright text, upright in italic text; `\\_` is a literal underscore). It starts at the head (the first grace note's, with grace notes) and may run on over later bars of its row, up to the next technique text of the staff; past the row's end it shifts left, then wraps. In text of several lines an opening quote or bracket hangs left of the margin.",
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -9134,6 +10008,116 @@
                 "text": "string"
               },
               "description": "Vowels or phonemes to form while the note sounds, below the stave in square brackets: `,` separates them (`i,u`), `>` (or `→`) joins them with an arrow (`oo>ah`), and a trailing `>` leads to the next note's first phoneme, over a barline too. The first stands under the head; with an arrow out they are spaced evenly toward the next phoneme, else the last ends with the note's value.",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "HarmonicSeriesRoot"
+              },
+              "description": "The root of the harmonic series a passage is played on, above the stave from the note's leftmost ink: a pitch letter (`Eb`, `F`, a horn's fundamental, its accidental drawn small) or a slide position `I`–`VII`. Closed by `harmonic-series-stop`, a dashed line runs from it to a hook after the stop, over barlines and system breaks too (the label is restated in brackets on a new system); with no stop it is a label alone, ending at the next one.",
+              "name": "harmonic-series",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Ends the open `harmonic-series` passage on this note (inclusive), drawing its dashed line. One with nothing open warns.",
+              "name": "harmonic-series-stop",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide into the note: `up` from below (a scoop or rip), `down` from above (a plop), ending just before the note's leftmost ink. On a chord's note it leads into that tone alone. Dropped, with a warning, on a note tied into or ending a glissando.",
+              "name": "slide-in",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide out of the note: `down` (a fall or fall off) or `up` (a doit), leaving just after the head, dots and flag. It shortens to fit before the next entry, down to 60% of its length, past which it is dropped with a warning; also dropped beside a bend or glissando, or where a tie runs on.",
+              "name": "slide-out",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, a sawtooth along a longer diagonal (a rip).",
+              "name": "slide-in-style",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, a sawtooth along a longer diagonal (a long fall off).",
+              "name": "slide-out-style",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SignLine"
+              },
+              "description": "`start` (on a note with signs) holds its top sign over a passage with a line after it; `end` on a later note of the voice closes the line with a hook, over barlines and system breaks too (the sign is drawn again on a new system). A line with no end stops on the last note, with a warning.",
+              "name": "sign-line",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "An arrow from this note's signs (or from over its head, with none) to the next note's signs in the voice, past rests: a gradual change of hand position. A next note without signs draws no arrow, with a warning.",
+              "name": "sign-arrow",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "SignDirection"
+              },
+              "description": "`vertical` (default) stacks the signs upward; `horizontal` sets them side by side in list order (`circle,plus` draws ○+, a sudden change), and the note keeps room for the row's width.",
+              "name": "sign-direction",
+              "inheritedFrom": {
+                "name": "NoteElement",
+                "module": "src/note/note.ts"
+              }
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A wavy line after the signs to the end of the note's tie chain: a trill between the hand positions they show. Needs a sign; with `trill` only the trill is drawn.",
+              "name": "sign-trill",
               "inheritedFrom": {
                 "name": "NoteElement",
                 "module": "src/note/note.ts"
@@ -10321,6 +11305,30 @@
             },
             {
               "kind": "method",
+              "name": "#reserveStaffLabelSpace",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "staves",
+                  "type": {
+                    "text": "readonly StaffElementBaseType[]"
+                  }
+                },
+                {
+                  "name": "isFirstInRow",
+                  "type": {
+                    "text": "boolean"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
               "name": "#renderMeasureNumber",
               "privacy": "private",
               "parameters": [
@@ -10747,6 +11755,15 @@
             },
             {
               "kind": "field",
+              "name": "#pitchless",
+              "privacy": "private",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "#resolvedGraceAccidentals",
               "privacy": "private",
               "type": {
@@ -10812,6 +11829,24 @@
               "kind": "method",
               "name": "readsAttribute",
               "privacy": "protected",
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "name",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#ignores",
+              "privacy": "private",
               "return": {
                 "type": {
                   "text": "boolean"
@@ -10970,6 +12005,14 @@
             },
             {
               "kind": "field",
+              "name": "pitchless",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Set by a staff for its rhythm line's note: it has no pitch, so no\naccidental or ledger line, and the staff draws its signs under the line."
+            },
+            {
+              "kind": "field",
               "name": "nominalStaffY",
               "type": {
                 "text": "number | null"
@@ -11113,6 +12156,101 @@
               "name": "sign",
               "type": {
                 "text": "NoteSign[] | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signLine",
+              "type": {
+                "text": "SignLine | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signArrow",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signDirection",
+              "type": {
+                "text": "SignDirection"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signTrill",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "drawnSignTrill",
+              "type": {
+                "text": "boolean"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeries",
+              "type": {
+                "text": "HarmonicSeriesRoot | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideIn",
+              "type": {
+                "text": "SlideDirection | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOut",
+              "type": {
+                "text": "SlideDirection | null"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideInStyle",
+              "type": {
+                "text": "SlideStyle"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "slideOutStyle",
+              "type": {
+                "text": "SlideStyle"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#resolvedSlides",
+              "privacy": "private",
+              "type": {
+                "text": "ReturnType<typeof resolveSlides>"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "drawnSlides",
+              "type": {
+                "text": "Slide[]"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesStop",
+              "type": {
+                "text": "boolean"
               }
             },
             {
@@ -11993,14 +13131,14 @@
               "type": {
                 "text": "string"
               },
-              "description": "Text above the stave over this note: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, or any other text drawn as written, `|` starting a new line. It shifts left rather than run past the bar."
+              "description": "Text above the stave over this note: `gliss` (\"gliss.\", for a passage with no line), `quasi-gliss` (\"quasi gliss.\"), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, `half-valve` (\"half-valve gliss.\"), `harm` / `harmonic` / `overtone` (\"harm. gliss.\" etc., in italics), or any other text drawn as written, `|` starting a new line and `_…_` in italics. It shifts left rather than run past the bar."
             },
             {
               "name": "technique-text",
               "type": {
                 "text": "string"
               },
-              "description": "Technique text over the note (`sing`, `hum`, `key slaps`, any instruction), `|` starting a new line. It starts at the head (the first grace note's, with grace notes) and may run on over later bars of its row, up to the next technique text of the staff; past the row's end it shifts left, then wraps. In text of several lines an opening quote or bracket hangs left of the margin."
+              "description": "Technique text over the note (`sing`, `hum`, `key slaps`, any instruction), `|` starting a new line and `_…_` switching style (italic in upright text, upright in italic text; `\\_` is a literal underscore). It starts at the head (the first grace note's, with grace notes) and may run on over later bars of its row, up to the next technique text of the staff; past the row's end it shifts left, then wraps. In text of several lines an opening quote or bracket hangs left of the margin."
             },
             {
               "name": "technique-text-placement",
@@ -12392,7 +13530,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Comma-separated signs above the note, stacked upward in that order: `circle` ○ (a harmonic, two for a double harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑ (between them), `plus` + (a key slap or clapped key; horn stopped), `cross` × (a key slap). Always above, outside an articulation there (`articulation=\"tenuto\" sign=\"plus\"` draws ±), clear of the stave; the signs of neighbouring notes line up level. Unknown entries are dropped with a warning; on a chord's own note it is ignored (set it on the chord). The property is a `NoteSign[]`."
+              "description": "Comma-separated signs above the note, stacked upward in that order: `circle` ○ (a harmonic, two for a double harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑ (between them), `plus` + (a key slap or clapped key; horn stopped), `cross` × (a key slap), `circle-plus` ⊕ (horn half-stopped). Always above, outside an articulation there (`articulation=\"tenuto\" sign=\"plus\"` draws ±), clear of the stave; the signs of neighbouring notes line up level. Unknown entries are dropped with a warning; on a chord's own note it is ignored (set it on the chord). The property is a `NoteSign[]`."
             },
             {
               "name": "fingering",
@@ -12455,7 +13593,7 @@
               "type": {
                 "text": "TremoloLabel"
               },
-              "description": "Technique label above the stave: `trem` (\"trem.\") marks the start of an unmeasured tremolo passage, `non-trem` (\"non trem.\") the first measured or plain note after one; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` (\"ord.\") or another label, which goes on the ordinary note a flutter-tongued tie runs into."
+              "description": "Technique label above the stave: `trem` (\"trem.\") marks the start of an unmeasured tremolo passage, `non-trem` (\"non trem.\") the first measured or plain note after one; `valve-trem` (\"valve trem.\") a tremolo between fingerings of one pitch; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` (\"ord.\") or another label, which goes on the ordinary note a flutter-tongued tie runs into."
             },
             {
               "name": "articulation-repeat",
@@ -12498,6 +13636,76 @@
                 "text": "string"
               },
               "description": "Vowels or phonemes to form while the note sounds, below the stave in square brackets: `,` separates them (`i,u`), `>` (or `→`) joins them with an arrow (`oo>ah`), and a trailing `>` leads to the next note's first phoneme, over a barline too. The first stands under the head; with an arrow out they are spaced evenly toward the next phoneme, else the last ends with the note's value."
+            },
+            {
+              "type": {
+                "text": "HarmonicSeriesRoot"
+              },
+              "description": "The root of the harmonic series a passage is played on, above the stave from the note's leftmost ink: a pitch letter (`Eb`, `F`, a horn's fundamental, its accidental drawn small) or a slide position `I`–`VII`. Closed by `harmonic-series-stop`, a dashed line runs from it to a hook after the stop, over barlines and system breaks too (the label is restated in brackets on a new system); with no stop it is a label alone, ending at the next one.",
+              "name": "harmonic-series"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Ends the open `harmonic-series` passage on this note (inclusive), drawing its dashed line. One with nothing open warns.",
+              "name": "harmonic-series-stop"
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide into the note: `up` from below (a scoop or rip), `down` from above (a plop), ending just before the note's leftmost ink. On a chord's note it leads into that tone alone. Dropped, with a warning, on a note tied into or ending a glissando.",
+              "name": "slide-in"
+            },
+            {
+              "type": {
+                "text": "SlideDirection"
+              },
+              "description": "A jazz slide out of the note: `down` (a fall or fall off) or `up` (a doit), leaving just after the head, dots and flag. It shortens to fit before the next entry, down to 60% of its length, past which it is dropped with a warning; also dropped beside a bend or glissando, or where a tie runs on.",
+              "name": "slide-out"
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, a sawtooth along a longer diagonal (a rip).",
+              "name": "slide-in-style"
+            },
+            {
+              "type": {
+                "text": "SlideStyle"
+              },
+              "description": "`curved` (default) or `wavy`, a sawtooth along a longer diagonal (a long fall off).",
+              "name": "slide-out-style"
+            },
+            {
+              "type": {
+                "text": "SignLine"
+              },
+              "description": "`start` (on a note with signs) holds its top sign over a passage with a line after it; `end` on a later note of the voice closes the line with a hook, over barlines and system breaks too (the sign is drawn again on a new system). A line with no end stops on the last note, with a warning.",
+              "name": "sign-line"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "An arrow from this note's signs (or from over its head, with none) to the next note's signs in the voice, past rests: a gradual change of hand position. A next note without signs draws no arrow, with a warning.",
+              "name": "sign-arrow"
+            },
+            {
+              "type": {
+                "text": "SignDirection"
+              },
+              "description": "`vertical` (default) stacks the signs upward; `horizontal` sets them side by side in list order (`circle,plus` draws ○+, a sudden change), and the note keeps room for the row's width.",
+              "name": "sign-direction"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "A wavy line after the signs to the end of the note's tie chain: a trill between the hand positions they show. Needs a sign; with `trill` only the trill is drawn.",
+              "name": "sign-trill"
             }
           ],
           "superclass": {
@@ -12664,7 +13872,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Technique text over the rest, starting at its left edge, `|` starting a new line (see `<music-note>`)."
+              "description": "Technique text over the rest, starting at its left edge, `|` starting a new line and `_…_` switching style (see `<music-note>`)."
             },
             {
               "name": "technique-text-placement",
@@ -12702,6 +13910,79 @@
           "declaration": {
             "name": "RestElement",
             "module": "src/rest/rest.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/rhythmLine/rhythmLine.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "A line of rhythm above a `<music-staff>`'s stave, for changes of mute or\nhand position written as their own rhythm over the played notes. Its\n`<music-note>`, `<music-rest>` and `<music-tuplet>` children need no pitch:\nevery head sits on one invisible line above the stave, stems up, with\nties under the heads and `sign`s (and their arrows, lines and trills)\nbelow the ties. It shares the bar's beats with the staff's notes, and its\ndurations fill the bar like a voice's. Technique text over the staff goes\nabove it.\n\nInside a `<music-staff>` it is layout-only; the staff draws it. At most\none per staff, beside the staff's notes or its `<music-voice>` children;\nany other parent staff hides it. Outside a staff it lays its rhythm out\non its own, with no bar to check.\n\nA note's pitch is ignored. Its `duration`, `tie`, `slur`, `sign` and the\nother sign attributes, `notehead` shape, `size`, `technique-text` above\nand `articulation` are drawn; any other attribute is ignored with a\nwarning.",
+          "name": "RhythmLineElement",
+          "members": [
+            {
+              "kind": "field",
+              "name": "#childObserver",
+              "privacy": "private",
+              "type": {
+                "text": "MutationObserver | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "#standalone",
+              "privacy": "private",
+              "type": {
+                "text": "{ disconnect: () => void } | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "method",
+              "name": "#placeInParent",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#notify",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            }
+          ],
+          "events": [
+            {
+              "type": {
+                "text": "CustomEvent"
+              }
+            }
+          ],
+          "superclass": {
+            "name": "HTMLElement"
+          },
+          "tagName": "music-rhythm-line",
+          "customElement": true
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "MUSIC_RHYTHM_LINE",
+          "declaration": {
+            "name": "RhythmLineElement",
+            "module": "src/rhythmLine/rhythmLine.ts"
           }
         }
       ]
@@ -13225,6 +14506,45 @@
             },
             {
               "kind": "field",
+              "name": "#rhythmLine",
+              "privacy": "private",
+              "type": {
+                "text": "VoiceFlattenResult | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#rhythmLineStaffY",
+              "privacy": "private",
+              "type": {
+                "text": "number | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#rhythmSigns",
+              "privacy": "private",
+              "type": {
+                "text": "{ sign: NoteSign; x: number; y: number }[]"
+              },
+              "default": "[]",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "#voiceRenderStates",
               "privacy": "private",
               "type": {
@@ -13483,6 +14803,39 @@
             },
             {
               "kind": "field",
+              "name": "#slideContainers",
+              "privacy": "private",
+              "type": {
+                "text": "Map<VoiceKey, SVGSVGElement>"
+              },
+              "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#warnedSlides",
+              "privacy": "private",
+              "default": "new WeakSet<Element>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#slideInk",
+              "privacy": "private",
+              "default": "new Map< NoteChordOrRestElementType, { left: number; right: number; top: number; bottom: number } >()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "#warnedBends",
               "privacy": "private",
               "default": "new WeakSet<NoteOrChordElementType>()",
@@ -13575,6 +14928,105 @@
                 "text": "Map<VoiceKey, SVGSVGElement>"
               },
               "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signLineContainers",
+              "privacy": "private",
+              "type": {
+                "text": "Map<VoiceKey, SVGSVGElement>"
+              },
+              "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signBlocks",
+              "privacy": "private",
+              "default": "new Map<Element, SignBlock>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#placedSignLines",
+              "privacy": "private",
+              "default": "new Map<VoiceKey, PlacedSignLines>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signInk",
+              "privacy": "private",
+              "default": "new Map<VoiceKey, InkRect[]>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#ownSignLineRows",
+              "privacy": "private",
+              "default": "new Map<Element, number>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signLineContinuations",
+              "privacy": "private",
+              "type": {
+                "text": "SignLineContinuations | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#ownSeriesRows",
+              "privacy": "private",
+              "default": "new Map<Element, number>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#harmonicSeriesContinuations",
+              "privacy": "private",
+              "type": {
+                "text": "HarmonicSeriesContinuations | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signWarnings",
+              "privacy": "private",
+              "default": "new WeakMap<Element, string>()",
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -14189,6 +15641,32 @@
               "type": {
                 "text": "number"
               },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "StaffElementBase",
+                "module": "src/staffBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "rhythmOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Set by a standalone `<music-rhythm-line>` on the staff it draws itself\nwith: every entry is the rhythm line, with no stave, clef, key, time\nsignature, barline or bar to fill.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "connectorRoot",
+              "type": {
+                "text": "ParentNode"
+              },
+              "privacy": "protected",
               "readonly": true,
               "inheritedFrom": {
                 "name": "StaffElementBase",
@@ -15993,6 +17471,10 @@
                   "type": {
                     "text": "number"
                   }
+                },
+                {
+                  "name": "includeSlide",
+                  "default": "true"
                 }
               ],
               "inheritedFrom": {
@@ -16108,6 +17590,10 @@
                 },
                 {
                   "name": "includeAccidental",
+                  "default": "true"
+                },
+                {
+                  "name": "includeSlide",
                   "default": "true"
                 }
               ],
@@ -16293,6 +17779,34 @@
                   "text": "void"
                 }
               },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#layoutHarmonicSeries",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "placed",
+                  "type": {
+                    "text": "PlacedTechniqueLabel[]"
+                  }
+                },
+                {
+                  "name": "carried",
+                  "type": {
+                    "text": "readonly PlacedAboveStaffRect[]"
+                  }
+                }
+              ],
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -17224,6 +18738,10 @@
                 {
                   "name": "above",
                   "default": "true"
+                },
+                {
+                  "name": "tupletsOnly",
+                  "default": "false"
                 }
               ],
               "inheritedFrom": {
@@ -17323,7 +18841,35 @@
             },
             {
               "kind": "method",
-              "name": "#clearOfPlaced",
+              "name": "#slidesOf",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{ slide: Slide; y: number }[]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideInReserve",
               "privacy": "private",
               "return": {
                 "type": {
@@ -17332,27 +18878,121 @@
               },
               "parameters": [
                 {
-                  "name": "from",
+                  "name": "element",
+                  "type": {
+                    "text": "NoteElementType | ChordElementType"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideInX",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
                   "type": {
                     "text": "number"
                   }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideOutStart",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
                 },
                 {
-                  "name": "height",
+                  "name": "index",
                   "type": {
                     "text": "number"
                   }
-                },
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideOutReserve",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
                 {
-                  "name": "{ left, right }",
+                  "name": "voiceKey",
                   "type": {
-                    "text": "{ left: number; right: number }"
+                    "text": "VoiceKey"
                   }
                 },
                 {
-                  "name": "placed",
+                  "name": "state",
                   "type": {
-                    "text": "readonly PlacedAboveStaffRect[]"
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#renderSlides",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "remainingWidth",
+                  "type": {
+                    "text": "number"
                   }
                 }
               ],
@@ -18094,6 +19734,10 @@
                   "type": {
                     "text": "number"
                   }
+                },
+                {
+                  "name": "tupletsOnly",
+                  "default": "false"
                 }
               ],
               "inheritedFrom": {
@@ -18110,6 +19754,601 @@
                   "text": "void"
                 }
               },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#noteOrChordAt",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "NoteElementType | ChordElementType | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#nextNoteOrChordIndex",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signArrowPairs",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "[number, number][]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signBoxOf",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "SignBox"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#warnSign",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "Element"
+                  }
+                },
+                {
+                  "name": "message",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signArrowReserve",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signLineInkTopY",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "span",
+                  "type": {
+                    "text": "{ left: number; right: number }"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#rhythmSignMarks",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "NoteMarks | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "NoteChordOrRestElementType"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#rhythmLineHeadStaffY",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "states",
+                  "type": {
+                    "text": "ReadonlyMap<VoiceKey, VoiceRenderState>"
+                  }
+                },
+                {
+                  "name": "rhythmElements",
+                  "type": {
+                    "text": "readonly NoteChordOrRestElementType[]"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#layoutRhythmSigns",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#layoutSignLines",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signInkTopOver",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "span",
+                  "type": {
+                    "text": "{ left: number; right: number } | null"
+                  }
+                },
+                {
+                  "name": "voiceKey",
+                  "default": "null",
+                  "type": {
+                    "text": "VoiceKey | null"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#renderSignLines",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "remainingWidth",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "signBoxes",
+              "return": {
+                "type": {
+                  "text": "{ box: SignBox; middleY: number } | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "Element"
+                  }
+                }
+              ],
+              "description": "Where an arrow meets an entry's signs, and the middle of its signs a\nsign trill runs at (client px). Null for an entry not drawn here.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "ownSignLineRows",
+              "return": {
+                "type": {
+                  "text": "ReadonlyMap<Element, number>"
+                }
+              },
+              "description": "The height each passage line crossing this bar's barlines needs here\n(local px), by its start entry, before any shared with other bars.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "ownHarmonicSeriesRows",
+              "return": {
+                "type": {
+                  "text": "ReadonlyMap<Element, number>"
+                }
+              },
+              "description": "The height each harmonic-series line crossing this bar's barlines needs\nhere (local px), by its label's entry, before any shared with other bars.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesContinuations",
+              "type": {
+                "text": "HarmonicSeriesContinuations | null"
+              },
+              "description": "Set by the ancestor <music-composition> for harmonic-series lines over a\nbarline. Compared by content.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signLineContinuations",
+              "type": {
+                "text": "SignLineContinuations | null"
+              },
+              "description": "Set by the ancestor <music-composition> for passage lines over a\nbarline. Compared by content.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#articulationSplit",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "ArticulationSplit | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#headCenterYAbove",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#aboveStackHalfWidthPx",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "marks",
+                  "type": {
+                    "text": "NoteMarks | null"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slurAnchorX",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slurAnchorAtHeads",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "CurvePoint"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                },
+                {
+                  "name": "split",
+                  "type": {
+                    "text": "ArticulationSplit | null"
+                  }
+                },
+                {
+                  "name": "liftPx",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#predictedSlurs",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "PredictedSlur[]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slurReachesOver",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number[]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                },
+                {
+                  "name": "slurs",
+                  "type": {
+                    "text": "readonly PredictedSlur[]"
+                  }
+                },
+                {
+                  "name": "context",
+                  "type": {
+                    "text": "{\n      headAnchor: (k: number) => CurvePoint;\n      stackTops: readonly (number | null)[];\n      x0: number;\n      x1: number;\n    }"
+                  }
+                }
+              ],
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -20785,7 +23024,7 @@
             {
               "name": "clef",
               "type": {
-                "text": "'treble' | 'bass'"
+                "text": "'treble' | 'bass' | 'alto' | 'tenor'"
               },
               "description": "Clef for the staff. Defaults to `treble`."
             },
@@ -22077,6 +24316,19 @@
               }
             },
             {
+              "kind": "field",
+              "name": "connectorRoot",
+              "type": {
+                "text": "ParentNode"
+              },
+              "privacy": "protected",
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "StaffElementBase",
+                "module": "src/staffBase.ts"
+              }
+            },
+            {
               "kind": "method",
               "name": "drawConnectorsWhenStandalone",
               "privacy": "protected",
@@ -23103,6 +25355,45 @@
             },
             {
               "kind": "field",
+              "name": "#rhythmLine",
+              "privacy": "private",
+              "type": {
+                "text": "VoiceFlattenResult | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#rhythmLineStaffY",
+              "privacy": "private",
+              "type": {
+                "text": "number | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#rhythmSigns",
+              "privacy": "private",
+              "type": {
+                "text": "{ sign: NoteSign; x: number; y: number }[]"
+              },
+              "default": "[]",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "#voiceRenderStates",
               "privacy": "private",
               "type": {
@@ -23361,6 +25652,39 @@
             },
             {
               "kind": "field",
+              "name": "#slideContainers",
+              "privacy": "private",
+              "type": {
+                "text": "Map<VoiceKey, SVGSVGElement>"
+              },
+              "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#warnedSlides",
+              "privacy": "private",
+              "default": "new WeakSet<Element>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#slideInk",
+              "privacy": "private",
+              "default": "new Map< NoteChordOrRestElementType, { left: number; right: number; top: number; bottom: number } >()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
               "name": "#warnedBends",
               "privacy": "private",
               "default": "new WeakSet<NoteOrChordElementType>()",
@@ -23453,6 +25777,105 @@
                 "text": "Map<VoiceKey, SVGSVGElement>"
               },
               "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signLineContainers",
+              "privacy": "private",
+              "type": {
+                "text": "Map<VoiceKey, SVGSVGElement>"
+              },
+              "default": "new Map()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signBlocks",
+              "privacy": "private",
+              "default": "new Map<Element, SignBlock>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#placedSignLines",
+              "privacy": "private",
+              "default": "new Map<VoiceKey, PlacedSignLines>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signInk",
+              "privacy": "private",
+              "default": "new Map<VoiceKey, InkRect[]>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#ownSignLineRows",
+              "privacy": "private",
+              "default": "new Map<Element, number>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signLineContinuations",
+              "privacy": "private",
+              "type": {
+                "text": "SignLineContinuations | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#ownSeriesRows",
+              "privacy": "private",
+              "default": "new Map<Element, number>()",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#harmonicSeriesContinuations",
+              "privacy": "private",
+              "type": {
+                "text": "HarmonicSeriesContinuations | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#signWarnings",
+              "privacy": "private",
+              "default": "new WeakMap<Element, string>()",
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -24067,6 +26490,32 @@
               "type": {
                 "text": "number"
               },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "StaffElementBase",
+                "module": "src/staffBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "rhythmOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Set by a standalone `<music-rhythm-line>` on the staff it draws itself\nwith: every entry is the rhythm line, with no stave, clef, key, time\nsignature, barline or bar to fill.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "connectorRoot",
+              "type": {
+                "text": "ParentNode"
+              },
+              "privacy": "protected",
               "readonly": true,
               "inheritedFrom": {
                 "name": "StaffElementBase",
@@ -25841,6 +28290,10 @@
                   "type": {
                     "text": "number"
                   }
+                },
+                {
+                  "name": "includeSlide",
+                  "default": "true"
                 }
               ],
               "inheritedFrom": {
@@ -25956,6 +28409,10 @@
                 },
                 {
                   "name": "includeAccidental",
+                  "default": "true"
+                },
+                {
+                  "name": "includeSlide",
                   "default": "true"
                 }
               ],
@@ -26141,6 +28598,34 @@
                   "text": "void"
                 }
               },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#layoutHarmonicSeries",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "placed",
+                  "type": {
+                    "text": "PlacedTechniqueLabel[]"
+                  }
+                },
+                {
+                  "name": "carried",
+                  "type": {
+                    "text": "readonly PlacedAboveStaffRect[]"
+                  }
+                }
+              ],
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"
@@ -27057,6 +29542,10 @@
                 {
                   "name": "above",
                   "default": "true"
+                },
+                {
+                  "name": "tupletsOnly",
+                  "default": "false"
                 }
               ],
               "inheritedFrom": {
@@ -27156,7 +29645,35 @@
             },
             {
               "kind": "method",
-              "name": "#clearOfPlaced",
+              "name": "#slidesOf",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "{ slide: Slide; y: number }[]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideInReserve",
               "privacy": "private",
               "return": {
                 "type": {
@@ -27165,27 +29682,121 @@
               },
               "parameters": [
                 {
-                  "name": "from",
+                  "name": "element",
+                  "type": {
+                    "text": "NoteElementType | ChordElementType"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideInX",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
                   "type": {
                     "text": "number"
                   }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideOutStart",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
                 },
                 {
-                  "name": "height",
+                  "name": "index",
                   "type": {
                     "text": "number"
                   }
-                },
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slideOutReserve",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
                 {
-                  "name": "{ left, right }",
+                  "name": "voiceKey",
                   "type": {
-                    "text": "{ left: number; right: number }"
+                    "text": "VoiceKey"
                   }
                 },
                 {
-                  "name": "placed",
+                  "name": "state",
                   "type": {
-                    "text": "readonly PlacedAboveStaffRect[]"
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#renderSlides",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "remainingWidth",
+                  "type": {
+                    "text": "number"
                   }
                 }
               ],
@@ -27927,6 +30538,10 @@
                   "type": {
                     "text": "number"
                   }
+                },
+                {
+                  "name": "tupletsOnly",
+                  "default": "false"
                 }
               ],
               "inheritedFrom": {
@@ -27943,6 +30558,601 @@
                   "text": "void"
                 }
               },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#noteOrChordAt",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "NoteElementType | ChordElementType | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#nextNoteOrChordIndex",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signArrowPairs",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "[number, number][]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signBoxOf",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "SignBox"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#warnSign",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "Element"
+                  }
+                },
+                {
+                  "name": "message",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signArrowReserve",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signLineInkTopY",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "span",
+                  "type": {
+                    "text": "{ left: number; right: number }"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#rhythmSignMarks",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "NoteMarks | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "NoteChordOrRestElementType"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#rhythmLineHeadStaffY",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "states",
+                  "type": {
+                    "text": "ReadonlyMap<VoiceKey, VoiceRenderState>"
+                  }
+                },
+                {
+                  "name": "rhythmElements",
+                  "type": {
+                    "text": "readonly NoteChordOrRestElementType[]"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#layoutRhythmSigns",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#layoutSignLines",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#signInkTopOver",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "span",
+                  "type": {
+                    "text": "{ left: number; right: number } | null"
+                  }
+                },
+                {
+                  "name": "voiceKey",
+                  "default": "null",
+                  "type": {
+                    "text": "VoiceKey | null"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#renderSignLines",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "remainingWidth",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "signBoxes",
+              "return": {
+                "type": {
+                  "text": "{ box: SignBox; middleY: number } | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "element",
+                  "type": {
+                    "text": "Element"
+                  }
+                }
+              ],
+              "description": "Where an arrow meets an entry's signs, and the middle of its signs a\nsign trill runs at (client px). Null for an entry not drawn here.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "ownSignLineRows",
+              "return": {
+                "type": {
+                  "text": "ReadonlyMap<Element, number>"
+                }
+              },
+              "description": "The height each passage line crossing this bar's barlines needs here\n(local px), by its start entry, before any shared with other bars.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "ownHarmonicSeriesRows",
+              "return": {
+                "type": {
+                  "text": "ReadonlyMap<Element, number>"
+                }
+              },
+              "description": "The height each harmonic-series line crossing this bar's barlines needs\nhere (local px), by its label's entry, before any shared with other bars.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "harmonicSeriesContinuations",
+              "type": {
+                "text": "HarmonicSeriesContinuations | null"
+              },
+              "description": "Set by the ancestor <music-composition> for harmonic-series lines over a\nbarline. Compared by content.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "signLineContinuations",
+              "type": {
+                "text": "SignLineContinuations | null"
+              },
+              "description": "Set by the ancestor <music-composition> for passage lines over a\nbarline. Compared by content.",
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#articulationSplit",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "ArticulationSplit | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#headCenterYAbove",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#aboveStackHalfWidthPx",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "marks",
+                  "type": {
+                    "text": "NoteMarks | null"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slurAnchorX",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slurAnchorAtHeads",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "CurvePoint"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                },
+                {
+                  "name": "split",
+                  "type": {
+                    "text": "ArticulationSplit | null"
+                  }
+                },
+                {
+                  "name": "liftPx",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#predictedSlurs",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "PredictedSlur[]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                }
+              ],
+              "inheritedFrom": {
+                "name": "StaffNotationElementBase",
+                "module": "src/staffNotationBase.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#slurReachesOver",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "number[]"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "VoiceRenderState"
+                  }
+                },
+                {
+                  "name": "i",
+                  "type": {
+                    "text": "number"
+                  }
+                },
+                {
+                  "name": "slurs",
+                  "type": {
+                    "text": "readonly PredictedSlur[]"
+                  }
+                },
+                {
+                  "name": "context",
+                  "type": {
+                    "text": "{\n      headAnchor: (k: number) => CurvePoint;\n      stackTops: readonly (number | null)[];\n      x0: number;\n      x1: number;\n    }"
+                  }
+                }
+              ],
               "inheritedFrom": {
                 "name": "StaffNotationElementBase",
                 "module": "src/staffNotationBase.ts"

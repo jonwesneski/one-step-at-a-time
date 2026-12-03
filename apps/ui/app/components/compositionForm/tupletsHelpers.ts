@@ -9,7 +9,7 @@ import type {
   PitchedEntry,
   Selection,
 } from './types';
-import { isPitchedEntry } from './types';
+import { isPitchedEntry, staffStreamIds } from './types';
 
 // Tuplet resolution for the composition form. A tuplet groups a contiguous run
 // of entries within one staff; membership is a flat `tupletId` on each entry,
@@ -69,7 +69,7 @@ export function tupletCandidate(
   const selected = new Set(selection.entryIds);
 
   for (const staff of Object.values(structure.stavesById)) {
-    for (const voiceId of staff.voiceOrder) {
+    for (const voiceId of staffStreamIds(staff)) {
       const voice = staff.voicesById[voiceId];
       const indices = voice.entryIds
         .map((id, index) => ({ id, index }))
@@ -400,7 +400,7 @@ export function pruneInvalidCrossStaffTuplets(
     { staffId: string; voiceId: string }
   >();
   for (const staff of Object.values(structure.stavesById)) {
-    for (const voiceId of staff.voiceOrder) {
+    for (const voiceId of staffStreamIds(staff)) {
       for (const id of staff.voicesById[voiceId].entryIds) {
         staffVoiceOfEntry.set(id, { staffId: staff.id, voiceId });
         const tupletId = tupletIdOf(structure.entriesById[id]);

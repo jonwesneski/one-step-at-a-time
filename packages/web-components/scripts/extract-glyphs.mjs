@@ -53,6 +53,7 @@ const CODEPOINTS = {
   wiggleTrillSlower: 0xeaa6,
   wiggleTrillSlowerStill: 0xeaa7,
   wiggleTrillSlowest: 0xeaa8,
+  wiggleSawtooth: 0xeabb,
   noteheadWhole: 0xe0a2,
   noteheadXBlack: 0xe0a9,
   noteheadCircleX: 0xe0b3,
@@ -67,6 +68,7 @@ const CODEPOINTS = {
   flag8thDown: 0xe241,
   augmentationDot: 0xe1e7,
   unpitchedPercussionClef1: 0xe069,
+  cClef: 0xe05c,
   breathMarkComma: 0xe4ce,
   breathMarkTick: 0xe4cf,
 };

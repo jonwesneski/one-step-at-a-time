@@ -7,14 +7,20 @@ import {
   SIGN_CROSS_STROKE_WIDTH_PX,
 } from '../notationDimensions';
 
-function line(x1: number, y1: number, x2: number, y2: number): SVGLineElement {
+function line(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  strokeWidth = SIGN_CROSS_STROKE_WIDTH_PX
+): SVGLineElement {
   const element = document.createElementNS(SVG_NS, 'line');
   element.setAttribute('x1', `${x1}`);
   element.setAttribute('y1', `${y1}`);
   element.setAttribute('x2', `${x2}`);
   element.setAttribute('y2', `${y2}`);
   element.setAttribute('stroke', 'currentColor');
-  element.setAttribute('stroke-width', `${SIGN_CROSS_STROKE_WIDTH_PX}`);
+  element.setAttribute('stroke-width', `${strokeWidth}`);
   return element;
 }
 
@@ -79,6 +85,17 @@ export function createSignGlyph(
         line(cx - half, cy + half, cx + half, cy - half)
       );
       break;
+    case 'circle-plus': {
+      // The arms reach the middle of the circle's stroke.
+      const radius =
+        (SIGN_CIRCLE_DIAMETER_PX - SIGN_CIRCLE_STROKE_WIDTH_PX) / 2;
+      group.append(
+        circle(cx, cy, false),
+        line(cx - radius, cy, cx + radius, cy, SIGN_CIRCLE_STROKE_WIDTH_PX),
+        line(cx, cy - radius, cx, cy + radius, SIGN_CIRCLE_STROKE_WIDTH_PX)
+      );
+      break;
+    }
   }
   return group;
 }

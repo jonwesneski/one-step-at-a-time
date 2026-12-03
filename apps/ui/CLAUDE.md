@@ -94,7 +94,7 @@ timeSig: TimeSignature                     entriesById:    Record<id, MusicEntry
 measureOrder: string[]                     connectorsById: Record<id, NormalizedConnector> (tie | slur | hairpin | glissando | hammer-on | pull-off | slide, by entry id)
 measuresById: Record<id, { staffIds, time?, keySig?, mode?, repeatStart?, barline?, ending?, endingLabel? }>   connectorOrder: string[]
 stavesById:   Record<id, NormalizedStaff>  tupletsById: Record<id, { ratio, placement, crossStaffGroupId }>
-              (type: treble | bass | vocal | percussion | guitar-tab; label, part; vocal: voiceType, lyrics; tab: tabFor)
+              (type: treble | bass | alto | tenor | vocal | percussion | guitar-tab; label, part; classical: rhythmLineId; vocal: voiceType, lyrics; tab: tabFor)
                                            octaveSpansById: Record<id, NormalizedOctaveSpan> (8va/15ma… lines, by entry id)
                                            tremolosById:   Record<id, NormalizedTremolo>  (two-note tremolos; members carry tremoloId)
                                            arpeggiosById:  Record<id, NormalizedArpeggio> (written-out arpeggios; run notes carry arpeggioId)
@@ -153,6 +153,27 @@ add-panel's Voice selector never appears on the Clef Change tab. Use
 "every entry in this staff regardless of voice" (deletion cascades,
 staff-wide search, marquee hit-testing) rather
 than reading `voicesById` directly.
+
+**The rhythm line is not a voice.** A treble, bass, alto or tenor staff may
+have a `<music-rhythm-line>` (hand or mute positions as their own rhythm above
+the stave): a voice-shaped stream stored in `voicesById` and named by
+`rhythmLineId`, but never in `voiceOrder`, so voice numbers don't change and
+every lookup by voice id works on it. `types.ts#staffStreamIds` is
+`[rhythmLineId, ...voiceOrder]` (the line first, as rendered) and
+`rhythmLineIdOf` reads it; `staffEntryIds` includes it. The Voices tab adds
+it (rests filling the bar, `addRhythmLineToStaff`) and removes it
+(`removeVoiceFromStaff`); deleting its entries or moving entries between
+voices keeps it, even empty. `staffOfEntry` gives it `voiceIndex: -1`, so its
+ties pair only with another bar's rhythm line and octave spans never form on
+it. Capacity, tuplets, tremolos, rebar (which refuses a passage the line
+covers only partly, `REBAR_RHYTHM_LINE_REASON`), ties and selection treat it
+as one more stream. Its notes store `RHYTHM_LINE_PITCH` and render through
+`rhythmLineHelpers.ts#rhythmLineAttributes` (the library's
+`rhythmLineDraws`), with no `note`/`octave`; the add panel's Voice selector
+offers "Rhythm line" (duration only, no chords), a drag on its head reorders
+rather than repitches (`EntryDragContext.pitchless`), and its entry panels
+show only what the element draws (`isRhythmLine`). Copying a staff's settings
+(`staffSettingsOf`) drops the line, so a new measure starts without one.
 
 **Time signature and key are positional** — see piece 9. The root form values
 `keySig` / `mode` are measure 1's key; `NormalizedMeasure.keySig` / `mode` are
@@ -387,10 +408,24 @@ selection-cleanup wrapper.
 - **Winds tabs** (`WindsBreathInput` / `WindsPitchInput` /
   `WindsTechniqueInput` / `WindsFingeringInput`, adjacent on a single selected
   entry; a rest gets Technique only): breath marks, flutter tonguing (the same
-  `tremoloLabel` field as the Tremolo tab, which offers `trem`/`non-trem`),
-  swells, `dynamic-end` / `dynamic-text`; quarter-tones (note, chord tone,
-  grace, trill), bends and contours, glissando labels; technique text, stem
-  marks, unpitched sounds, cue size, phonemes; signs and fingering. The fields
+  `tremoloLabel` field as the Tremolo tab, which offers `trem`/`non-trem`/
+  `valve-trem`), swells, `dynamic-end` / `dynamic-text`; quarter-tones (note,
+  chord tone, grace, trill), bends and contours, glissando labels (the brass
+  `half-valve`, `harm`, `harmonic`, `overtone` among them), the harmonic
+  series (`harmonicSeries`, a letter or I–VII checked by the library's
+  `parseHarmonicSeriesRoot`, and `harmonicSeriesStop`); technique text (`_…_`
+  italics), stem marks, unpitched sounds, cue size, phonemes; signs (⊕
+  `circle-plus` too), hand positions (`signDirection`, `signArrow`,
+  `signTrill`, `signLine`; an arrow needs no signs of its own, a trill and a
+  line's start do) and fingering.
+- **Brass: Slides** (`BrassSlideInput`, pitched notes and chords): jazz
+  slides into and out of a note, a chord's own or a tone's own
+  (`SlideMarks`, on `EntryMarkings` and `ToneMarks`), a style written only
+  beside its slide. `sanitizeMarkings` drops the ones the library would
+  (`slidePatch`): none into a note tied into or ending a glissando, none out
+  where a tie runs on or beside a bend or glissando start, neither on a
+  tremolo member or headless note; `sanitizeEntryMarkings` reads the tie and
+  glissando ends from the connectors (`SlideContext`). The fields
   are on `EntryMarkings`, except the ones the library reads from one note
   (`ToneMarks`, on `NoteEntry` and `ChordNote`). Free-text fields use
   `CommitTextInput` (commit on blur/Enter, so typing is one undo step and the
@@ -437,9 +472,18 @@ selection-cleanup wrapper.
   member counts 1/N, an arpeggio run note 0, mirroring the library's
   `durationContribution`. Both have prune passes in
   `pruneInvalidNotationLinks`.
+- **Clefs**: a classical staff's `type` is the library's `ClefType` (treble,
+  bass and the C clefs alto and tenor), offered by Add Staff and the Clef
+  Change tab from `CLEFS`; `clefsHelpers.ts#CLEF_RANGES` gives each its
+  range.
 - **Vocal staff** (`lyricsHelpers.ts`, `LyricsInput.tsx`): the clef range
-  follows the voice type (`clefsHelpers.ts#staffRangeKey`, incl. mezzo, alto
-  and tenor on treble-8vb); no clef changes.
+  follows the voice type (`clefsHelpers.ts#staffRangeKey`: `vocal-mezzo`,
+  `vocal-alto`, `vocal-tenor` on treble-8vb, named apart from the C clefs);
+  no clef changes.
+- **Staff label**: `|` starts a new line (`Horn|(in F)`).
+- **Phrase slurs** (`phraseSlurHelpers.ts`): across two adjacent staves, or
+  on one staff over an ordinary slur that starts on the passage's first note
+  (the outer of two slurs from one note, which `slur` alone can't write).
 - **Guitar tab** (`GuitarNoteInput.tsx`): `GuitarNoteEntry` lives only on a
   `guitar-tab` staff, which renders its notes directly (no voices, rests,
   tuplets or markers). `isTimedEntry` covers anything with a duration
@@ -456,8 +500,9 @@ CompositionInput                       owns useForm + useUndoRedo + all mutators
       └─ CompositionFormBody            watches root values; Undo/Redo/Delete bar; MeterChangeDialog; renders:
          └─ SelectionCanvas             score canvas: marquee selection (useMarqueeSelection), click-empty-to-clear
             └─ <music-composition>
-               ├─ MeasureInput ×N  → <music-measure time=meter repeat-start barline ending ending-label>   (+ Measure / Repeats / Group Staves / Connections / Edit / Grace / Notehead / Tremolo / Trill / Arpeggio / Winds: Breath, Pitch, Technique, Fingering / Octave / Tuplet / Tremolo Group / Written-out Arpeggio / Cross-staff Beam / Cross-staff Tremolo / Cross-staff Arpeggio / Shared Stem / Phrase Slur panels)
+               ├─ MeasureInput ×N  → <music-measure time=meter repeat-start barline ending ending-label>   (+ Measure / Repeats / Group Staves / Connections / Edit / Grace / Notehead / Tremolo / Trill / Arpeggio / Winds: Breath, Pitch, Technique, Fingering / Brass: Slides / Octave / Tuplet / Tremolo Group / Written-out Arpeggio / Cross-staff Beam / Cross-staff Tremolo / Cross-staff Arpeggio / Shared Stem / Phrase Slur panels)
                │   └─ StaffInput ×M → <music-staff> | <music-staff-percussion> | <music-staff-vocal> (+ <music-lyrics>) | <music-staff-guitar-tab>   (+ Staff Entries panel: Note / Chord / Rest / Clef Change or Lyrics / Barline / Voices / Staff; tab: Tab Note / Staff)
+               │       ├─ [<music-rhythm-line> → [<music-tuplet>] → <music-note> / <music-rest>]   (first; pitchless notes)
                │       └─ <music-voice> → [<music-tuplet>] → [<music-tremolo> | <music-arpeggio>] → <music-note> / <music-chord> / <music-rest> / <music-clef> / <music-barline>   (tab: <music-guitar-note> directly; id = entry id; connector attrs from useConnectorAttributes; octave-* from useOctaveAttributes; markings from markingsHelpers)
                └─ "Add Measure" button
 ```

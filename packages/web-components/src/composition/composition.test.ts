@@ -3,6 +3,7 @@
  */
 import '../index';
 import type { StaffElementType } from '../types/elements';
+import { collectConnectorPairs } from '../utils/connectorsBuilder';
 import {
   COMMON_ATTRIBUTES,
   MUSIC_BARLINE,
@@ -11,6 +12,7 @@ import {
   MUSIC_MEASURE,
   MUSIC_NOTE,
   MUSIC_REST,
+  MUSIC_RHYTHM_LINE,
   MUSIC_STAFF,
   MUSIC_VOICE,
 } from '../utils/consts';
@@ -882,6 +884,346 @@ describe(`${MUSIC_COMPOSITION} swells over a barline`, () => {
     expect([...lower.staff.swellContinuations.dynamicEnds]).toEqual([
       [ends[0], 'p'],
     ]);
+  });
+});
+
+describe(`${MUSIC_COMPOSITION} hand-position signs over a barline`, () => {
+  const note = (attributes: Record<string, string> = {}): Element => {
+    const element = document.createElement(MUSIC_NOTE);
+    element.setAttribute('note', 'E');
+    element.setAttribute('octave', '5');
+    element.setAttribute('duration', 'whole');
+    for (const [attribute, value] of Object.entries(attributes)) {
+      element.setAttribute(attribute, value);
+    }
+    return element;
+  };
+  // jsdom lays nothing out, so each measure reports the row it sits on.
+  const placeOnRows = (staves: any[], rows: number[]) => {
+    staves.forEach((staff, index) => {
+      staff.parentElement.getBoundingClientRect = () =>
+        ({ top: rows[index] * 100 } as DOMRect);
+    });
+  };
+  const signLines = (staff: any) =>
+    Array.from(
+      staff.shadowRoot.querySelectorAll('.sign-lines-container .sign-line')
+    ).map((line: any) => line.getAttribute('d') as string);
+
+  it('carries a passage line over the barline at one height, hooked only at its end', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const start = note({ sign: 'plus', 'sign-line': 'start' });
+    const first = addMeasure(composition, {}, () => [start]);
+    const second = addMeasure(composition, {}, () => [
+      note({ 'sign-line': 'end' }),
+    ]);
+    await nextFrame();
+
+    expect(first.signLineContinuations.leaving.has(1)).toBe(true);
+    expect(second.signLineContinuations.entering.get(1)).toEqual({
+      start,
+      restate: false,
+    });
+    const [out] = signLines(first);
+    const [into] = signLines(second);
+    expect(out).not.toContain('V');
+    expect(into).toContain('V');
+    const yOf = (d: string) => Number(d.split(' ')[2]);
+    expect(yOf(into)).toBeCloseTo(yOf(out), 0);
+    expect(
+      second.shadowRoot.querySelector('.sign-lines-container .sign')
+    ).toBeNull();
+  });
+
+  it('draws the sign again where the line starts a new system', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const staves = [
+      addMeasure(composition, {}, () => [
+        note({ sign: 'plus', 'sign-line': 'start' }),
+      ]),
+      addMeasure(composition, {}, () => [note({ 'sign-line': 'end' })]),
+    ];
+    placeOnRows(staves, [0, 1]);
+    staves[0].setAttribute('key-sig', 'C');
+    await nextFrame();
+    await nextFrame();
+
+    expect(staves[1].signLineContinuations.entering.get(1)?.restate).toBe(true);
+    expect(
+      staves[1].shadowRoot.querySelector('.sign-lines-container .sign-plus')
+    ).not.toBeNull();
+    expect(signLines(staves[0])[0]).not.toContain('V');
+  });
+
+  it('warns once about a line the composition never ends', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    addMeasure(composition, {}, () => [
+      note({ sign: 'plus', 'sign-line': 'start' }),
+    ]);
+    const last = addMeasure(composition, {}, () => [note()]);
+    await nextFrame();
+    await nextFrame();
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('no sign-line="end"')
+      )
+    ).toHaveLength(1);
+    expect(signLines(last)[0]).toContain('V');
+    warn.mockRestore();
+  });
+
+  it('draws an arrow over the barline to the next bar’s sign', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const first = addMeasure(composition, {}, () => [
+      note({ sign: 'circle', 'sign-arrow': '' }),
+    ]);
+    const second = addMeasure(composition, {}, () => [note({ sign: 'plus' })]);
+    // jsdom lays nothing out: each bar's signs, where a browser has them.
+    const boxAt = (left: number) => () => ({
+      box: { left, right: left + 6, y: 20, signed: true },
+      middleY: 20,
+    });
+    first.signBoxes = boxAt(20);
+    second.signBoxes = boxAt(120);
+    await nextFrame();
+
+    expect(first.shadowRoot.querySelector('.sign-arrow')).toBeNull();
+    expect(
+      composition.shadowRoot!.querySelector('.connectors-overlay .sign-arrow')
+    ).not.toBeNull();
+  });
+});
+
+describe(`${MUSIC_COMPOSITION} harmonic series over a barline`, () => {
+  const note = (attributes: Record<string, string> = {}): Element => {
+    const element = document.createElement(MUSIC_NOTE);
+    element.setAttribute('note', 'E');
+    element.setAttribute('octave', '5');
+    element.setAttribute('duration', 'whole');
+    for (const [attribute, value] of Object.entries(attributes)) {
+      element.setAttribute(attribute, value);
+    }
+    return element;
+  };
+  const placeOnRows = (staves: any[], rows: number[]) => {
+    staves.forEach((staff, index) => {
+      staff.parentElement.getBoundingClientRect = () =>
+        ({ top: rows[index] * 100 } as DOMRect);
+    });
+  };
+  const seriesLines = (staff: any) =>
+    Array.from(
+      staff.shadowRoot.querySelectorAll(
+        '.technique-labels-container .harmonic-series-line'
+      )
+    ).map((line: any) =>
+      Array.from(line.querySelectorAll('path')).map(
+        (path: any) => path.getAttribute('d') as string
+      )
+    );
+  const seriesLabels = (staff: any) =>
+    Array.from(
+      staff.shadowRoot.querySelectorAll(
+        '.technique-labels-container .harmonic-series-label'
+      )
+    ).map((label: any) => label.textContent as string);
+  const yOf = (d: string) => Number(d.split(' ')[2]);
+  // jsdom lays nothing out: each bar as wide as a browser draws it.
+  const widen = (...staves: any[]) => {
+    for (const staff of staves) {
+      staff.shadowRoot.querySelector(
+        '.transcribe-container'
+      ).getBoundingClientRect = () => ({
+        width: 300,
+        left: 0,
+        right: 300,
+        top: 0,
+        bottom: 0,
+        height: 0,
+      });
+    }
+  };
+
+  it('carries a line over the barline at one height, hooked only at its stop', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const start = note({ 'harmonic-series': 'Eb' });
+    const first = addMeasure(composition, {}, () => [start]);
+    const second = addMeasure(composition, {}, () => [
+      note({ 'harmonic-series-stop': '' }),
+    ]);
+    widen(first, second);
+    first.setAttribute('key-sig', 'C');
+    await nextFrame();
+    await nextFrame();
+
+    expect(first.harmonicSeriesContinuations.leaving.has(1)).toBe(true);
+    expect(second.harmonicSeriesContinuations.entering.get(1)).toEqual({
+      start,
+      restate: false,
+    });
+    const [out] = seriesLines(first);
+    const [into] = seriesLines(second);
+    expect(out.join(' ')).not.toContain('V');
+    expect(into.join(' ')).toContain('V');
+    expect(yOf(into[0])).toBeCloseTo(yOf(out[0]), 0);
+    expect(seriesLabels(second)).toEqual([]);
+  });
+
+  it('restates the label in brackets where the line starts a new system', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const staves = [
+      addMeasure(composition, {}, () => [note({ 'harmonic-series': 'Eb' })]),
+      addMeasure(composition, {}, () => [note({ 'harmonic-series-stop': '' })]),
+    ];
+    placeOnRows(staves, [0, 1]);
+    widen(...staves);
+    staves[0].setAttribute('key-sig', 'C');
+    await nextFrame();
+    await nextFrame();
+
+    expect(staves[1].harmonicSeriesContinuations.entering.get(1)?.restate).toBe(
+      true
+    );
+    expect(seriesLabels(staves[1])).toEqual(['(E)']);
+    expect(seriesLines(staves[0])[0].join(' ')).not.toContain('V');
+  });
+
+  it('draws no line for a label the composition never stops', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const first = addMeasure(composition, {}, () => [
+      note({ 'harmonic-series': 'I' }),
+    ]);
+    const second = addMeasure(composition, {}, () => [note()]);
+    await nextFrame();
+    await nextFrame();
+    expect(seriesLabels(first)).toEqual(['I']);
+    expect(seriesLines(first)).toEqual([]);
+    expect(seriesLines(second)).toEqual([]);
+  });
+
+  it('warns once about a stop with nothing open', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    addMeasure(composition, {}, () => [note()]);
+    addMeasure(composition, {}, () => [note({ 'harmonic-series-stop': '' })]);
+    await nextFrame();
+    await nextFrame();
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('harmonic-series-stop closes no')
+      )
+    ).toHaveLength(1);
+    warn.mockRestore();
+  });
+});
+
+describe(`${MUSIC_COMPOSITION} rhythm line over a barline`, () => {
+  const rhythmNote = (attributes: Record<string, string>): Element => {
+    const note = document.createElement(MUSIC_NOTE);
+    for (const [name, value] of Object.entries(attributes)) {
+      note.setAttribute(name, value);
+    }
+    return note;
+  };
+  const playedNote = (attributes: Record<string, string> = {}): Element =>
+    rhythmNote({ note: 'A', octave: '4', duration: 'whole', ...attributes });
+  const line = (notes: Element[]): Element => {
+    const element = document.createElement(MUSIC_RHYTHM_LINE);
+    element.append(...notes);
+    return element;
+  };
+
+  it('ties its last note into the next bar’s rhythm line, not the played notes', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const from = rhythmNote({ duration: 'whole', sign: 'plus', tie: 'start' });
+    const into = rhythmNote({ duration: 'half', tie: 'end' });
+    addMeasure(composition, {}, () => [
+      line([from]),
+      playedNote({ tie: 'start' }),
+    ]);
+    addMeasure(composition, {}, () => [
+      line([into, rhythmNote({ duration: 'half' })]),
+      playedNote({ tie: 'end' }),
+    ]);
+    await nextFrame();
+    const ties = collectConnectorPairs(composition).pairs.filter(
+      ({ kind }) => kind === 'tie'
+    );
+    expect(ties.map(({ start, end }) => [start, end])).toContainEqual([
+      from,
+      into,
+    ]);
+    expect(ties).toHaveLength(2);
+  });
+
+  it('draws bar 2’s arrows from tied notes to the next sign (R2)', async () => {
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    const staff = addMeasure(
+      composition,
+      {},
+      () => [
+        line([
+          rhythmNote({ duration: 'sixteenth', tie: 'end' }),
+          rhythmNote({
+            duration: 'dotted-eighth',
+            sign: 'circle',
+            tie: 'start',
+          }),
+          rhythmNote({ duration: 'sixteenth', tie: 'end', 'sign-arrow': '' }),
+          rhythmNote({ duration: 'dotted-eighth', sign: 'plus', tie: 'start' }),
+          rhythmNote({ duration: 'eighth', tie: 'end', 'sign-arrow': '' }),
+          rhythmNote({ duration: 'eighth', sign: 'circle' }),
+        ]),
+        playedNote({ duration: 'dotted-half' }),
+      ],
+      { time: '3/4' }
+    );
+    staff.shadowRoot.querySelector(
+      '.transcribe-container'
+    ).getBoundingClientRect = () =>
+      ({
+        width: 500,
+        left: 0,
+        right: 500,
+        top: 0,
+        bottom: 0,
+        height: 0,
+      } as DOMRect);
+    staff.setAttribute('key-sig', 'C');
+    await nextFrame();
+    expect(
+      staff.shadowRoot.querySelectorAll('.sign-lines-container .sign-arrow')
+    ).toHaveLength(2);
+  });
+
+  it('warns about a tie into a bar with no rhythm line', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const composition = document.createElement(MUSIC_COMPOSITION);
+    document.body.appendChild(composition);
+    addMeasure(composition, {}, () => [
+      line([rhythmNote({ duration: 'whole', tie: 'start' })]),
+      playedNote(),
+    ]);
+    addMeasure(composition, {}, () => [playedNote()]);
+    await nextFrame();
+    await nextFrame();
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('runs into a bar with no rhythm line')
+      )
+    ).toHaveLength(1);
+    warn.mockRestore();
   });
 });
 

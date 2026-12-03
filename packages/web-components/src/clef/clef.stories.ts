@@ -24,3 +24,27 @@ export const Standalone: Story = {
   },
   render: (args) => html`<music-clef clef=${args.clef}></music-clef>`,
 };
+
+/**
+ * The C clefs mark middle C: the alto clef on the middle line, the tenor
+ * clef on the fourth line from the bottom. Each with a key signature, then
+ * a change mid-stream: alto to tenor, tenor to bass.
+ */
+export const CClefs: Story = {
+  render: () => html`
+    <music-staff clef="alto" time="4/4" key-sig="D">
+      <music-note note="C#" octave="4" duration="quarter"></music-note>
+      <music-note note="F#" octave="4" duration="quarter"></music-note>
+      <music-clef clef="tenor"></music-clef>
+      <music-note note="C#" octave="4" duration="quarter"></music-note>
+      <music-note note="F#" octave="4" duration="quarter"></music-note>
+    </music-staff>
+    <music-staff clef="tenor" time="4/4" key-sig="Eb">
+      <music-note note="C" octave="4" duration="quarter"></music-note>
+      <music-note note="Eb" octave="4" duration="quarter"></music-note>
+      <music-clef clef="bass"></music-clef>
+      <music-note note="C" octave="3" duration="quarter"></music-note>
+      <music-note note="Eb" octave="3" duration="quarter"></music-note>
+    </music-staff>
+  `,
+};

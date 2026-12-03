@@ -21,7 +21,14 @@ describe('resolveFlutterPassages', () => {
   });
 
   it('closes a passage at any other label', () => {
-    for (const label of ['ord', 'nat', 'norm', 'trem', 'non-trem'] as const) {
+    for (const label of [
+      'ord',
+      'nat',
+      'norm',
+      'trem',
+      'non-trem',
+      'valve-trem',
+    ] as const) {
       const { flutterTongued, openAtEnd } = resolveFlutterPassages(
         [{ ...trem, label: 'flz' }, { ...plain, label }, trem],
         false
@@ -29,6 +36,15 @@ describe('resolveFlutterPassages', () => {
       expect([...flutterTongued]).toEqual([0]);
       expect(openAtEnd).toBe(false);
     }
+  });
+
+  it('starts no passage at valve trem., and lets ord. follow it', () => {
+    const { flutterTongued, openAtEnd } = resolveFlutterPassages(
+      [{ ...trem, label: 'valve-trem' }, trem, { ...plain, label: 'ord' }],
+      false
+    );
+    expect([...flutterTongued]).toEqual([]);
+    expect(openAtEnd).toBe(false);
   });
 
   it('leaves tremolos outside a passage alone', () => {

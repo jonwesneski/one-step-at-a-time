@@ -1,8 +1,15 @@
+import type { TextStyle } from '../types/theory';
 import {
   TECHNIQUE_TEXT_BELOW_GAP_PX,
   TECHNIQUE_TEXT_NEXT_GAP_PX,
 } from '../utils/notationDimensions';
 import { parseTextPlacement, parseTextStyle } from '../utils/parsers';
+import {
+  hasUnclosedItalic,
+  parseInlineStyles,
+  runsText,
+  type TextRun,
+} from './inlineTextRules';
 
 // Share of the font size each kind of character advances in a serif face.
 const CHARACTER_WIDTHS: readonly [RegExp, number][] = [
@@ -28,8 +35,11 @@ export function estimateTextWidthPx(line: string, fontSizePx: number): number {
   return ems * fontSizePx * WIDTH_MARGIN;
 }
 
-/** One line of technique text; `hang` is drawn outside the left margin. */
-export type TechniqueTextLine = { text: string; hang: string };
+/**
+ * One line of technique text: its runs, their plain text, and the `hang`
+ * drawn outside the left margin.
+ */
+export type TechniqueTextLine = { runs: TextRun[]; text: string; hang: string };
 
 const HANGING_OPENERS = ['“', '‘', '"', "'", '(', '['];
 
@@ -43,19 +53,33 @@ export function hangOf(line: string, lineCount: number): string {
 }
 
 /**
- * A `technique-text`'s lines: `|` breaks a line, each is trimmed and empty
- * ones dropped. Null with no text.
+ * A text's lines as runs: `|` breaks a line, each is trimmed, `_…_` switches
+ * style against `base` (see parseInlineStyles), and empty lines are dropped.
+ * Null with no text.
  */
-export function parseTechniqueText(
-  value: string | null
-): TechniqueTextLine[] | null {
+export function parseTextLines(
+  value: string | null,
+  base: TextStyle
+): TextRun[][] | null {
   const lines = (value ?? '')
     .split('|')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  return lines.length === 0
-    ? null
-    : lines.map((text) => ({ text, hang: hangOf(text, lines.length) }));
+    .map((line) => parseInlineStyles(line.trim(), base))
+    .filter((runs) => runsText(runs).trim().length > 0);
+  return lines.length === 0 ? null : lines;
+}
+
+/** A `technique-text`'s lines (see parseTextLines). Null with no text. */
+export function parseTechniqueText(
+  value: string | null,
+  style: TextStyle = 'normal'
+): TechniqueTextLine[] | null {
+  const lines = parseTextLines(value, style);
+  return (
+    lines?.map((runs) => {
+      const text = runsText(runs);
+      return { runs, text, hang: hangOf(text, lines.length) };
+    }) ?? null
+  );
 }
 
 /**
@@ -147,6 +171,12 @@ export function textAttributeWarning(
   }
   if (name === 'technique-text' && parseTechniqueText(value) === null) {
     return 'technique-text is empty; drawing no text';
+  }
+  if (
+    (name === 'technique-text' || name === 'glissando-label') &&
+    value.split('|').some(hasUnclosedItalic)
+  ) {
+    return `${name} has an unclosed _; its style runs to the end of the line`;
   }
   if (name === 'dynamic-text' && value.trim() === '') {
     return 'dynamic-text is empty; drawing no text';

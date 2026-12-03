@@ -15,9 +15,37 @@ import {
 describe('parseTechniqueText', () => {
   it('breaks lines at |, trimming each and dropping empty ones', () => {
     expect(parseTechniqueText(' key slaps | | (without air) ')).toEqual([
-      { text: 'key slaps', hang: '' },
-      { text: '(without air)', hang: '(' },
+      {
+        runs: [{ text: 'key slaps', italic: false }],
+        text: 'key slaps',
+        hang: '',
+      },
+      {
+        runs: [{ text: '(without air)', italic: false }],
+        text: '(without air)',
+        hang: '(',
+      },
     ]);
+  });
+
+  it('reads _…_ against the style', () => {
+    const lines = parseTechniqueText(
+      'move slide while holding pitch|II-V-VII-V-II _e sim._',
+      'normal'
+    );
+    expect(lines?.map(({ runs }) => runs)).toEqual([
+      [{ text: 'move slide while holding pitch', italic: false }],
+      [
+        { text: 'II-V-VII-V-II ', italic: false },
+        { text: 'e sim.', italic: true },
+      ],
+    ]);
+    expect(parseTechniqueText('_(a)_|b', 'italic')?.[0]).toEqual({
+      runs: [{ text: '(a)', italic: false }],
+      text: '(a)',
+      hang: '(',
+    });
+    expect(parseTechniqueText('__')).toBeNull();
   });
 
   it('has no text when empty or blank', () => {
@@ -27,9 +55,7 @@ describe('parseTechniqueText', () => {
   });
 
   it('hangs an opening quote or bracket only in text of several lines', () => {
-    expect(parseTechniqueText('(play)')).toEqual([
-      { text: '(play)', hang: '' },
-    ]);
+    expect(parseTechniqueText('(play)')?.map(({ hang }) => hang)).toEqual(['']);
     expect(
       ['“a', '‘a', '"a', "'a", '(a', '[a', 'a('].map((line) => hangOf(line, 2))
     ).toEqual(['“', '‘', '"', "'", '(', '[', '']);
@@ -136,6 +162,16 @@ describe('belowTextPlacement', () => {
 });
 
 describe('textAttributeWarning', () => {
+  it('warns once about an unclosed _', () => {
+    expect(textAttributeWarning('technique-text', 'a _b|c _d')).toBe(
+      'technique-text has an unclosed _; its style runs to the end of the line'
+    );
+    expect(textAttributeWarning('glissando-label', '_harm. gliss.')).toMatch(
+      /^glissando-label has an unclosed _/
+    );
+    expect(textAttributeWarning('technique-text', 'a _b_ \\_')).toBeNull();
+  });
+
   it('warns about empty text and unknown values', () => {
     expect(textAttributeWarning('technique-text', ' | ')).toMatch(/empty/);
     expect(textAttributeWarning('dynamic-text', ' ')).toMatch(/empty/);

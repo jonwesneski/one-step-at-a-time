@@ -493,3 +493,63 @@ export const createArticulationMarks = ({
   }
   return group;
 };
+
+/**
+ * Draws an articulation's rows stacked upward from `bottomY` (px), centred on
+ * `centerX`, in a group of `className`: the marks a note's stack places
+ * outside its signs. `unitPx` is the px size of one 600-unit coordinate.
+ */
+export function createArticulationRowsAbove({
+  articulation,
+  stress,
+  centerX,
+  bottomY,
+  scale,
+  unitPx,
+  className,
+}: {
+  articulation: ArticulationType | null;
+  stress: StressType | null;
+  centerX: number;
+  bottomY: number;
+  scale: number;
+  unitPx: number;
+  className: string;
+}): SVGGElement | null {
+  const marks = createArticulationMarks({
+    articulation,
+    stress,
+    stemUp: false,
+    noteHeadCenterX: 0,
+    noteHeadCenterY: 0,
+    scale,
+  });
+  if (marks === null) {
+    return null;
+  }
+  marks.classList.remove('articulations');
+  const near = articulationStackNearDepth(articulation, stress, scale);
+  const group = document.createElementNS(SVG_NS, 'g');
+  group.classList.add(className);
+  group.setAttribute(
+    'transform',
+    `translate(${centerX} ${bottomY}) scale(${unitPx}) translate(0 ${near})`
+  );
+  group.appendChild(marks);
+  return group;
+}
+
+/**
+ * Height (600-unit space) of an articulation's rows, near edge to far edge; 0
+ * with none.
+ */
+export const articulationRowsHeight = (
+  articulation: ArticulationType | null | undefined,
+  stress: StressType | null | undefined,
+  scale = 1
+): number =>
+  articulationStackDepth(articulation, stress, scale) -
+  articulationStackNearDepth(articulation, stress, scale);
+
+/** Half the width (600-unit space) of a fermata's dome, stroke included. */
+export const FERMATA_HALF_WIDTH = 108;

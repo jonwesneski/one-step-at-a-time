@@ -14,9 +14,18 @@ import {
   applyGraceHeadOverhangs,
   applyResolvedGraceAccidentals,
   buildGraceNoteDescriptors,
+  computeGraceFootprintWidth,
   GraceNoteDescriptor,
 } from '../rules/graceRules';
-import { resolveNoteMarks, type NoteMarks } from '../rules/markStackRules';
+import {
+  HARMONIC_SERIES_ATTRIBUTES,
+  harmonicSeriesValueWarning,
+} from '../rules/harmonicSeriesRules';
+import {
+  markPlacementEquals,
+  resolveNoteMarks,
+  type NoteMarks,
+} from '../rules/markStackRules';
 import {
   graceNoteheadWarning,
   isHeadless,
@@ -24,7 +33,21 @@ import {
   triangleUnsupportedWarning,
 } from '../rules/noteheadRules';
 import { parsePhonemes, phonemesWarning } from '../rules/phonemeRules';
-import { parseSigns, signWarning } from '../rules/signRules';
+import {
+  drawsSignTrill,
+  parseSigns,
+  SIGN_LAYOUT_ATTRIBUTES,
+  signTrillWarnings,
+  signValueWarning,
+  signWarning,
+} from '../rules/signRules';
+import {
+  resolveSlides,
+  SLIDE_ATTRIBUTES,
+  slideDrops,
+  slideValueWarning,
+  type Slide,
+} from '../rules/slideRules';
 import { textAttributeWarning } from '../rules/techniqueTextRules';
 import { durationToDotCount } from '../rules/theoryConsts';
 import { generateYCoordinates, getChordNotes } from '../rules/theoryHelpers';
@@ -70,6 +93,7 @@ import type {
   GraceType,
   HairpinKind,
   HairpinRole,
+  HarmonicSeriesRoot,
   Note,
   NoteheadType,
   NoteLetter,
@@ -80,6 +104,10 @@ import type {
   OctaveDisplayMode,
   OctaveShiftAmount,
   QuarterTone,
+  SignDirection,
+  SignLine,
+  SlideDirection,
+  SlideStyle,
   SlurStyle,
   StemDirection,
   StemMark,
@@ -162,7 +190,12 @@ import {
   parseAccidentalReminder,
   parseDuration,
   parseFingeringDirection,
+  parseHarmonicSeriesRoot,
   parseNoteSize,
+  parseSignDirection,
+  parseSignLine,
+  parseSlideDirection,
+  parseSlideStyle,
   parseStemMark,
   parseTextPlacement,
   parseTextStyle,
@@ -177,6 +210,7 @@ import {
   chordToneHeadExtentPx,
 } from '../utils/svgCreator/chord';
 import { noteSizeScale } from '../utils/svgCreator/note';
+import { setSlideRoom } from '../utils/svgCreator/slides';
 import { techniqueTextLabel } from '../utils/svgCreator/techniqueLabel';
 import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
 
@@ -196,8 +230,8 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {'start' | 'end'} glissando - Marks this chord as the start or end of a glissando or pitch bend: a line between two pitches, beside their noteheads.
  * @attr {'white-key' | 'black-key' | 'gliss'} glissando-hint - Text above the line of a `glissando="start"`: which keys it slides across ("white-note gliss." / "black-note gliss."), or plain "gliss.".
  * @attr {'straight' | 'dip' | 'wave'} glissando-shape - Contour of the line a `glissando="start"` draws: `dip` sinks a little and returns, `wave` oscillates. Defaults to `straight`.
- * @attr {string} glissando-label - Text above the stave over this chord: `gliss` ("gliss.", for a passage with no line), `quasi-gliss` ("quasi gliss."), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, or any other text drawn as written, `|` starting a new line. It shifts left rather than run past the bar.
- * @attr {string} technique-text - Technique text over the chord, `|` starting a new line (see `<music-note>`).
+ * @attr {string} glissando-label - Text above the stave over this chord: `gliss` ("gliss.", for a passage with no line), `quasi-gliss` ("quasi gliss."), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, `half-valve` ("half-valve gliss."), `harm` / `harmonic` / `overtone` ("harm. gliss." etc., in italics), or any other text drawn as written, `|` starting a new line and `_…_` in italics. It shifts left rather than run past the bar.
+ * @attr {string} technique-text - Technique text over the chord, `|` starting a new line and `_…_` switching style (see `<music-note>`).
  * @attr {TextPlacement} technique-text-placement - `below` draws the technique text under the stave. Defaults to `above`.
  * @attr {TextStyle} technique-text-style - `italic` sets the technique text in italics. Defaults to `normal`.
  * @attr {string} dynamic-text - Italic text straight after the dynamic, on its baseline. Needs `dynamic`.
@@ -214,6 +248,16 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {boolean} dynamic-reminder - Draws `dynamic` in brackets, "(f)", as a reminder, e.g. at the start of a repeated section. Needs `dynamic`.
  * @attr {AccidentalReminder} accidental-reminder - Shows every tone's accidental already in force as a reminder: bare or `bracketed` in parentheses, `plain` without. A slotted `<music-note>`'s own `accidental-reminder` marks just that tone, and its own `unpitched` makes that tone unpitched.
  * @attr {string} sign - Comma-separated signs above the chord, stacked upward in that order (see `<music-note>`), centred on its main head column.
+ * @attr {HarmonicSeriesRoot} harmonic-series - The root of the harmonic series a passage is played on (a pitch letter or a slide position `I`–`VII`), as on `<music-note>`.
+ * @attr {boolean} harmonic-series-stop - Ends the open `harmonic-series` passage on this chord, as on `<music-note>`.
+ * @attr {SlideDirection} slide-in - A jazz slide into the chord (into its lowest head for `up`, its highest for `down`), as on `<music-note>`. A slotted note's own `slide-in` leads into that tone alone.
+ * @attr {SlideDirection} slide-out - A jazz slide out of the chord (from its highest head for `up`, its lowest for `down`), as on `<music-note>`.
+ * @attr {SlideStyle} slide-in-style - `curved` (default) or `wavy`, as on `<music-note>`.
+ * @attr {SlideStyle} slide-out-style - `curved` (default) or `wavy`, as on `<music-note>`.
+ * @attr {SignLine} sign-line - A passage line held after the chord's top sign (`start`) to a later entry's hook (`end`), as on `<music-note>`.
+ * @attr {boolean} sign-arrow - An arrow from the chord's signs to the next entry's, as on `<music-note>`.
+ * @attr {SignDirection} sign-direction - `vertical` (default) or `horizontal`, signs side by side, as on `<music-note>`.
+ * @attr {boolean} sign-trill - A wavy line after the signs to the end of the tie chain, as on `<music-note>`.
  * @attr {string} fingering - A fingering diagram at the note: keys `o` (open ○), `x` (closed ●) and `h` (half open ◑), comma-separated, `|` starting a new group (e.g. left hand | right hand): `fingering="x,x,o|x,h,o"`. Drawn above the note, over its signs, or below the stave with `fingering-placement="below"`; a short rule separates the groups. Unknown keys and empty groups are dropped with a warning.
  * @attr {FingeringDirection} fingering-direction - `vertical` (default) stacks the keys top to bottom; `horizontal` runs them left to right (the flute), and the note keeps room for the diagram's width.
  * @attr {TextPlacement} fingering-placement - `above` (default) or `below` the note.
@@ -262,7 +306,7 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {string} grace-notehead - Comma-separated `NoteheadType` per grace note, aligned by index with `grace`; empty slots are `normal`. Triangles and `none` are not supported on grace notes. The property also accepts a `(NoteheadType | null)[]`.
  * @attr {TremoloValue} tremolo - Single-note tremolo: `1`–`4` strokes through the stem (each stroke halves the repeated value, on top of the chord's own tails or beams), or `unmeasured` for the standard unmeasured indication (three beams' worth, counting the chord's own). A semibreve chord takes them above or below its heads. The stem lengthens to carry them. Ignored on a `<music-tremolo>` member.
  * @attr {number} tremolo-tuplet - Tuplet numeral for a measured tremolo, drawn beyond the stem's end: the number of notes the chord stands for (`3`, `5`, `6`, …). Needs a `tremolo` stroke count.
- * @attr {TremoloLabel} tremolo-label - Technique label above the stave: `trem` ("trem.") marks the start of an unmeasured tremolo passage, `non-trem` ("non trem.") the first measured or plain note after one; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` ("ord.") or another label, which goes on the ordinary note a flutter-tongued tie runs into.
+ * @attr {TremoloLabel} tremolo-label - Technique label above the stave: `trem` ("trem.") marks the start of an unmeasured tremolo passage, `non-trem` ("non trem.") the first measured or plain note after one; `valve-trem` ("valve trem.") a tremolo between fingerings of one pitch; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` ("ord.") or another label, which goes on the ordinary note a flutter-tongued tie runs into.
  * @attr {BreathMark} breath-mark - A breath after this chord: `tick` (✓, a break in the sound) or `comma` (a short pause or lift). Drawn above the stave in the gap before the next entry; standalone, just after the chord.
  * @attr {boolean} articulation-repeat - Draws the articulation's length mark (staccato, staccatissimo, tenuto, portato, tenuto-staccatissimo) once per repetition of a measured tremolo, in a row centred on the head; a row of more than 32 draws the mark once. Accents, fermatas and stress marks stay single.
  * @attr {TieStyle} tie-style - `dotted` draws the tie this chord starts as a dotted line, as some editions do for unmeasured tremolos; the tied-in chord then repeats its accidental across a barline. Defaults to `solid`.
@@ -307,6 +351,9 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       'accidental-reminder',
       'stem-mark',
       'sign',
+      ...SIGN_LAYOUT_ATTRIBUTES,
+      ...HARMONIC_SERIES_ATTRIBUTES,
+      ...SLIDE_ATTRIBUTES,
       'fingering',
       'fingering-direction',
       'fingering-placement',
@@ -500,11 +547,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
     const current = this.#markPlacement;
     if (
       v === current ||
-      (v !== null &&
-        current !== null &&
-        v.aboveBottomY === current.aboveBottomY &&
-        v.articulationLiftPx === current.articulationLiftPx &&
-        v.belowTopY === current.belowTopY)
+      (v !== null && current !== null && markPlacementEquals(v, current))
     ) {
       return;
     }
@@ -607,6 +650,48 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       this.querySelectorAll(this.childNoteTag)
     );
     return this.notes.map((_, i) => noteElements[i]?.quarterTone ?? null);
+  }
+
+  // Per tone: a slotted note's own slides; the chord's own are drawnSlides.
+  get toneSlides(): Slide[][] {
+    return this.#toneSlideResolution.slides;
+  }
+
+  // A tone's slides also answer to this chord's tie, glissando, bend and the
+  // tone's resolved notehead, which usually live on the chord.
+  get #toneSlideResolution(): { slides: Slide[][]; warnings: string[] } {
+    if (this.querySelector('[slide-in], [slide-out]') === null) {
+      return { slides: this.notes.map(() => []), warnings: [] };
+    }
+    const noteElements: NoteElementType[] = Array.from(
+      this.querySelectorAll(this.childNoteTag)
+    );
+    const toneNoteheads = this.toneNoteheads;
+    const warnings: string[] = [];
+    const slides = this.notes.map((_, i) => {
+      const tone: NoteElementType | undefined = noteElements[i];
+      const drawn = tone?.drawnSlides ?? [];
+      if (drawn.length === 0) {
+        return drawn;
+      }
+      const drops = slideDrops({
+        slideIn: tone.slideIn,
+        slideOut: tone.slideOut,
+        bend: this.bend !== null || this.bendTo !== null,
+        glissando: this.glissando,
+        tie: this.tie,
+        inTremolo: false,
+        headless: toneNoteheads[i] === 'none',
+      });
+      return drawn.filter(({ side }) => {
+        const drop = side === 'in' ? drops.in : drops.out;
+        if (drop !== null) {
+          warnings.push(`a chord tone's ${drop}`);
+        }
+        return drop === null;
+      });
+    });
+    return { slides, warnings };
   }
 
   // Per tone: a slotted note's own bend, else the chord's. A tone that starts
@@ -857,6 +942,139 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
     }
   }
 
+  get signLine(): SignLine | null {
+    return parseSignLine(this.readAttribute('sign-line'));
+  }
+  set signLine(value: SignLine | null) {
+    if (value === null) {
+      this.removeAttribute('sign-line');
+    } else {
+      this.setAttribute('sign-line', value);
+    }
+  }
+
+  get signArrow(): boolean {
+    return this.readsAttribute('sign-arrow');
+  }
+  set signArrow(value: boolean) {
+    this.toggleAttribute('sign-arrow', value);
+  }
+
+  get signDirection(): SignDirection {
+    return (
+      parseSignDirection(this.readAttribute('sign-direction')) ?? 'vertical'
+    );
+  }
+  set signDirection(value: SignDirection | null) {
+    if (value === null) {
+      this.removeAttribute('sign-direction');
+    } else {
+      this.setAttribute('sign-direction', value);
+    }
+  }
+
+  get signTrill(): boolean {
+    return this.readsAttribute('sign-trill');
+  }
+  set signTrill(value: boolean) {
+    this.toggleAttribute('sign-trill', value);
+  }
+
+  // A sign trill drawn: one with signs and no trill.
+  get drawnSignTrill(): boolean {
+    return drawsSignTrill({
+      signTrill: this.signTrill,
+      signed: (this.sign?.length ?? 0) > 0,
+      trill: this.trill,
+    });
+  }
+
+  get harmonicSeries(): HarmonicSeriesRoot | null {
+    return parseHarmonicSeriesRoot(this.readAttribute('harmonic-series'));
+  }
+  set harmonicSeries(value: HarmonicSeriesRoot | null) {
+    if (value === null) {
+      this.removeAttribute('harmonic-series');
+    } else {
+      this.setAttribute('harmonic-series', value);
+    }
+  }
+
+  get slideIn(): SlideDirection | null {
+    return parseSlideDirection(this.readAttribute('slide-in'));
+  }
+  set slideIn(value: SlideDirection | null) {
+    if (value === null) {
+      this.removeAttribute('slide-in');
+    } else {
+      this.setAttribute('slide-in', value);
+    }
+  }
+
+  get slideOut(): SlideDirection | null {
+    return parseSlideDirection(this.readAttribute('slide-out'));
+  }
+  set slideOut(value: SlideDirection | null) {
+    if (value === null) {
+      this.removeAttribute('slide-out');
+    } else {
+      this.setAttribute('slide-out', value);
+    }
+  }
+
+  get slideInStyle(): SlideStyle {
+    return parseSlideStyle(this.readAttribute('slide-in-style')) ?? 'curved';
+  }
+  set slideInStyle(value: SlideStyle | null) {
+    if (value === null) {
+      this.removeAttribute('slide-in-style');
+    } else {
+      this.setAttribute('slide-in-style', value);
+    }
+  }
+
+  get slideOutStyle(): SlideStyle {
+    return parseSlideStyle(this.readAttribute('slide-out-style')) ?? 'curved';
+  }
+  set slideOutStyle(value: SlideStyle | null) {
+    if (value === null) {
+      this.removeAttribute('slide-out-style');
+    } else {
+      this.setAttribute('slide-out-style', value);
+    }
+  }
+
+  // Its slides, and why any it asks for isn't drawn (see slideDrops).
+  get #resolvedSlides(): ReturnType<typeof resolveSlides> {
+    if (!this.hasAttribute('slide-in') && !this.hasAttribute('slide-out')) {
+      return { slides: [], warnings: [] };
+    }
+    const inTremolo = (element: Element | null) =>
+      element?.parentElement?.nodeName === MUSIC_TREMOLO_NODE;
+    return resolveSlides({
+      slideIn: this.slideIn,
+      slideOut: this.slideOut,
+      slideInStyle: this.slideInStyle,
+      slideOutStyle: this.slideOutStyle,
+      bend: this.bend !== null || this.bendTo !== null,
+      glissando: this.glissando,
+      tie: this.tie,
+      inTremolo: inTremolo(this) || inTremolo(this.parentElement),
+      headless: this.notehead === 'none',
+    });
+  }
+
+  get drawnSlides(): Slide[] {
+    return this.#resolvedSlides.slides;
+  }
+
+  get harmonicSeriesStop(): boolean {
+    return this.readsAttribute('harmonic-series-stop');
+  }
+  set harmonicSeriesStop(value: boolean) {
+    this.toggleAttribute('harmonic-series-stop', value);
+  }
+
   get fingering(): string | null {
     return this.readAttribute('fingering');
   }
@@ -910,6 +1128,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
   get marks(): NoteMarks | null {
     return resolveNoteMarks({
       sign: this.sign,
+      signDirection: this.signDirection,
       fingering: this.fingering,
       fingeringDirection: this.fingeringDirection,
       fingeringPlacement: this.fingeringPlacement,
@@ -1771,6 +1990,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         'bend-to-quarter-tone',
         'bend-contour',
         'glissando',
+        ...SLIDE_ATTRIBUTES,
       ],
     });
   }
@@ -1859,6 +2079,18 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       if (warning !== null) {
         console.warn(`[music-chord] ${warning}`);
       }
+    }
+    const slideProblem = slideValueWarning(name, newValue);
+    if (slideProblem !== null) {
+      console.warn(`[music-chord] ${slideProblem}`);
+    }
+    const seriesProblem = harmonicSeriesValueWarning(name, newValue);
+    if (seriesProblem !== null) {
+      console.warn(`[music-chord] ${seriesProblem}`);
+    }
+    const signProblem = signValueWarning(name, newValue);
+    if (signProblem !== null) {
+      console.warn(`[music-chord] ${signProblem}`);
     }
     const fingeringProblem =
       name === 'fingering'
@@ -2058,6 +2290,16 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       name === 'accidental-reminder' ||
       name === 'stem-mark' ||
       name === 'sign' ||
+      name === 'sign-line' ||
+      name === 'sign-arrow' ||
+      name === 'sign-direction' ||
+      name === 'sign-trill' ||
+      name === 'harmonic-series' ||
+      name === 'harmonic-series-stop' ||
+      name === 'slide-in' ||
+      name === 'slide-out' ||
+      name === 'slide-in-style' ||
+      name === 'slide-out-style' ||
       name === 'fingering' ||
       name === 'fingering-direction' ||
       name === 'fingering-placement' ||
@@ -2322,8 +2564,25 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
     }
   }
 
+  #lastSignWarnings = new Set<string>();
+
   private render(): void {
     this.#warnChildDotMismatch();
+    const signWarnings = [
+      ...signTrillWarnings({
+        signTrill: this.signTrill,
+        signed: (this.sign?.length ?? 0) > 0,
+        trill: this.trill,
+      }),
+      ...this.#resolvedSlides.warnings,
+      ...this.#toneSlideResolution.warnings,
+    ];
+    for (const warning of signWarnings) {
+      if (!this.#lastSignWarnings.has(warning)) {
+        console.warn(`[music-chord] ${warning}`);
+      }
+    }
+    this.#lastSignWarnings = new Set(signWarnings);
     const toneNoteheads = this.toneNoteheads;
     if (this.#staffYCoordinates) {
       const [chordSvg] = createChordSvg({
@@ -2369,10 +2628,25 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         stemMark: this.stemMark,
         marks: this.marks,
         markPlacement: this.#markPlacement,
+        signExtras: this.#drawnByStaff
+          ? null
+          : {
+              line: this.signLine === 'start',
+              arrow: this.signArrow,
+              trill: this.drawnSignTrill,
+            },
         tremoloTuplet: drawnTremoloTuplet(this.tremolo, this.tremoloTuplet),
         articulationRepeatCount: this.#repeatCount(),
         tremoloLabel: this.#drawnByStaff ? null : this.tremoloLabel,
         glissandoLabel: this.#drawnByStaff ? null : this.glissandoLabel,
+        harmonicSeries: this.#drawnByStaff ? null : this.harmonicSeries,
+        chordSlides: this.#standaloneSlides(),
+        slideLeftReachPx: computeGraceFootprintWidth(
+          this.grace,
+          this.resolvedGraceAccidentals,
+          this.graceHeadLeftOverhangsPx,
+          this.#scale()
+        ),
         techniqueText: this.#drawnByStaff
           ? null
           : techniqueTextLabel(this.techniqueText, this.techniqueTextStyle),
@@ -2439,7 +2713,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
             : accidental
       );
 
-      const [chordSvg] = createChordSvg({
+      const [chordSvg, , slideRoom] = createChordSvg({
         duration: this.duration,
         augmentationDotRows: this.#augmentationDotRows,
         staffYCoordinates: standaloneYCoordinates,
@@ -2481,10 +2755,25 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         stemMark: this.stemMark,
         marks: this.marks,
         markPlacement: this.#markPlacement,
+        signExtras: this.#drawnByStaff
+          ? null
+          : {
+              line: this.signLine === 'start',
+              arrow: this.signArrow,
+              trill: this.drawnSignTrill,
+            },
         tremoloTuplet: drawnTremoloTuplet(this.tremolo, this.tremoloTuplet),
         articulationRepeatCount: this.#repeatCount(),
         tremoloLabel: this.#drawnByStaff ? null : this.tremoloLabel,
         glissandoLabel: this.#drawnByStaff ? null : this.glissandoLabel,
+        harmonicSeries: this.#drawnByStaff ? null : this.harmonicSeries,
+        chordSlides: this.#standaloneSlides(),
+        slideLeftReachPx: computeGraceFootprintWidth(
+          this.grace,
+          this.resolvedGraceAccidentals,
+          this.graceHeadLeftOverhangsPx,
+          this.#scale()
+        ),
         techniqueText: this.#drawnByStaff
           ? null
           : techniqueTextLabel(this.techniqueText, this.techniqueTextStyle),
@@ -2507,6 +2796,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       svg.setAttribute('width', '32');
       svg.setAttribute('height', `${STAFF_TRANSCRIPTION_HEIGHT}`);
       svg.setAttribute('overflow', 'visible');
+      setSlideRoom(svg, slideRoom);
       svg.appendChild(chordSvg);
       // Standalone: the `sempre arpeggiando` instruction renders next to this
       // element. Inside a staff the staff draws it once at the passage start.
@@ -2517,6 +2807,18 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       this.shadowRoot!.appendChild(svg);
       this.#wireInteractionEvents(svg);
     }
+  }
+
+  // A staff draws its chords' slides itself.
+  #standaloneSlides(): { slide: Slide; tone: number | null }[] {
+    return this.#drawnByStaff
+      ? []
+      : [
+          ...this.drawnSlides.map((slide) => ({ slide, tone: null })),
+          ...this.toneSlides.flatMap((slides, tone) =>
+            slides.map((slide) => ({ slide, tone }))
+          ),
+        ];
   }
 
   // A staff draws its chords' bends itself.

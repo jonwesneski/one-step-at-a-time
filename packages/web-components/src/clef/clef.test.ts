@@ -77,3 +77,28 @@ describe(MUSIC_CLEF, () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+describe(`${MUSIC_CLEF} C clefs`, () => {
+  const glyphY = (clef: string): number => {
+    const clefElement = document.createElement(MUSIC_CLEF) as ClefElementType;
+    clefElement.setAttribute('clef', clef);
+    document.body.appendChild(clefElement);
+    const glyph = clefElement.shadowRoot!.querySelector('svg.c-clef');
+    expect(glyph).not.toBeNull();
+    return Number(glyph!.getAttribute('y'));
+  };
+
+  it('draws the alto clef a space lower than the tenor clef', () => {
+    expect(glyphY('alto') - glyphY('tenor')).toBe(10);
+  });
+
+  it('warns about an unknown value and draws treble', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const clefElement = document.createElement(MUSIC_CLEF) as ClefElementType;
+    clefElement.setAttribute('clef', 'mezzo');
+    document.body.appendChild(clefElement);
+    expect(clefElement.clef).toBe('treble');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"mezzo"'));
+    warn.mockRestore();
+  });
+});

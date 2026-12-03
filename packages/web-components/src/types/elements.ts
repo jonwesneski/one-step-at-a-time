@@ -1,5 +1,6 @@
 import type { ResolvedBend } from '../rules/glissandoRules';
 import type { NoteMarks } from '../rules/markStackRules';
+import type { Slide } from '../rules/slideRules';
 import type { ResolvedTrillPitch } from '../rules/trillRules';
 import type { VerticalBand } from '../rules/verticalSpaceRules';
 import type {
@@ -23,6 +24,7 @@ import type {
   GraceType,
   HairpinKind,
   HairpinRole,
+  HarmonicSeriesRoot,
   Mode,
   Note,
   NoteheadType,
@@ -36,6 +38,10 @@ import type {
   PercussionInstrument,
   QuarterTone,
   RestStaffSide,
+  SignDirection,
+  SignLine,
+  SlideDirection,
+  SlideStyle,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -90,13 +96,15 @@ export type GraceQuarterTonesType = (QuarterTone | null)[] | string | null;
 /**
  * Where a staff puts a note's or chord's marks (signs, fingering): the bottom
  * edge of the stack above and the top edge of the diagram below, in staff Y
- * (null with none there), and how far (px) an articulation above the head
- * moves up to stand under the stack.
+ * (null with none there), how far (px) an articulation above the head moves
+ * up to stand under the stack, and the bottom edge of a fermata on top of the
+ * stack (staff Y; null without one).
  */
 export type MarkPlacement = {
   aboveBottomY: number | null;
   articulationLiftPx: number;
   belowTopY: number | null;
+  fermataBottomY: number | null;
 };
 
 export type UnisonPart = {
@@ -225,6 +233,19 @@ export interface INoteElement {
   /** A mark through the stem. */
   stemMark: StemMark | null;
   sign: NoteSign[] | null;
+  signLine: SignLine | null;
+  signArrow: boolean;
+  signDirection: SignDirection;
+  signTrill: boolean;
+  harmonicSeries: HarmonicSeriesRoot | null;
+  harmonicSeriesStop: boolean;
+  slideIn: SlideDirection | null;
+  slideOut: SlideDirection | null;
+  slideInStyle: SlideStyle;
+  slideOutStyle: SlideStyle;
+  readonly drawnSlides: Slide[];
+  /** Whether the sign trill is drawn: it has signs and no `trill`. */
+  readonly drawnSignTrill: boolean;
   markPlacement: MarkPlacement | null;
   fingering: string | null;
   fingeringDirection: FingeringDirection;
@@ -376,6 +397,8 @@ export interface INoteElement {
   // in-staff triangle), so ornaments stay on their real staff positions. Null
   // otherwise.
   nominalStaffY: number | null;
+  // Set by the staff for its rhythm line's notes (see <music-rhythm-line>).
+  pitchless: boolean;
   batchUpdate(fn: () => void): void;
 }
 
@@ -439,6 +462,7 @@ export interface IChordElement {
   readonly toneQuarterTones: (QuarterTone | null)[];
   /** Per tone: the bend it draws, its own or the chord's. */
   readonly toneBends: (ResolvedBend | null)[];
+  readonly toneSlides: Slide[][];
   /** Per tone: the chord's `accidental-reminder`, or the tone's own. */
   readonly toneAccidentalReminders: (AccidentalReminder | null)[];
   /** Per tone: a slotted note's own `unpitched`. */
@@ -492,6 +516,19 @@ export interface IChordElement {
   /** A mark through the stem. */
   stemMark: StemMark | null;
   sign: NoteSign[] | null;
+  signLine: SignLine | null;
+  signArrow: boolean;
+  signDirection: SignDirection;
+  signTrill: boolean;
+  harmonicSeries: HarmonicSeriesRoot | null;
+  harmonicSeriesStop: boolean;
+  slideIn: SlideDirection | null;
+  slideOut: SlideDirection | null;
+  slideInStyle: SlideStyle;
+  slideOutStyle: SlideStyle;
+  readonly drawnSlides: Slide[];
+  /** Whether the sign trill is drawn: it has signs and no `trill`. */
+  readonly drawnSignTrill: boolean;
   markPlacement: MarkPlacement | null;
   fingering: string | null;
   fingeringDirection: FingeringDirection;

@@ -27,13 +27,14 @@ import {
 } from './markingsHelpers';
 import { remainingDuration } from './measureCapacityHelpers';
 import { drumAttributes } from './percussionHelpers';
+import { rhythmLineAttributes } from './rhythmLineHelpers';
 import { StaffSettingsInput } from './StaffSettingsInput';
 import type {
   CompositionFormValues,
   DraftMusicEntry,
   MusicEntry,
 } from './types';
-import { isTimedEntry } from './types';
+import { isTimedEntry, rhythmLineIdOf } from './types';
 import {
   useCompositionStructure,
   useConnectorAttributes,
@@ -80,6 +81,8 @@ export function StaffInput({
   const effectiveTargetVoiceId = staff.voicesById[targetVoiceId]
     ? targetVoiceId
     : staff.voiceOrder[0];
+  const rhythmLineId = rhythmLineIdOf(staff);
+  const targetsRhythmLine = effectiveTargetVoiceId === rhythmLineId;
 
   const entries = staff.voicesById[effectiveTargetVoiceId].entryIds.map(
     (eid) => entriesById[eid]
@@ -91,7 +94,7 @@ export function StaffInput({
 
   // Hidden entirely for the common single-voice case — no added friction.
   const voiceSelector =
-    staff.voiceOrder.length > 1 ? (
+    staff.voiceOrder.length > 1 || rhythmLineId ? (
       <label className="flex items-center gap-2 px-3 pt-2 text-xs font-medium text-fg-muted">
         Voice
         <Select
@@ -103,6 +106,7 @@ export function StaffInput({
               Voice {index + 1}
             </option>
           ))}
+          {rhythmLineId && <option value={rhythmLineId}>Rhythm line</option>}
         </Select>
       </label>
     ) : null;
@@ -141,6 +145,7 @@ export function StaffInput({
         voiceId,
         clef: effectiveClefOfEntry(structure, entry.id),
         entryIds: staff.voicesById[voiceId].entryIds,
+        pitchless: voiceId === rhythmLineId,
       });
     };
 
@@ -206,6 +211,20 @@ export function StaffInput({
               />
             ))}
           </music-drum-chord>
+        );
+      }
+
+      if (voiceId === rhythmLineId && entry.type === 'note') {
+        return (
+          <music-note
+            key={entry.id}
+            ref={setRef}
+            {...rhythmLineAttributes({
+              ...marks,
+              id: entry.id,
+              duration: entry.duration,
+            })}
+          />
         );
       }
 
@@ -342,7 +361,7 @@ export function StaffInput({
   // <music-voice>, as the library's slot walker requires); loose runs render
   // their entries inline. Each voice renders as its own <music-voice>; a
   // single wrapped voice renders the same as no wrapper.
-  const voiceNodes = staff.voiceOrder.map((voiceId) => {
+  const streamNodes = (voiceId: string) => {
     const voice = staff.voicesById[voiceId];
     const runs = resolveVoiceRuns(voice.entryIds, entriesById);
     const nodes = runs.map((run) => {
@@ -372,12 +391,16 @@ export function StaffInput({
         </music-tuplet>
       );
     });
-    return (
-      <music-voice key={voiceId} size={voice.size ?? undefined}>
-        {nodes}
-      </music-voice>
-    );
-  });
+    return nodes;
+  };
+  const voiceNodes = staff.voiceOrder.map((voiceId) => (
+    <music-voice
+      key={voiceId}
+      size={staff.voicesById[voiceId].size ?? undefined}
+    >
+      {streamNodes(voiceId)}
+    </music-voice>
+  ));
 
   const sharedStaffAttributes = {
     group: staff.group ?? undefined,
@@ -433,9 +456,14 @@ export function StaffInput({
       ) : (
         <music-staff
           ref={(el: HTMLElement | null) => registerStaffRef(staffId, el)}
-          clef={staff.type === 'bass' ? 'bass' : 'treble'}
+          clef={staff.type}
           {...sharedStaffAttributes}
         >
+          {rhythmLineId && (
+            <music-rhythm-line key={rhythmLineId}>
+              {streamNodes(rhythmLineId)}
+            </music-rhythm-line>
+          )}
           {voiceNodes}
         </music-staff>
       )}
@@ -470,6 +498,7 @@ export function StaffInput({
                     onAdd={add}
                     remainingBeats={remainingBeats}
                     isDrum={staff.type === 'percussion'}
+                    pitchless={targetsRhythmLine}
                   />
                 </>
               ),
@@ -479,11 +508,17 @@ export function StaffInput({
               content: (
                 <>
                   {voiceSelector}
-                  <AddChordInput
-                    onAdd={add}
-                    remainingBeats={remainingBeats}
-                    isDrum={staff.type === 'percussion'}
-                  />
+                  {targetsRhythmLine ? (
+                    <p className="p-3 text-sm text-fg-muted">
+                      A rhythm line takes notes and rests, not chords.
+                    </p>
+                  ) : (
+                    <AddChordInput
+                      onAdd={add}
+                      remainingBeats={remainingBeats}
+                      isDrum={staff.type === 'percussion'}
+                    />
+                  )}
                 </>
               ),
             },
@@ -532,7 +567,9 @@ export function StaffInput({
             },
             {
               label: 'Voices',
-              content: <VoiceInput staffId={staffId} />,
+              content: (
+                <VoiceInput staffId={staffId} timeSignature={timeSignature} />
+              ),
             },
             {
               label: 'Staff',

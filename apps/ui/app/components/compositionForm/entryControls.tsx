@@ -184,6 +184,7 @@ export function MarkingsFields({
   canTakeLoco = false,
   isChord = false,
   isDrum = false,
+  isRhythmLine = false,
 }: {
   markings: EntryMarkings;
   onChange: (patch: EntryMarkings) => void;
@@ -192,7 +193,27 @@ export function MarkingsFields({
   canTakeLoco?: boolean;
   isChord?: boolean;
   isDrum?: boolean;
+  // A rhythm line's note takes only its articulation and stress here.
+  isRhythmLine?: boolean;
 }) {
+  if (isRhythmLine) {
+    return (
+      <>
+        <OptionalSelect
+          label="Articulation"
+          options={ARTICULATIONS}
+          value={markings.articulation}
+          onChange={(articulation) => onChange({ articulation })}
+        />
+        <OptionalSelect
+          label="Stress"
+          options={STRESSES}
+          value={markings.stress}
+          onChange={(stress) => onChange({ stress })}
+        />
+      </>
+    );
+  }
   return (
     <>
       <OptionalSelect

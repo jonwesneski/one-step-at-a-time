@@ -185,12 +185,10 @@ export type PercussionInstrument =
 export type VoiceNumber = 1 | 2 | 3;
 
 /**
- * Clef available on a staff.
- *
- * TODO: extend with 'alto' | 'tenor' | ... once CLEF_DEFINITIONS in
- * rules/clefRules.ts has data for them.
+ * Clef available on a staff. `alto` and `tenor` are the C clefs, marking
+ * middle C on the middle line and on the fourth line from the bottom.
  */
-export type ClefType = 'treble' | 'bass';
+export type ClefType = 'treble' | 'bass' | 'alto' | 'tenor';
 
 /**
  * Kind of connector joining grouped staves: `grand` draws a brace (piano/harp),
@@ -333,14 +331,21 @@ export type GlissandoHint = 'white-key' | 'black-key' | 'gliss';
  * A `glissando` line's contour: straight, straight with a short dip, or wavy.
  */
 export type GlissandoShape = 'straight' | 'dip' | 'wave';
-/** The named `glissando-label`s; any other text is drawn as written. */
+/**
+ * The named `glissando-label`s; any other text is drawn as written, `_…_`
+ * in italics.
+ */
 export type GlissandoLabel =
   | 'gliss'
   | 'quasi-gliss'
   | 'chrom'
   | 'chromatic'
   | 'lip'
-  | 'bend';
+  | 'bend'
+  | 'half-valve'
+  | 'harm'
+  | 'harmonic'
+  | 'overtone';
 /** The contour of a pitch bend after one note. */
 export type BendShape = 'up' | 'down' | 'dip' | 'wave';
 
@@ -454,11 +459,13 @@ export type TremoloValue = TremoloStrokeCount | 'unmeasured';
  * Technique label above the stave. `trem.` marks the start of an unmeasured
  * passage, `non trem.` the first measured or plain note after one.
  * `flz.` / `flt.` / `frull.` mark a flutter-tongued tremolo, and `ord.` /
- * `nat.` / `norm.` the ordinary note that cancels it.
+ * `nat.` / `norm.` the ordinary note that cancels it. `valve trem.` marks a
+ * tremolo between fingerings of one pitch.
  */
 export type TremoloLabel =
   | 'trem'
   | 'non-trem'
+  | 'valve-trem'
   | 'flz'
   | 'flt'
   | 'frull'
@@ -488,9 +495,45 @@ export type StemMark = 'cross' | 'multiphonic';
  * A sign above a note, by shape: `circle` ○ (a harmonic, two for a double
  * harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑, its
  * right half filled (between the two), `plus` + (a key slap or clapped key; horn stopped),
- * `cross` × (a key slap).
+ * `cross` × (a key slap), `circle-plus` ⊕ (horn half-stopped).
  */
-export type NoteSign = 'circle' | 'filled' | 'half' | 'plus' | 'cross';
+export type NoteSign =
+  | 'circle'
+  | 'filled'
+  | 'half'
+  | 'plus'
+  | 'cross'
+  | 'circle-plus';
+
+/**
+ * A line after a note's signs that holds them over a passage: `start` opens
+ * it, `end` on a later entry of the voice closes it with a hook.
+ */
+export type SignLine = 'start' | 'end';
+
+/**
+ * A note's signs stacked outward from the note (`vertical`), or side by side
+ * in one row, read left to right (`horizontal`, a sudden change).
+ */
+export type SignDirection = 'vertical' | 'horizontal';
+
+/** A trombone slide position, `I` (closed) to `VII`. */
+export type RomanNumeral = 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII';
+
+/**
+ * The root of the harmonic series a passage is played on: a pitch letter
+ * (a horn's fundamental) or a slide position.
+ */
+export type HarmonicSeriesRoot = Note | RomanNumeral;
+
+/**
+ * A jazz slide's direction: into a note from below (`up`) or above (`down`),
+ * or out of it upward (`up`) or downward (`down`).
+ */
+export type SlideDirection = 'up' | 'down';
+
+/** A jazz slide's line: a short curve, or a wavy sawtooth (a rip or fall). */
+export type SlideStyle = 'curved' | 'wavy';
 
 /** A key or hole in a fingering diagram: written `o`, `x` and `h`. */
 export type FingeringKey = 'open' | 'closed' | 'half';

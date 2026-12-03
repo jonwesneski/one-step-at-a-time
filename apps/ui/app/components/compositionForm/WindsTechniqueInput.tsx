@@ -19,28 +19,32 @@ import type { ChordNote, PitchedEntry, TechniqueText } from './types';
 function TechniqueTextFields({
   value,
   onChange,
+  aboveOnly,
 }: {
   value: TechniqueText | null | undefined;
   onChange: (value: TechniqueText | null) => void;
+  aboveOnly: boolean;
 }) {
   return (
     <>
       <CommitTextInput
         label="Technique text"
         placeholder="e.g. air only"
-        hint="| starts a new line."
+        hint="| starts a new line; _text_ sets italics."
         value={value?.text}
         onCommit={(text) => onChange(text ? { ...value, text } : null)}
       />
       {value && (
         <>
-          <OptionalSelect<TextPlacement>
-            label="Text placement"
-            options={TEXT_PLACEMENTS.filter((p) => p !== 'above')}
-            value={value.placement}
-            noneLabel="above"
-            onChange={(placement) => onChange({ ...value, placement })}
-          />
+          {!aboveOnly && (
+            <OptionalSelect<TextPlacement>
+              label="Text placement"
+              options={TEXT_PLACEMENTS.filter((p) => p !== 'above')}
+              value={value.placement}
+              noneLabel="above"
+              onChange={(placement) => onChange({ ...value, placement })}
+            />
+          )}
           <OptionalSelect<TextStyle>
             label="Text style"
             options={TEXT_STYLES.filter((s) => s !== 'normal')}
@@ -74,13 +78,16 @@ function UnpitchedSelect({
   );
 }
 
-// Extended techniques. A rest only takes technique text.
+// Extended techniques. A rest only takes technique text, and a rhythm line's
+// note text above and cue size.
 export function WindsTechniqueInput({
   entry,
   isDrum,
+  isRhythmLine = false,
 }: {
   entry: PitchedEntry;
   isDrum: boolean;
+  isRhythmLine?: boolean;
 }) {
   const { updateEntry } = useCompositionFormSession();
 
@@ -92,17 +99,20 @@ export function WindsTechniqueInput({
       <TechniqueTextFields
         value={entry.techniqueText}
         onChange={(techniqueText) => updateEntry({ ...entry, techniqueText })}
+        aboveOnly={isRhythmLine}
       />
       {entry.type !== 'rest' && (
         <>
-          <OptionalSelect<StemMark>
-            label="Stem mark (× air, M multiphonic)"
-            options={
-              isDrum ? STEM_MARKS.filter((m) => m === 'cross') : STEM_MARKS
-            }
-            value={entry.stemMark}
-            onChange={(stemMark) => updateEntry({ ...entry, stemMark })}
-          />
+          {!isRhythmLine && (
+            <OptionalSelect<StemMark>
+              label="Stem mark (× air, M multiphonic)"
+              options={
+                isDrum ? STEM_MARKS.filter((m) => m === 'cross') : STEM_MARKS
+              }
+              value={entry.stemMark}
+              onChange={(stemMark) => updateEntry({ ...entry, stemMark })}
+            />
+          )}
           <Checkbox
             label="Cue size"
             checked={entry.size === 'cue'}
@@ -112,7 +122,7 @@ export function WindsTechniqueInput({
           />
         </>
       )}
-      {!isDrum && entry.type === 'note' && (
+      {!isDrum && !isRhythmLine && entry.type === 'note' && (
         <UnpitchedSelect
           label="Unpitched sound"
           value={entry.unpitched}
@@ -136,7 +146,7 @@ export function WindsTechniqueInput({
             }
           />
         ))}
-      {!isDrum && entry.type !== 'rest' && (
+      {!isDrum && !isRhythmLine && entry.type !== 'rest' && (
         <CommitTextInput
           label="Phonemes under the staff"
           placeholder="e.g. u>i,a"

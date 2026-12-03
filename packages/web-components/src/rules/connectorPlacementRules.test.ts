@@ -1,11 +1,14 @@
+import { NESTED_SLUR_END_STEP_PX } from '../utils/notationDimensions';
 import {
   anchorYClearOfRects,
+  anchorYPastSharedEnd,
   arcEncloses,
   arcObstacleRects,
   bulgeHeightEnclosingRects,
   computeNestingLevels,
   consecutivePhrasePairs,
   cubicSlurControlPoints,
+  curveReachAcross,
   estimatedSlurReachY,
   inflateRect,
   isCurveObscured,
@@ -26,6 +29,7 @@ import {
   sliceConvexPolygon,
   slurAnchorKind,
   slurSpans,
+  slurStaysAtHeads,
   slurStyleWarning,
   taperedCurveEdges,
   untiltedStemEndY,
@@ -876,5 +880,59 @@ describe('tapered ties and slurs', () => {
     expect(middleThickness(from, to, c1, c2)).toBeCloseTo(
       taper.endThickness + (taper.midThickness - taper.endThickness) / 2
     );
+  });
+});
+
+describe('slurStaysAtHeads', () => {
+  const base = {
+    entriesBetween: 0,
+    signsAbove: true,
+    side: 'above' as const,
+    passesStems: false,
+  };
+
+  it('keeps a slur between neighbours with signs at the heads', () => {
+    expect(slurStaysAtHeads(base)).toBe(true);
+  });
+
+  it('lets a slur with an entry between its ends enclose the signs', () => {
+    expect(slurStaysAtHeads({ ...base, entriesBetween: 1 })).toBe(false);
+  });
+
+  it('changes nothing without signs, below the notes or over stems', () => {
+    expect(slurStaysAtHeads({ ...base, signsAbove: false })).toBe(false);
+    expect(slurStaysAtHeads({ ...base, side: 'below' })).toBe(false);
+    expect(slurStaysAtHeads({ ...base, passesStems: true })).toBe(false);
+  });
+});
+
+describe('anchorYPastSharedEnd', () => {
+  it('moves an outer slur end past an inner one on the same note', () => {
+    expect(anchorYPastSharedEnd(50, 48, 'above')).toBe(
+      48 - NESTED_SLUR_END_STEP_PX
+    );
+    expect(anchorYPastSharedEnd(50, 48, 'below')).toBe(
+      48 + NESTED_SLUR_END_STEP_PX
+    );
+  });
+
+  it('keeps an end already past the inner one', () => {
+    expect(anchorYPastSharedEnd(10, 48, 'above')).toBe(10);
+  });
+});
+
+describe('curveReachAcross', () => {
+  const from = { x: 0, y: 100 };
+  const to = { x: 100, y: 100 };
+
+  it('finds the apex when the span covers it', () => {
+    expect(curveReachAcross(from, to, 'above', 20, 40, 60)).toBeCloseTo(90);
+  });
+
+  it('reads the curve only where it runs, and an end beyond it', () => {
+    const nearEnd = curveReachAcross(from, to, 'above', 20, -5, 5);
+    expect(nearEnd).toBeLessThan(100);
+    expect(nearEnd).toBeGreaterThan(95);
+    expect(curveReachAcross(from, to, 'above', 20, -20, -10)).toBe(100);
   });
 });

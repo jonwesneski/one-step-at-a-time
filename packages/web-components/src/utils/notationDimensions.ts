@@ -531,6 +531,13 @@ export const SLUR_ARTICULATION_CLEARANCE_PX = STAFF_LINE_SPACING * 0.4;
 export const SLUR_NESTED_CLEARANCE_PX = STAFF_LINE_SPACING * 0.3;
 
 /**
+ * How far (px) past the inner slur's end an outer slur ending on the same
+ * note ends, so the two never meet.
+ * = 1 × STAFF_LINE_SPACING
+ */
+export const NESTED_SLUR_END_STEP_PX = STAFF_LINE_SPACING;
+
+/**
  * How far (px) beside a stem, and short of its end, a slur's own end sits on
  * the stem side of a note.
  * = 0.6 and 0.5 × STAFF_LINE_SPACING
@@ -1389,6 +1396,12 @@ export const STAFF_LABEL_LEFT_MARGIN_PX = STAFF_LINE_SPACING * 0.5;
  */
 export const STAFF_LABEL_WIDTH_PX = STAFF_LINE_SPACING * 5;
 
+/**
+ * Line height (px) of a staff label broken into lines with `|`.
+ * = 1.2 × STAFF_LABEL_FONT_SIZE
+ */
+export const STAFF_LABEL_LINE_HEIGHT_PX = STAFF_LABEL_FONT_SIZE * 1.2;
+
 // ─── Measure number ─────────────────────────────────────────────────────────
 
 /**
@@ -2134,6 +2147,111 @@ export const SIGN_STAFF_CLEARANCE_PX = STAFF_LINE_SPACING * 0.5;
 
 /** Signs of neighbouring notes closer in height than this (px) line up level. = 0.5 × STAFF_LINE_SPACING */
 export const SIGN_LEVEL_TOLERANCE_PX = STAFF_LINE_SPACING * 0.5;
+
+// ─── Hand-position signs ────────────────────────────────────────────────────
+
+/** Gap (px) from a sign to the passage line after it. = 0.5 × STAFF_LINE_SPACING */
+export const SIGN_LINE_START_GAP_PX = STAFF_LINE_SPACING * 0.5;
+
+/** Gap (px) from the last held entry's ink to the line's end hook. = 0.3 × STAFF_LINE_SPACING */
+export const SIGN_LINE_END_GAP_PX = STAFF_LINE_SPACING * 0.3;
+
+/** Length (px) of the hook down at a passage line's end. = 0.5 × STAFF_LINE_SPACING */
+export const SIGN_LINE_HOOK_PX = STAFF_LINE_SPACING * 0.5;
+
+/** How far (px) a standalone note's passage line, arrow or sign trill runs past it. = 2 × STAFF_LINE_SPACING */
+export const SIGN_STANDALONE_RUN_PX = STAFF_LINE_SPACING * 2;
+
+/** Gap (px) between a sign arrow and the signs it joins. = 0.4 × STAFF_LINE_SPACING */
+export const SIGN_ARROW_GAP_PX = STAFF_LINE_SPACING * 0.4;
+
+/** A sign arrow's narrow filled head: its length and its width (px). = 0.6 × / 0.3 × STAFF_LINE_SPACING */
+export const SIGN_ARROW_HEAD_LENGTH_PX = STAFF_LINE_SPACING * 0.6;
+export const SIGN_ARROW_HEAD_WIDTH_PX = STAFF_LINE_SPACING * 0.3;
+
+/** Shortest sign arrow (px) drawn with a head; shorter, it is a plain line. = 2 × SIGN_ARROW_HEAD_LENGTH_PX */
+export const SIGN_ARROW_HEADED_MIN_PX = SIGN_ARROW_HEAD_LENGTH_PX * 2;
+
+/** Shortest sign arrow (px) drawn at all. = SIGN_ARROW_HEAD_LENGTH_PX */
+export const SIGN_ARROW_MIN_PX = SIGN_ARROW_HEAD_LENGTH_PX;
+
+/** Gap (px) between signs side by side. = 0.2 × STAFF_LINE_SPACING */
+export const SIGN_ROW_GAP_PX = STAFF_LINE_SPACING * 0.2;
+
+/** Gap (px) from a note's signs to its sign trill. = 0.5 × STAFF_LINE_SPACING */
+export const SIGN_TRILL_GAP_PX = STAFF_LINE_SPACING * 0.5;
+
+// ─── Harmonic series ────────────────────────────────────────────────────────
+
+/** Length (px) of a dash of a harmonic-series line. = 0.75 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_DASH_PX = STAFF_LINE_SPACING * 0.75;
+
+/** Gap (px) between the dashes of a harmonic-series line. = 1.75 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_GAP_PX = STAFF_LINE_SPACING * 1.75;
+
+/** Hook (px) down at the end of a harmonic-series line. = 0.9 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_HOOK_PX = STAFF_LINE_SPACING * 0.9;
+
+/** Gap (px) from a harmonic-series label to its line. = 0.8 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_START_GAP_PX = STAFF_LINE_SPACING * 0.8;
+
+/** Gap (px) from the last note's ink to a harmonic-series hook. = 0.4 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_END_GAP_PX = STAFF_LINE_SPACING * 0.4;
+
+/** Least gap (px) from a harmonic-series hook to the next label. = 0.5 × STAFF_LINE_SPACING */
+export const HARMONIC_SERIES_NEXT_GAP_PX = STAFF_LINE_SPACING * 0.5;
+
+/** Height (px) of a harmonic-series line over its label's baseline: the middle of a capital. = 0.35 × TECHNIQUE_LABEL_FONT_SIZE_PX */
+export const HARMONIC_SERIES_LINE_RAISE_PX =
+  TECHNIQUE_LABEL_FONT_SIZE_PX * 0.35;
+
+/** Height (px) of a harmonic-series root's accidental, standing on the baseline: a capital's height. = 0.7 × TECHNIQUE_LABEL_FONT_SIZE_PX */
+export const HARMONIC_SERIES_ACCIDENTAL_HEIGHT_PX =
+  TECHNIQUE_LABEL_FONT_SIZE_PX * 0.7;
+
+/** Gap (px) between a harmonic-series root's letter and its accidental. = 0.15 × TECHNIQUE_LABEL_FONT_SIZE_PX */
+export const HARMONIC_SERIES_ACCIDENTAL_GAP_PX =
+  TECHNIQUE_LABEL_FONT_SIZE_PX * 0.15;
+
+// ─── Jazz slides ────────────────────────────────────────────────────────────
+
+/** Gap (px) between a slide and its note's ink. = 0.3 × STAFF_LINE_SPACING */
+export const SLIDE_INK_GAP_PX = STAFF_LINE_SPACING * 0.3;
+
+/** Width (px) of a curved slide. = 2 × STAFF_LINE_SPACING */
+export const SLIDE_CURVED_WIDTH_PX = STAFF_LINE_SPACING * 2;
+
+/** Height (px) of a curved slide. = 2 × STAFF_LINE_SPACING */
+export const SLIDE_CURVED_HEIGHT_PX = STAFF_LINE_SPACING * 2;
+
+/** Width (px) of a wavy slide's diagonal. = 4 × STAFF_LINE_SPACING */
+export const SLIDE_WAVY_WIDTH_PX = STAFF_LINE_SPACING * 4;
+
+/** Height (px) of a wavy slide's diagonal. = 3.5 × STAFF_LINE_SPACING */
+export const SLIDE_WAVY_HEIGHT_PX = STAFF_LINE_SPACING * 3.5;
+
+/** Height (px) of a wavy slide's sawtooth, peak to peak. = 0.35 × STAFF_LINE_SPACING */
+export const SLIDE_SAWTOOTH_HEIGHT_PX = STAFF_LINE_SPACING * 0.35;
+
+/** Gap (px) a shortened slide-out keeps before the next entry or barline. = 0.5 × STAFF_LINE_SPACING */
+export const SLIDE_NEXT_GAP_PX = STAFF_LINE_SPACING * 0.5;
+
+/** Shortest a slide-out may be shortened to, against its full length; shorter, it is dropped. */
+export const SLIDE_MIN_FRACTION = 0.6;
+
+// ─── Rhythm line ────────────────────────────────────────────────────────────
+
+/** Least height (px) of a rhythm line's heads over the top stave line. = 3 × STAFF_LINE_SPACING */
+export const RHYTHM_LINE_STAFF_GAP_PX = STAFF_LINE_SPACING * 3;
+
+/** Gap (px) from a rhythm line's lowest ink to the staff's own ink under it. = 1.25 × STAFF_LINE_SPACING */
+export const RHYTHM_LINE_INK_GAP_PX = STAFF_LINE_SPACING * 1.25;
+
+/** Drop (px) from a rhythm line's heads to the top of the signs under them, a tie between. = 1.8 × STAFF_LINE_SPACING */
+export const RHYTHM_LINE_SIGN_DROP_PX = STAFF_LINE_SPACING * 1.8;
+
+/** Drop (px) from a rhythm line's heads to the bottom of a tie under them. = 1.3 × STAFF_LINE_SPACING */
+export const RHYTHM_LINE_TIE_ROOM_PX = STAFF_LINE_SPACING * 1.3;
 
 // ─── Fingering ──────────────────────────────────────────────────────────────
 

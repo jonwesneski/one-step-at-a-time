@@ -28,6 +28,8 @@ export type EntryDragContext = {
   // The entry's own voice's entry ids in document order, for mapping a drop
   // position back to a structural index.
   entryIds: string[];
+  // A rhythm line's note has no pitch to drag; its head reorders it.
+  pitchless?: boolean;
 };
 
 type Mode = 'pitch' | 'reorder';
@@ -404,6 +406,7 @@ export function useEntryDrag() {
       let mode: Mode;
       let chordNoteIndex: number | null = null;
       if (
+        !ctx.pitchless &&
         isNoteheadPath(path) &&
         (entry.type === 'note' || entry.type === 'chord')
       ) {

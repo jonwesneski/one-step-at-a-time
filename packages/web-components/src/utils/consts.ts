@@ -33,6 +33,11 @@ import type {
   PercussionInstrument,
   QuarterTone,
   RestStaffSide,
+  RomanNumeral,
+  SignDirection,
+  SignLine,
+  SlideDirection,
+  SlideStyle,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -69,6 +74,7 @@ export const MUSIC_TUPLET = 'music-tuplet';
 export const MUSIC_ARPEGGIO = 'music-arpeggio';
 export const MUSIC_TREMOLO = 'music-tremolo';
 export const MUSIC_VOICE = 'music-voice';
+export const MUSIC_RHYTHM_LINE = 'music-rhythm-line';
 export const MUSIC_GUITAR_NOTE = 'music-guitar-note';
 export const MUSIC_GUITAR_CHORD = 'music-guitar-chord';
 export const MUSIC_MEASURE = 'music-measure';
@@ -150,6 +156,7 @@ export const MUSIC_TUPLET_NODE = MUSIC_TUPLET.toUpperCase();
 export const MUSIC_ARPEGGIO_NODE = MUSIC_ARPEGGIO.toUpperCase();
 export const MUSIC_TREMOLO_NODE = MUSIC_TREMOLO.toUpperCase();
 export const MUSIC_VOICE_NODE = MUSIC_VOICE.toUpperCase();
+export const MUSIC_RHYTHM_LINE_NODE = MUSIC_RHYTHM_LINE.toUpperCase();
 export const MUSIC_GUITAR_NOTE_NODE = MUSIC_GUITAR_NOTE.toUpperCase();
 export const MUSIC_GUITAR_CHORD_NODE = MUSIC_GUITAR_CHORD.toUpperCase();
 export const MUSIC_MEASURE_NODE = MUSIC_MEASURE.toUpperCase();
@@ -454,6 +461,10 @@ export const GLISSANDO_LABELS: GlissandoLabel[] = [
   'chromatic',
   'lip',
   'bend',
+  'half-valve',
+  'harm',
+  'harmonic',
+  'overtone',
 ];
 
 export const BEND_SHAPES: BendShape[] = ['up', 'down', 'dip', 'wave'];
@@ -476,6 +487,7 @@ export const ORDINARY_LABELS: TremoloLabel[] = ['ord', 'nat', 'norm'];
 export const TREMOLO_LABELS: TremoloLabel[] = [
   'trem',
   'non-trem',
+  'valve-trem',
   ...FLUTTER_TONGUE_LABELS,
   ...ORDINARY_LABELS,
 ];
@@ -501,6 +513,25 @@ export const NOTE_SIGNS: NoteSign[] = [
   'half',
   'plus',
   'cross',
+  'circle-plus',
+];
+
+export const SIGN_LINES: SignLine[] = ['start', 'end'];
+
+export const SIGN_DIRECTIONS: SignDirection[] = ['vertical', 'horizontal'];
+
+export const SLIDE_DIRECTIONS: SlideDirection[] = ['up', 'down'];
+
+export const SLIDE_STYLES: SlideStyle[] = ['curved', 'wavy'];
+
+export const ROMAN_NUMERALS: RomanNumeral[] = [
+  'I',
+  'II',
+  'III',
+  'IV',
+  'V',
+  'VI',
+  'VII',
 ];
 
 export const NOTE_SIZES: NoteSize[] = ['normal', 'cue'];
@@ -585,7 +616,7 @@ export const ACCIDENTAL_TYPES: ConventionalAccidentalType[] = [
 
 export const QUARTER_TONES: QuarterTone[] = ['up', 'down'];
 
-export const CLEFS: ClefType[] = ['treble', 'bass'];
+export const CLEFS: ClefType[] = ['treble', 'bass', 'alto', 'tenor'];
 
 export const STAFF_GROUPS: StaffGroupType[] = ['grand', 'bracket'];
 

@@ -13,18 +13,22 @@ import {
 } from './entryControls';
 import { durationFits, fittingDurations } from './measureCapacityHelpers';
 import { drumPosition } from './percussionHelpers';
+import { RHYTHM_LINE_PITCH } from './rhythmLineHelpers';
 import type { DraftMusicEntry } from './types';
 
 interface AddNoteInputProps {
   onAdd: (entry: DraftMusicEntry) => void;
   remainingBeats: number;
   isDrum?: boolean;
+  // A rhythm line's note: a duration only.
+  pitchless?: boolean;
 }
 
 export function AddNoteInput({
   onAdd,
   remainingBeats,
   isDrum = false,
+  pitchless = false,
 }: AddNoteInputProps) {
   const [drum, setDrum] = useState(() => drumPosition('snare'));
   const [value, setValue] = useState<Note>('C');
@@ -39,20 +43,26 @@ export function AddNoteInput({
       className="flex flex-col gap-2 p-3"
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="flex items-center gap-1.5">
-        {isDrum ? (
-          <InstrumentSelect
-            className="flex-1"
-            value={drum.instrument}
-            onChange={setDrum}
-          />
-        ) : (
-          <>
-            <PitchSelect className="flex-1" value={value} onChange={setValue} />
-            <OctaveSelect value={octave} onChange={setOctave} />
-          </>
-        )}
-      </div>
+      {!pitchless && (
+        <div className="flex items-center gap-1.5">
+          {isDrum ? (
+            <InstrumentSelect
+              className="flex-1"
+              value={drum.instrument}
+              onChange={setDrum}
+            />
+          ) : (
+            <>
+              <PitchSelect
+                className="flex-1"
+                value={value}
+                onChange={setValue}
+              />
+              <OctaveSelect value={octave} onChange={setOctave} />
+            </>
+          )}
+        </div>
+      )}
       <DurationSelect
         value={duration}
         options={durationOptions}
@@ -64,7 +74,11 @@ export function AddNoteInput({
         onClick={() =>
           onAdd({
             type: 'note',
-            ...(isDrum ? drum : { value, octave }),
+            ...(pitchless
+              ? RHYTHM_LINE_PITCH
+              : isDrum
+              ? drum
+              : { value, octave }),
             duration,
           })
         }

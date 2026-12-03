@@ -46,6 +46,7 @@ import {
   resolveSharedHairpinY,
   type SharedDynamicsRows,
 } from '../rules/hairpinPlacementRules';
+import { harmonicSeriesSpans } from '../rules/harmonicSeriesRules';
 import {
   type EndWarnings,
   type KeyChange,
@@ -53,6 +54,7 @@ import {
   type KeySignatureState,
   mergeEndWarnings,
 } from '../rules/keySignatureChangeRules';
+import { signBlock } from '../rules/markStackRules';
 import {
   isOctaveRaise,
   type OctaveMeasureBoundary,
@@ -71,6 +73,11 @@ import {
   type DescribeReminder,
   resolveRepeatWarnings,
 } from '../rules/repeatWarningRules';
+import {
+  signArrowSegments,
+  type SignBox,
+  signLineSpans,
+} from '../rules/signRules';
 import type { MarkerBeat } from '../rules/streamMarkerRules';
 import { techniqueTextMaxRight } from '../rules/techniqueTextRules';
 import { tiesOn } from '../rules/tieRules';
@@ -84,6 +91,10 @@ import {
   maxVerticalBand,
   VerticalBand,
 } from '../rules/verticalSpaceRules';
+import type {
+  SignLineContinuations,
+  SignLineEntering,
+} from '../staffNotationBase';
 import type {
   ChordElementType,
   NoteChordOrRestElementType,
@@ -165,6 +176,11 @@ import {
   OCTAVE_SIGN_TRAILING_GAP_PX,
   PHONEME_ARROW_GAP_PX,
   PHONEME_ARROW_HEAD_LENGTH_PX,
+  PHONEME_BARLINE_GAP_PX,
+  PHONEME_SPAN_END_GAP_PX,
+  SIGN_ARROW_GAP_PX,
+  SIGN_ARROW_HEADED_MIN_PX,
+  SIGN_TRILL_GAP_PX,
   STAFF_TOP_LINE_Y,
   STAFF_Y_PADDING,
   TRILL_ABOVE_STAFF_GAP_PX,
@@ -182,6 +198,11 @@ import {
   flattenSlotElements,
   flattenStaffSlotElements,
 } from '../utils/slotElements';
+import {
+  createSignArrowSvg,
+  createSignTrillSvg,
+} from '../utils/svgCreator/signLine';
+import { createSignGlyph } from '../utils/svgCreator/signs';
 import { measureVerticalExtents } from '../utils/verticalSpace';
 
 // Larger than any real measure width, so a measure-major ordinal never lets
@@ -318,6 +339,21 @@ type PhonemeStaff = HTMLElement & {
     rows: ReadonlyMap<unknown, number>;
   };
 };
+
+// A notation staff's sign hooks, duck-typed like the octave hooks above
+// (client px, rows local).
+type SignStaff = HTMLElement & {
+  signBoxes?: (element: Element) => { box: SignBox; middleY: number } | null;
+  ownSignLineRows?: () => ReadonlyMap<Element, number>;
+  signLineContinuations?: SignLineContinuations | null;
+  ownHarmonicSeriesRows?: () => ReadonlyMap<Element, number>;
+  harmonicSeriesContinuations?: SignLineContinuations | null;
+};
+
+const noteOrChordOf = (element: Element): NoteOrChordElementType | null =>
+  isNoteNodeName(element.nodeName) || isChordNodeName(element.nodeName)
+    ? (element as NoteOrChordElementType)
+    : null;
 
 // One phoneme of a run over a barline, with its bar's staff.
 type PhonemeEnd = {
@@ -759,6 +795,16 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
         if (this.#updatePhonemeContinuations()) {
           this.#alignRowStaffSpace();
         }
+        // Again once the staves know their lines cross, for the shared rows.
+        if (this.#updateSignLineContinuations()) {
+          this.#updateSignLineContinuations();
+          this.#alignRowStaffSpace();
+        }
+        this.#warnRhythmLineGaps();
+        if (this.#updateHarmonicSeriesContinuations()) {
+          this.#updateHarmonicSeriesContinuations();
+          this.#alignRowStaffSpace();
+        }
         const octaveContinuations = this.#resolveOctaveContinuations();
         this.#applyOctaveRowHeights(octaveContinuations);
         this.#applyOctaveContinuationCoverage(octaveContinuations);
@@ -1019,13 +1065,16 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
         overlay.removeChild(overlay.firstChild);
       }
 
+      const rootRect = wrapper.getBoundingClientRect();
+      // Arrows over a barline join notes, not connector pairs.
+      this.#drawPhonemeArrows(overlay, rootRect);
+      this.#drawSignArrows(overlay, rootRect);
+
       const { noteLikeElements, pairs } = collectConnectorPairs(this);
       this.#markDottedTiesAcrossBarlines(noteLikeElements, pairs);
       if (pairs.length === 0) {
         return;
       }
-
-      const rootRect = wrapper.getBoundingClientRect();
 
       // Double-stemmed beam context, as measure.ts#redrawConnectors resolves
       // it. This runs a frame after each measure drew its beam polygons.
@@ -1522,7 +1571,6 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
         });
       }
       this.#drawCrossBarSwells(swells, overlay, rootRect, obstaclesOf);
-      this.#drawPhonemeArrows(overlay, rootRect);
     }
 
     // Swells whose tie chain runs on past the bar of the note they start on,
@@ -1786,6 +1834,411 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
       return changed;
     }
 
+    // Each voice's entries over its track, with the bar each stands in; a
+    // rhythm line is a track of its own.
+    #trackVoices(): {
+      track: { staff: HTMLElement; rowIndex: number }[];
+      voice: VoiceNumber | 'rhythm';
+      elements: NoteChordOrRestElementType[];
+      barOf: number[];
+    }[] {
+      const voices: {
+        track: { staff: HTMLElement; rowIndex: number }[];
+        voice: VoiceNumber | 'rhythm';
+        elements: NoteChordOrRestElementType[];
+        barOf: number[];
+      }[] = [];
+      for (const track of this.#buildStaffTracks()) {
+        const flattened = track.map(({ staff }) =>
+          flattenStaffSlotElements(Array.from(staff.children))
+        );
+        for (const voice of [1, 2, 3, 'rhythm'] as const) {
+          const elements: NoteChordOrRestElementType[] = [];
+          const barOf: number[] = [];
+          flattened.forEach((flatten, bar) => {
+            const voiceElements =
+              (voice === 'rhythm'
+                ? flatten.rhythmLine
+                : flatten.voices.get(voice)
+              )?.flatElements ?? [];
+            elements.push(...voiceElements);
+            barOf.push(...voiceElements.map(() => bar));
+          });
+          if (elements.length > 0) {
+            voices.push({ track, voice, elements, barOf });
+          }
+        }
+      }
+      return voices;
+    }
+
+    #signWarnings = new WeakMap<Element, string>();
+
+    #warnSignOnce(element: Element, message: string): void {
+      if (this.#signWarnings.get(element) !== message) {
+        this.#signWarnings.set(element, message);
+        console.warn(`[music-composition] ${message}`, element);
+      }
+    }
+
+    // A rhythm line just stops at a bar without one; a tie into that bar has
+    // nothing to end on.
+    #warnRhythmLineGaps(): void {
+      for (const { track, voice, elements, barOf } of this.#trackVoices()) {
+        if (voice !== 'rhythm') {
+          continue;
+        }
+        elements.forEach((element, i) => {
+          const tie = noteOrChordOf(element)?.tie ?? null;
+          const nextBar = barOf[i] + 1;
+          if (
+            tiesOn(tie) &&
+            nextBar < track.length &&
+            (i === elements.length - 1 || barOf[i + 1] > nextBar)
+          ) {
+            this.#warnSignOnce(
+              element,
+              "a rhythm line's tie runs into a bar with no rhythm line"
+            );
+          }
+        });
+      }
+    }
+
+    // Pairs each voice's passage lines over its whole track and tells each
+    // staff a line crosses what runs in and on, and the height the line
+    // shares over the bars of one system. Returns whether any staff changed.
+    #updateSignLineContinuations(): boolean {
+      return this.#updatePassageContinuations(
+        (elements) =>
+          signLineSpans(
+            elements.map((element) => {
+              const entry = noteOrChordOf(element);
+              return {
+                signLine: entry?.signLine ?? null,
+                signed: (entry?.sign?.length ?? 0) > 0,
+                rest: entry === null,
+              };
+            })
+          ),
+        (staff) => (staff as SignStaff).ownSignLineRows?.(),
+        'signLineContinuations'
+      );
+    }
+
+    // As passage lines, for harmonic-series lines.
+    #updateHarmonicSeriesContinuations(): boolean {
+      return this.#updatePassageContinuations(
+        (elements) =>
+          harmonicSeriesSpans(
+            elements.map((element) => {
+              const entry = noteOrChordOf(element);
+              return {
+                root: entry?.harmonicSeries ?? null,
+                stop: entry?.harmonicSeriesStop ?? false,
+              };
+            })
+          ),
+        (staff) => (staff as SignStaff).ownHarmonicSeriesRows?.(),
+        'harmonicSeriesContinuations',
+        true
+      );
+    }
+
+    #updatePassageContinuations(
+      spansOf: (elements: NoteChordOrRestElementType[]) => {
+        spans: { start: number | null; end: number | null }[];
+        warnings: { index: number; message: string }[];
+      },
+      ownRowsOf: (
+        staff: HTMLElement
+      ) => ReadonlyMap<Element, number> | undefined,
+      property: 'signLineContinuations' | 'harmonicSeriesContinuations',
+      levelVoice = false
+    ): boolean {
+      type Continuations = {
+        entering: Map<VoiceNumber | 'rhythm', SignLineEntering>;
+        leaving: Set<VoiceNumber | 'rhythm'>;
+        rows: Map<Element, number>;
+      };
+      const byStaff = new Map<Element, Continuations>();
+      const forStaff = (staff: Element): Continuations => {
+        const entry = byStaff.get(staff) ?? {
+          entering: new Map(),
+          leaving: new Set(),
+          rows: new Map(),
+        };
+        byStaff.set(staff, entry);
+        return entry;
+      };
+      for (const { track, voice, elements, barOf } of this.#trackVoices()) {
+        const { spans, warnings } = spansOf(elements);
+        for (const { index, message } of warnings) {
+          this.#warnSignOnce(elements[index], message);
+        }
+        // With levelVoice, the voice's crossing lines in one system share
+        // one height.
+        const voiceRows = new Map<
+          number,
+          { starts: Element[]; staves: HTMLElement[] }
+        >();
+        for (const { start, end } of spans) {
+          if (start === null || end === null || barOf[start] === barOf[end]) {
+            continue;
+          }
+          const startElement = elements[start];
+          const byRow = new Map<number, HTMLElement[]>();
+          for (let bar = barOf[start]; bar <= barOf[end]; bar++) {
+            const { staff, rowIndex } = track[bar];
+            const entry = forStaff(staff);
+            if (bar < barOf[end]) {
+              entry.leaving.add(voice);
+            }
+            if (bar > barOf[start]) {
+              entry.entering.set(voice, {
+                start: startElement,
+                restate: rowIndex !== track[bar - 1].rowIndex,
+              });
+            }
+            byRow.set(rowIndex, [...(byRow.get(rowIndex) ?? []), staff]);
+          }
+          for (const [rowIndex, staves] of byRow) {
+            if (levelVoice) {
+              const shared = voiceRows.get(rowIndex) ?? {
+                starts: [],
+                staves: [],
+              };
+              shared.starts.push(startElement);
+              shared.staves.push(...staves);
+              voiceRows.set(rowIndex, shared);
+              continue;
+            }
+            const ys = staves.flatMap((staff) => {
+              const y = ownRowsOf(staff)?.get(startElement);
+              return y === undefined ? [] : [y];
+            });
+            if (ys.length === 0) {
+              continue;
+            }
+            const y = Math.min(...ys);
+            for (const staff of staves) {
+              forStaff(staff).rows.set(startElement, y);
+            }
+          }
+        }
+        for (const { starts, staves } of voiceRows.values()) {
+          const ys = staves.flatMap((staff) =>
+            starts.flatMap((start) => {
+              const y = ownRowsOf(staff)?.get(start);
+              return y === undefined ? [] : [y];
+            })
+          );
+          if (ys.length === 0) {
+            continue;
+          }
+          const y = Math.min(...ys);
+          for (const staff of staves) {
+            for (const start of starts) {
+              forStaff(staff).rows.set(start, y);
+            }
+          }
+        }
+      }
+      let changed = false;
+      for (const staff of Array.from(
+        this.querySelectorAll<SignStaff>(NOTATION_STAFF_TAGS)
+      )) {
+        if (staff[property] === undefined) {
+          continue;
+        }
+        const before = staff[property];
+        staff[property] = byStaff.get(staff) ?? {
+          entering: new Map(),
+          leaving: new Set(),
+          rows: new Map(),
+        };
+        changed ||= staff[property] !== before;
+      }
+      return changed;
+    }
+
+    // Where the notes of the system a staff stands in begin (root px).
+    #rowNotesLeftOf(staff: Element, rootRect: DOMRect): number {
+      for (const track of this.#buildStaffTracks()) {
+        const slot = track.find((candidate) => candidate.staff === staff);
+        if (slot !== undefined) {
+          const first = track.find(
+            (candidate) => candidate.rowIndex === slot.rowIndex
+          );
+          return this.#computeNotesAreaLeftForStaff(
+            (first ?? slot).staff,
+            rootRect
+          );
+        }
+      }
+      return 0;
+    }
+
+    // The sign arrows from a bar's last note to the next bar's signs; over a
+    // system break, one to the end of the system without a head and a
+    // lead-in to the next signs.
+    #drawSignArrows(overlay: SVGSVGElement, rootRect: DOMRect): void {
+      const draw = (
+        arrow: { x1: number; x2: number; y: number; head: boolean } | null
+      ): void => {
+        if (arrow !== null) {
+          overlay.appendChild(
+            createSignArrowSvg(
+              arrow.x1 - rootRect.left,
+              arrow.x2 - rootRect.left,
+              arrow.y - rootRect.top,
+              arrow.head
+            )
+          );
+        }
+      };
+      for (const { track, elements, barOf } of this.#trackVoices()) {
+        elements.forEach((element, i) => {
+          if (noteOrChordOf(element)?.signArrow !== true) {
+            return;
+          }
+          let j = i + 1;
+          while (j < elements.length && noteOrChordOf(elements[j]) === null) {
+            j++;
+          }
+          if (j >= elements.length) {
+            this.#warnSignOnce(
+              element,
+              'sign-arrow leads to no next note; drawing no arrow'
+            );
+            return;
+          }
+          if (barOf[j] === barOf[i]) {
+            return;
+          }
+          if ((noteOrChordOf(elements[j])?.sign?.length ?? 0) === 0) {
+            this.#warnSignOnce(
+              element,
+              'sign-arrow leads to a note with no sign; drawing no arrow'
+            );
+            return;
+          }
+          const fromStaff = track[barOf[i]].staff as SignStaff;
+          const toStaff = track[barOf[j]].staff as SignStaff;
+          const from = fromStaff.signBoxes?.(element) ?? null;
+          const to = toStaff.signBoxes?.(elements[j]) ?? null;
+          if (from === null || to === null) {
+            return;
+          }
+          if (track[barOf[i]].rowIndex === track[barOf[j]].rowIndex) {
+            const arrow = signArrowSegments(from.box, to.box);
+            if (arrow === null) {
+              this.#warnSignOnce(
+                element,
+                'no room for the sign arrow; drawing no arrow'
+              );
+            }
+            draw(arrow);
+            return;
+          }
+          const outY = from.box.signed
+            ? from.box.y
+            : to.box.y -
+              toStaff.getBoundingClientRect().top +
+              fromStaff.getBoundingClientRect().top;
+          const rowEnd = this.#rowRightOf(fromStaff) + SIGN_ARROW_GAP_PX;
+          const out = signArrowSegments(from.box, {
+            left: rowEnd,
+            right: rowEnd,
+            y: outY,
+            signed: true,
+          });
+          draw(out && { ...out, head: false });
+          const rowStart = Math.min(
+            this.#rowNotesLeftOf(toStaff, rootRect) + rootRect.left,
+            to.box.left - SIGN_ARROW_GAP_PX - SIGN_ARROW_HEADED_MIN_PX
+          );
+          draw(
+            signArrowSegments(
+              { left: rowStart, right: rowStart, y: to.box.y, signed: false },
+              to.box
+            )
+          );
+        });
+      }
+    }
+
+    // Continues a sign trill whose tie chain runs past its bar, at its signs'
+    // height, drawing the signs again where a new system starts.
+    #drawSignTrillContinuations(
+      overlay: SVGSVGElement,
+      rootRect: DOMRect
+    ): void {
+      for (const { track, elements, barOf } of this.#trackVoices()) {
+        elements.forEach((element, i) => {
+          const entry = noteOrChordOf(element);
+          if (entry === null || !entry.drawnSignTrill) {
+            return;
+          }
+          let last = i;
+          while (
+            last + 1 < elements.length &&
+            tiesOn(noteOrChordOf(elements[last])?.tie ?? null) &&
+            noteOrChordOf(elements[last + 1]) !== null
+          ) {
+            last++;
+          }
+          if (barOf[last] === barOf[i]) {
+            return;
+          }
+          const startStaff = track[barOf[i]].staff as SignStaff;
+          const boxes = startStaff.signBoxes?.(element) ?? null;
+          if (boxes === null) {
+            return;
+          }
+          const offsetY =
+            boxes.middleY - startStaff.getBoundingClientRect().top;
+          for (let bar = barOf[i] + 1; bar <= barOf[last]; bar++) {
+            const { staff, rowIndex } = track[bar];
+            const staffRect = staff.getBoundingClientRect();
+            const y = staffRect.top + offsetY - rootRect.top;
+            let x1 = this.#computeNotesAreaLeftForStaff(staff, rootRect);
+            const marks = entry.marks;
+            if (rowIndex !== track[bar - 1].rowIndex && marks !== null) {
+              const block = signBlock(marks, 0, 0);
+              if (block !== null) {
+                const centerX = x1 - block.left;
+                const dy = y - block.middleY;
+                marks.signs.forEach((sign, k) => {
+                  overlay.appendChild(
+                    createSignGlyph(
+                      sign,
+                      centerX + block.centers[k].x,
+                      block.centers[k].y + dy
+                    )
+                  );
+                });
+                x1 = centerX + block.right + SIGN_TRILL_GAP_PX;
+              }
+            }
+            const next = elements[last + 1];
+            const x2 =
+              bar < barOf[last]
+                ? staffRect.right - rootRect.left
+                : next !== undefined && barOf[last + 1] === bar
+                ? next.getBoundingClientRect().left -
+                  rootRect.left -
+                  PHONEME_SPAN_END_GAP_PX
+                : staffRect.right - rootRect.left - PHONEME_BARLINE_GAP_PX;
+            const trill = createSignTrillSvg(x1, x2, y);
+            if (trill !== null) {
+              overlay.appendChild(trill);
+            }
+          }
+        });
+      }
+    }
+
     // The right edge (client px) of the system a staff stands in: its
     // track's last staff in that row.
     #rowRightOf(staff: Element): number {
@@ -1805,22 +2258,6 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
     // over a system break, one to the end of the system without a head and a
     // lead-in to the next phoneme.
     #drawPhonemeArrows(overlay: SVGSVGElement, rootRect: DOMRect): void {
-      const tracks = this.#buildStaffTracks();
-      const rowStartOf = (staff: Element): number => {
-        for (const track of tracks) {
-          const slot = track.find((candidate) => candidate.staff === staff);
-          if (slot !== undefined) {
-            const first = track.find(
-              (candidate) => candidate.rowIndex === slot.rowIndex
-            );
-            return this.#computeNotesAreaLeftForStaff(
-              (first ?? slot).staff,
-              rootRect
-            );
-          }
-        }
-        return 0;
-      };
       for (const { from, to } of this.#crossBarPhonemes().links) {
         const fromBox = from.staff.phonemeBoxes?.(from.element)[from.index];
         const toBox = to.staff.phonemeBoxes?.(to.element)[to.index];
@@ -1852,7 +2289,8 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
         );
         draw(out && { ...out, head: false }, fromBox.arrowY);
         // From the start of the system, and long enough for its head.
-        const rowStart = rowStartOf(to.staff) + rootRect.left;
+        const rowStart =
+          this.#rowNotesLeftOf(to.staff, rootRect) + rootRect.left;
         draw(
           phonemeArrow(
             Math.min(
@@ -2360,6 +2798,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
           }
         }
       }
+      this.#drawSignTrillContinuations(overlay, rootRect);
     }
 
     // Octave lines across barlines, one track per voice. Resolved apart from

@@ -1975,6 +1975,48 @@ describe(`${MUSIC_CHORD} signs`, () => {
   });
 });
 
+describe(`${MUSIC_CHORD} hand-position signs`, () => {
+  it('round-trips its sign attributes and draws them standalone', () => {
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    chord.setAttribute('chord', 'C' satisfies Chord);
+    chord.sign = ['circle', 'plus'];
+    chord.signDirection = 'horizontal';
+    chord.signTrill = true;
+    chord.signArrow = true;
+    chord.signLine = 'start';
+    document.body.appendChild(chord);
+    expect(chord.getAttribute('sign-direction')).toBe('horizontal');
+    expect(chord.signLine).toBe('start');
+    const root = chord.shadowRoot!;
+    const circle = root.querySelector('.sign-circle circle')!;
+    const arm = root.querySelector('.sign-plus line')!;
+    expect(Number(arm.getAttribute('y1'))).toBeCloseTo(
+      Number(circle.getAttribute('cy'))
+    );
+    for (const selector of ['.sign-line', '.sign-arrow', '.sign-trill']) {
+      expect(root.querySelector(selector)).not.toBeNull();
+    }
+  });
+
+  it('warns once about a sign trill without signs, and asks the staff to lay out again', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const chord = renderChordByNotes(makeStaff(), [
+      { value: 'C', octave: 4 },
+      { value: 'E', octave: 4 },
+    ]);
+    const handler = jest.fn();
+    chord.addEventListener(NOTE_EVENTS.NOTE_Y_CHANGE, handler);
+    chord.setAttribute('sign-trill', '');
+    expect(handler).toHaveBeenCalled();
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('sign-trill needs a sign')
+      )
+    ).toHaveLength(1);
+    warn.mockRestore();
+  });
+});
+
 describe(`${MUSIC_CHORD} stem length`, () => {
   const renderChord = (
     staffYCoordinates: number[],
@@ -2689,5 +2731,116 @@ describe('technique-text and dynamic-text', () => {
       )
     ).toBe(true);
     warn.mockRestore();
+  });
+});
+
+describe(`${MUSIC_CHORD} harmonic series`, () => {
+  it('round-trips its attributes and draws the label standalone', () => {
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    chord.setAttribute('chord', 'C' satisfies Chord);
+    chord.harmonicSeries = 'II';
+    chord.harmonicSeriesStop = true;
+    document.body.appendChild(chord);
+    expect(chord.getAttribute('harmonic-series')).toBe('II');
+    expect(chord.hasAttribute('harmonic-series-stop')).toBe(true);
+    expect(
+      chord.shadowRoot!.querySelector('.harmonic-series-label')?.textContent
+    ).toBe('II');
+  });
+});
+
+describe(`${MUSIC_CHORD} jazz slides`, () => {
+  it('draws its own slide at the outer head and a tone’s own at that tone', () => {
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    const low = document.createElement(MUSIC_NOTE);
+    low.setAttribute('note', 'C');
+    low.setAttribute('octave', '4');
+    const high = document.createElement(MUSIC_NOTE);
+    high.setAttribute('note', 'G');
+    high.setAttribute('octave', '4');
+    high.setAttribute('slide-out', 'up');
+    chord.append(low, high);
+    chord.setAttribute('slide-in', 'up');
+    document.body.appendChild(chord);
+    expect(chord.drawnSlides).toEqual([
+      { side: 'in', direction: 'up', style: 'curved' },
+    ]);
+    expect(chord.toneSlides).toEqual([
+      [],
+      [{ side: 'out', direction: 'up', style: 'curved' }],
+    ]);
+    const paths = Array.from(chord.shadowRoot!.querySelectorAll('.slide'));
+    expect(paths).toHaveLength(2);
+    const endY = (path: Element) =>
+      path
+        .getAttribute('d')!
+        .match(/-?[\d.]+/g)!
+        .map(Number);
+    const [into, outOf] = paths.map(endY);
+    // Into the lower head (its end), out of the higher (its start).
+    expect(into[into.length - 1]).toBeGreaterThan(outOf[1]);
+    document.body.innerHTML = '';
+  });
+
+  it('drops a tone’s slide the chord’s own tie rules out, with a warning', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    const low = document.createElement(MUSIC_NOTE);
+    low.setAttribute('note', 'C');
+    low.setAttribute('octave', '4');
+    low.setAttribute('slide-in', 'up');
+    const high = document.createElement(MUSIC_NOTE);
+    high.setAttribute('note', 'E');
+    high.setAttribute('octave', '4');
+    chord.append(low, high);
+    chord.setAttribute('tie', 'end');
+    document.body.appendChild(chord);
+    expect(chord.toneSlides).toEqual([[], []]);
+    expect(chord.shadowRoot!.querySelector('.slide')).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("a chord tone's slide-in on a note tied into")
+    );
+    warn.mockRestore();
+    document.body.innerHTML = '';
+  });
+
+  it('redraws standalone when a tone’s slide changes', async () => {
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    for (const note of ['C', 'E']) {
+      const tone = document.createElement(MUSIC_NOTE);
+      tone.setAttribute('note', note);
+      tone.setAttribute('octave', '4');
+      chord.appendChild(tone);
+    }
+    document.body.appendChild(chord);
+    expect(chord.shadowRoot!.querySelector('.slide')).toBeNull();
+    chord.querySelectorAll(MUSIC_NOTE)[1].setAttribute('slide-out', 'up');
+    await Promise.resolve();
+    expect(chord.shadowRoot!.querySelectorAll('.slide')).toHaveLength(1);
+    document.body.innerHTML = '';
+  });
+
+  it('widens its outer box for its slides standalone, and narrows it again', () => {
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    for (const note of ['C', 'E']) {
+      const tone = document.createElement(MUSIC_NOTE);
+      tone.setAttribute('note', note);
+      tone.setAttribute('octave', '4');
+      chord.appendChild(tone);
+    }
+    chord.setAttribute('slide-in', 'up');
+    chord.setAttribute('slide-out', 'down');
+    document.body.appendChild(chord);
+    const outer = () =>
+      Array.from(chord.shadowRoot!.children).find(
+        (child) => child.tagName.toLowerCase() === 'svg'
+      ) as SVGSVGElement;
+    expect(parseFloat(outer().style.marginLeft)).toBeGreaterThan(0);
+    expect(parseFloat(outer().style.marginRight)).toBeGreaterThan(0);
+    chord.removeAttribute('slide-in');
+    chord.removeAttribute('slide-out');
+    expect(outer().style.marginLeft).toBe('');
+    expect(outer().style.marginRight).toBe('');
+    document.body.innerHTML = '';
   });
 });

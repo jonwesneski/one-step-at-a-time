@@ -1,8 +1,14 @@
+import {
+  computeArpeggioFootprintWidth,
+  computeArpeggioHairpinFootprintWidth,
+} from '../../rules/arpeggioRules';
 import { contourMinLengthPx } from '../../rules/bendContourRules';
 import type { NoteMarks } from '../../rules/markStackRules';
 import type { Phoneme } from '../../rules/phonemeRules';
+import type { Slide } from '../../rules/slideRules';
 import type { MarkPlacement } from '../../types/elements';
 import { createStandalonePhonemesSvg } from './phonemes';
+import { appendStandaloneSlides, setSlideRoom } from './slides';
 // Stem geometry constants derived from createNoteSvg()'s 600-unit coordinate space
 
 import {
@@ -15,6 +21,7 @@ import {
   resolveNoteDotStaffY,
 } from '../../rules/augmentationDotRules';
 import { layoutBends, type ResolvedBend } from '../../rules/glissandoRules';
+import { splitArticulationForSigns } from '../../rules/markStackRules';
 import {
   forcedStemUp,
   isHeadless,
@@ -44,6 +51,7 @@ import type {
   DurationType,
   DynamicMarking,
   HairpinKind,
+  HarmonicSeriesRoot,
   NoteheadType,
   NoteSize,
   StemMark,
@@ -69,6 +77,7 @@ import {
   FLAG_STEM_STEP_PX,
   QUAVER_TAIL_LENGTH_PX,
   SIGN_GAP_PX,
+  SLIDE_INK_GAP_PX,
   STACKED_TAIL_LENGTH_PX,
   STAFF_LINE_SPACING,
   STAFF_TOP_LINE_Y,
@@ -92,7 +101,7 @@ import {
 import { createAugmentationDotsSvg } from './augmentationDots';
 import { breathMarkWidthPx, createBreathMarkSvg } from './breathMarks';
 import { bendTargetWidthPx, createBendSvg } from './glissando';
-import { appendNoteMarks } from './markStack';
+import { appendNoteMarks, type StandaloneSignExtras } from './markStack';
 import {
   createNoteheadGlyphPath,
   placeNoteheadGlyph,
@@ -252,6 +261,8 @@ export type NoteProps = {
   // The staff's placement of the marks; null stacks them beside the note's
   // own ink.
   markPlacement?: MarkPlacement | null;
+  // Drawn from the signs only standalone; a staff draws its own.
+  signExtras?: StandaloneSignExtras | null;
   // Tuplet numeral beyond the stem's end (or the strokes on a stemless head).
   tremoloTuplet?: number | null;
   // Times the articulation's length mark repeats across a row.
@@ -259,6 +270,7 @@ export type NoteProps = {
   // Drawn above the note only standalone; a staff draws its own row.
   tremoloLabel?: TremoloLabel | null;
   glissandoLabel?: string | null;
+  harmonicSeries?: HarmonicSeriesRoot | null;
   techniqueText?: TechniqueLabel | null;
   techniqueTextBelow?: boolean;
   // Drawn under the note only standalone; a staff draws its own row.
@@ -268,6 +280,10 @@ export type NoteProps = {
   breathMark?: BreathMark | null;
   // A standalone note's bend.
   bend?: ResolvedBend | null;
+  // A standalone note's slides, and how far its grace notes reach left of
+  // its accidental (a slide-in ends before them).
+  slides?: readonly Slide[];
+  slideLeftReachPx?: number;
   // CUE_SCALE for a cue-sized note.
   scale?: number;
 };
@@ -331,15 +347,19 @@ export const createNoteSvg = ({
   stemMark = null,
   marks = null,
   markPlacement = null,
+  signExtras = null,
   tremoloTuplet = null,
   articulationRepeatCount = 1,
   tremoloLabel = null,
   glissandoLabel = null,
+  harmonicSeries = null,
   techniqueText = null,
   techniqueTextBelow = false,
   phonemes = null,
   breathMark = null,
   bend = null,
+  slides = [],
+  slideLeftReachPx = 0,
   scale = 1,
 }: NoteProps): [SVGElement | SVGGElement, number] => {
   const stemUp = forcedStemUp(notehead) ?? requestedStemUp;
@@ -526,12 +546,18 @@ export const createNoteSvg = ({
     }
   }
 
+  const articulationSplit = splitArticulationForSigns({
+    articulation: articulation ?? null,
+    stress: stress ?? null,
+    marks,
+    articulationAbove: !stemUp && articulationStemAnchorBeamLevels === null,
+  });
+  const ownArticulation = articulationSplit.inside;
   // Articulation marks live inside the note's scaled <g> (alongside the
   // notehead), so they move/scale with the notehead group — unlike accidentals,
   // which are appended to the outer <svg> below.
   const articulationMarks = createArticulationMarks({
-    articulation,
-    stress,
+    ...ownArticulation,
     stemUp,
     noteHeadCenterX: Number(headXStartStr),
     noteHeadCenterY:
@@ -567,7 +593,12 @@ export const createNoteSvg = ({
     inkTopY = Math.min(
       inkTopY,
       headCenterPxY -
-        articulationStackDepth(articulation, stress, scale) * NOTE_SCALE
+        articulationStackDepth(
+          ownArticulation.articulation,
+          ownArticulation.stress,
+          scale
+        ) *
+          NOTE_SCALE
     );
   }
   // A breath mark sits beside the stem, clear of whatever is above the head.
@@ -581,7 +612,12 @@ export const createNoteSvg = ({
     inkBottomY = Math.max(
       inkBottomY,
       headCenterPxY +
-        articulationStackDepth(articulation, stress, scale) * NOTE_SCALE
+        articulationStackDepth(
+          ownArticulation.articulation,
+          ownArticulation.stress,
+          scale
+        ) *
+          NOTE_SCALE
     );
   } else if (!stemless && !noStem) {
     inkBottomY = Math.max(inkBottomY, stemTipY * NOTE_SCALE);
@@ -659,7 +695,14 @@ export const createNoteSvg = ({
       toLocal(markPlacement?.aboveBottomY) ??
         Math.min(inkTopY, headCenterPxY - headReach) - SIGN_GAP_PX,
       toLocal(markPlacement?.belowTopY) ??
-        Math.max(inkBottomY, headCenterPxY + headReach) + SIGN_GAP_PX
+        Math.max(inkBottomY, headCenterPxY + headReach) + SIGN_GAP_PX,
+      {
+        split: articulationSplit,
+        scale,
+        unitPx: NOTE_SCALE,
+        fermataBottomY: toLocal(markPlacement?.fermataBottomY),
+      },
+      signExtras
     );
     inkTopY = Math.min(inkTopY, reach.topY ?? inkTopY);
     inkBottomY = Math.max(inkBottomY, reach.bottomY ?? inkBottomY);
@@ -674,7 +717,8 @@ export const createNoteSvg = ({
       techniqueLabels(
         tremoloLabel,
         glissandoLabel,
-        techniqueTextBelow ? null : techniqueText
+        techniqueTextBelow ? null : techniqueText,
+        harmonicSeries
       )
     );
     let belowBottomY = inkBottomY;
@@ -841,6 +885,52 @@ export const createNoteSvg = ({
         signRightEdgeX,
       });
     }
+  }
+
+  if (slides.length > 0 && qualifiedElementName === 'svg') {
+    const headY = headGeometry.cy * NOTE_SCALE;
+    const accidentalShown = !!accidental && !suppressesAccidental(notehead);
+    const columnLeftX = accidentalShown
+      ? cueLeftShiftPx(stemUp, scale) -
+        leftOverhang -
+        scale *
+          (accidentalReach(accidental, accidentalParenthesized) +
+            ACCIDENTAL_NOTE_GAP)
+      : (headGeometry.cx - headGeometry.halfWidth) * NOTE_SCALE;
+    const arpeggioReach = headless
+      ? 0
+      : computeArpeggioFootprintWidth(arpeggio ?? null, accidentalShown) +
+        (arpeggioHairpin && isArpeggioWaveVariant(arpeggio ?? null)
+          ? computeArpeggioHairpinFootprintWidth(
+              arpeggioHairpin,
+              arpeggioHairpinFrom ?? null,
+              arpeggioHairpinTo ?? null
+            )
+          : 0);
+    const tail = upTailInk({
+      duration,
+      stemUp,
+      noFlags,
+      noStem,
+      stemExtension,
+      tailRoomStemExtension,
+      scale,
+    });
+    // The note's own SVG is the one the page lays out.
+    setSlideRoom(
+      svg,
+      appendStandaloneSlides(
+        svg,
+        slides.map((slide) => ({ slide, y: headY })),
+        columnLeftX - arpeggioReach - slideLeftReachPx - SLIDE_INK_GAP_PX,
+        Math.max(
+          (headGeometry.cx + headGeometry.halfWidth) * NOTE_SCALE,
+          dotLayout?.rightEdgeX ?? -Infinity,
+          tail?.rightX ?? -Infinity
+        ) + SLIDE_INK_GAP_PX,
+        NOTE_SVG_WIDTH
+      )
+    );
   }
 
   if (trill && qualifiedElementName === 'svg' && staffY !== null) {

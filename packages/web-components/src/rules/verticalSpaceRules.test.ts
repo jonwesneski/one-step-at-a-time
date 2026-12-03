@@ -1,4 +1,8 @@
-import { computeBandOverflow, maxVerticalBand } from './verticalSpaceRules';
+import {
+  bottomClearOf,
+  computeBandOverflow,
+  maxVerticalBand,
+} from './verticalSpaceRules';
 
 describe('computeBandOverflow', () => {
   const rows = [
@@ -66,5 +70,37 @@ describe('maxVerticalBand', () => {
 
   it('is zero when there are no bands', () => {
     expect(maxVerticalBand([])).toEqual({ top: 0, bottom: 0 });
+  });
+});
+
+describe('bottomClearOf', () => {
+  const span = { left: 0, right: 10 };
+
+  it('rises past each overlapping rect by the gap', () => {
+    const placed = [
+      { left: 0, right: 10, top: 40, bottom: 50 },
+      { left: 0, right: 10, top: 25, bottom: 35 },
+    ];
+    expect(bottomClearOf(55, 8, span, placed, 5)).toBe(20);
+  });
+
+  it('ignores rects beside it', () => {
+    expect(
+      bottomClearOf(
+        55,
+        8,
+        span,
+        [{ left: 20, right: 30, top: 40, bottom: 60 }],
+        5
+      )
+    ).toBe(55);
+  });
+
+  it('settles where rounding leaves it a hair inside the gap', () => {
+    const top = -63.83931843416213;
+    const gap = 5;
+    expect(top - gap + gap).toBeGreaterThan(top);
+    const placed = [{ left: 0, right: 10, top, bottom: top + 10 }];
+    expect(bottomClearOf(top, 8, span, placed, gap)).toBe(top - gap);
   });
 });

@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
+import { removeSelectionFromStructure } from './deleteSelectionHelpers';
+import { staffOfEntry } from './entryLocationHelpers';
 import {
   buildMultiVoiceStaff,
   buildSingleVoiceStaff,
 } from './test-fixtures/voiceFixtures';
 import type { CompositionStructure, NoteEntry } from './types';
 import {
+  addRhythmLineToStaff,
   addVoiceToStaff,
   createDefaultVoice,
   removeVoiceFromStaff,
@@ -206,5 +209,46 @@ describe('removeVoiceFromStaff', () => {
     const s = structure();
     expect(removeVoiceFromStaff(s, 's1', 'missing')).toBe(s);
     expect(removeVoiceFromStaff(s, 'missing', 's1-v1')).toBe(s);
+  });
+});
+
+describe('rhythm line', () => {
+  const structure = (): CompositionStructure => ({
+    timeSig: '3/4',
+    measureOrder: ['m1'],
+    measuresById: { m1: { id: 'm1', staffIds: ['s1'] } },
+    stavesById: { s1: buildSingleVoiceStaff('s1', ['e1']) },
+    entriesById: { e1: note('e1') },
+    connectorsById: {},
+    connectorOrder: [],
+    octaveSpansById: {},
+    tremolosById: {},
+    arpeggiosById: {},
+    tupletsById: {},
+  });
+
+  it('adds a line of rests outside voiceOrder, kept when emptied and removed on request', () => {
+    const added = addRhythmLineToStaff(structure(), 's1', '3/4');
+    const staff = added.stavesById.s1;
+    const lineId = 'rhythmLineId' in staff ? staff.rhythmLineId! : '';
+    expect(staff.voiceOrder).toEqual(['s1-v1']);
+    const rests = staff.voicesById[lineId].entryIds;
+    expect(rests.map((id) => added.entriesById[id].type)).toEqual(['rest']);
+    expect(staffEntryIds(staff)).toEqual([...rests, 'e1']);
+    expect(staffOfEntry(added, rests[0])).toMatchObject({
+      voiceId: lineId,
+      voiceIndex: -1,
+    });
+
+    const emptied = removeSelectionFromStructure(added, {
+      measureIds: [],
+      staffIds: [],
+      entryIds: rests,
+    });
+    expect(emptied.stavesById.s1.voicesById[lineId].entryIds).toEqual([]);
+
+    const removed = removeVoiceFromStaff(emptied, 's1', lineId);
+    expect(removed.stavesById.s1).toMatchObject({ rhythmLineId: null });
+    expect(removed.stavesById.s1.voicesById).not.toHaveProperty(lineId);
   });
 });

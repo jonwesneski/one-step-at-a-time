@@ -9,6 +9,7 @@ import './guitarNote';
 import './measure';
 import './note';
 import './rest';
+import './rhythmLine';
 import './staff';
 import './staffGuitarTab';
 import './staffPercussion';
@@ -34,6 +35,7 @@ export {
   DRUM_NOTE_ATTRIBUTES,
   PERCUSSION_INSTRUMENT_MAP,
 } from './rules/percussionRules';
+export { rhythmLineDraws } from './rules/rhythmLineRules';
 export {
   durationToBase,
   durationToDotCount,
@@ -53,6 +55,7 @@ export type {
   TieValue,
 } from './types/elements';
 export * from './types/theory';
+export { parseHarmonicSeriesRoot } from './utils/parsers';
 
 /**
  * Allowed-value arrays for the enumerated attributes, re-exported so app code can
@@ -95,6 +98,11 @@ export {
   PITCH_NOTES,
   QUARTER_TONES,
   REST_STAFF_SIDES,
+  ROMAN_NUMERALS,
+  SIGN_DIRECTIONS,
+  SIGN_LINES,
+  SLIDE_DIRECTIONS,
+  SLIDE_STYLES,
   SLUR_STYLES,
   STAFF_GROUPS,
   STEM_DIRECTIONS,

@@ -48,7 +48,7 @@ export function StaffSettingsInput({ staffId }: StaffSettingsInputProps) {
         <span className={labelClass}>Label (every row)</span>
         <TextInput
           type="text"
-          placeholder="e.g. Piano, r.h."
+          placeholder="e.g. Piano, or Horn|(in F): | starts a new line"
           value={labelDraft}
           onChange={(e) => setLabelDraft(e.target.value)}
           onBlur={commitLabel}

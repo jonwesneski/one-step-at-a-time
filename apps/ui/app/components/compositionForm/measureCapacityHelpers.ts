@@ -14,7 +14,7 @@ import type {
   MusicEntry,
   NormalizedStaff,
 } from './types';
-import { isPitchedEntry } from './types';
+import { isPitchedEntry, staffStreamIds } from './types';
 
 // How much of a measure one whole note fills is 1.0; a 4/4 measure holds 1.0,
 // a 3/4 measure 0.75, a 6/8 measure 0.75, etc. Mirrors the library's
@@ -120,7 +120,7 @@ export function staffOfEntryId(
   entryId: string
 ): StaffVoiceContext | null {
   for (const staff of Object.values(structure.stavesById)) {
-    for (const voiceId of staff.voiceOrder) {
+    for (const voiceId of staffStreamIds(staff)) {
       if (staff.voicesById[voiceId].entryIds.includes(entryId)) {
         return { staff, voiceId };
       }

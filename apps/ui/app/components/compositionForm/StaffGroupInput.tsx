@@ -15,6 +15,8 @@ type GroupChoice = 'none' | StaffGroupType;
 const STAFF_TYPE_LABEL: Record<StaffType, string> = {
   treble: 'Treble',
   bass: 'Bass',
+  alto: 'Alto',
+  tenor: 'Tenor',
   vocal: 'Vocal',
   percussion: 'Percussion',
   'guitar-tab': 'Guitar tab',

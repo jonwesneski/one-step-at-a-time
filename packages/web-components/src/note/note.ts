@@ -27,11 +27,20 @@ import {
   applyGraceHeadOverhangs,
   applyResolvedGraceAccidentals,
   buildGraceNoteDescriptors,
+  computeGraceFootprintWidth,
   flattenUnpitchedGraces,
   rebaseGraceSteps,
   type GraceNoteDescriptor,
 } from '../rules/graceRules';
-import { resolveNoteMarks, type NoteMarks } from '../rules/markStackRules';
+import {
+  HARMONIC_SERIES_ATTRIBUTES,
+  harmonicSeriesValueWarning,
+} from '../rules/harmonicSeriesRules';
+import {
+  markPlacementEquals,
+  resolveNoteMarks,
+  type NoteMarks,
+} from '../rules/markStackRules';
 import {
   forcedStemUp,
   graceNoteheadWarning,
@@ -44,7 +53,21 @@ import {
   unpitchedWarnings,
 } from '../rules/noteheadRules';
 import { parsePhonemes, phonemesWarning } from '../rules/phonemeRules';
-import { parseSigns, signWarning } from '../rules/signRules';
+import { rhythmLineDraws } from '../rules/rhythmLineRules';
+import {
+  drawsSignTrill,
+  parseSigns,
+  SIGN_LAYOUT_ATTRIBUTES,
+  signTrillWarnings,
+  signValueWarning,
+  signWarning,
+} from '../rules/signRules';
+import {
+  resolveSlides,
+  SLIDE_ATTRIBUTES,
+  slideValueWarning,
+  type Slide,
+} from '../rules/slideRules';
 import { textAttributeWarning } from '../rules/techniqueTextRules';
 import {
   articulationRepeatCount,
@@ -85,6 +108,7 @@ import type {
   GraceType,
   HairpinKind,
   HairpinRole,
+  HarmonicSeriesRoot,
   Note,
   NoteheadType,
   NoteLetter,
@@ -95,6 +119,10 @@ import type {
   OctaveDisplayMode,
   OctaveShiftAmount,
   QuarterTone,
+  SignDirection,
+  SignLine,
+  SlideDirection,
+  SlideStyle,
   SlurStyle,
   StemDirection,
   StemMark,
@@ -180,7 +208,12 @@ import {
   parseAccidentalReminder,
   parseDuration,
   parseFingeringDirection,
+  parseHarmonicSeriesRoot,
   parseNoteSize,
+  parseSignDirection,
+  parseSignLine,
+  parseSlideDirection,
+  parseSlideStyle,
   parseStemMark,
   parseTextPlacement,
   parseTextStyle,
@@ -215,8 +248,8 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {'start' | 'end'} glissando - Marks this note as the start or end of a glissando or pitch bend: a line between two pitches, beside their noteheads.
  * @attr {'white-key' | 'black-key' | 'gliss'} glissando-hint - Text above the line of a `glissando="start"`: which keys it slides across ("white-note gliss." / "black-note gliss."), or plain "gliss.".
  * @attr {'straight' | 'dip' | 'wave'} glissando-shape - Contour of the line a `glissando="start"` draws: `dip` sinks a little and returns, `wave` oscillates. Defaults to `straight`.
- * @attr {string} glissando-label - Text above the stave over this note: `gliss` ("gliss.", for a passage with no line), `quasi-gliss` ("quasi gliss."), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, or any other text drawn as written, `|` starting a new line. It shifts left rather than run past the bar.
- * @attr {string} technique-text - Technique text over the note (`sing`, `hum`, `key slaps`, any instruction), `|` starting a new line. It starts at the head (the first grace note's, with grace notes) and may run on over later bars of its row, up to the next technique text of the staff; past the row's end it shifts left, then wraps. In text of several lines an opening quote or bracket hangs left of the margin.
+ * @attr {string} glissando-label - Text above the stave over this note: `gliss` ("gliss.", for a passage with no line), `quasi-gliss` ("quasi gliss."), `chrom` / `chromatic` (above the first grace note when there are grace notes), `lip`, `bend`, `half-valve` ("half-valve gliss."), `harm` / `harmonic` / `overtone` ("harm. gliss." etc., in italics), or any other text drawn as written, `|` starting a new line and `_…_` in italics. It shifts left rather than run past the bar.
+ * @attr {string} technique-text - Technique text over the note (`sing`, `hum`, `key slaps`, any instruction), `|` starting a new line and `_…_` switching style (italic in upright text, upright in italic text; `\_` is a literal underscore). It starts at the head (the first grace note's, with grace notes) and may run on over later bars of its row, up to the next technique text of the staff; past the row's end it shifts left, then wraps. In text of several lines an opening quote or bracket hangs left of the margin.
  * @attr {TextPlacement} technique-text-placement - `below` draws the technique text under the stave, beneath what is drawn there but above the dynamics (and a vocal staff's lyrics). Defaults to `above`.
  * @attr {TextStyle} technique-text-style - `italic` sets the technique text in italics. Defaults to `normal` (upright).
  * @attr {string} dynamic-text - Italic text straight after the dynamic, on its baseline (", ma distinto"). It moves with the marking and runs on over later bars of its row. Needs `dynamic`.
@@ -233,7 +266,17 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {boolean} dynamic-reminder - Draws `dynamic` in brackets, "(f)", as a reminder, e.g. at the start of a repeated section. Needs `dynamic`.
  * @attr {AccidentalReminder} accidental-reminder - Shows the accidental already in force as a reminder, e.g. at the start of a repeated section: bare or `bracketed` in parentheses, "(♮)", `plain` without. An accidental that is required anyway draws plainly.
  * @attr {UnpitchedPlacement} unpitched - Marks an unpitched sound (breath, key or valve noise): no accidental or ledger line, and no effect on later accidentals. `top` draws it in the space above the stave, `bottom` below it, and bare or `written` at its `note`/`octave` (which `top` and `bottom` don't need). Ignored on a triangle notehead. Its grace notes stand at the same place.
- * @attr {string} sign - Comma-separated signs above the note, stacked upward in that order: `circle` ○ (a harmonic, two for a double harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑ (between them), `plus` + (a key slap or clapped key; horn stopped), `cross` × (a key slap). Always above, outside an articulation there (`articulation="tenuto" sign="plus"` draws ±), clear of the stave; the signs of neighbouring notes line up level. Unknown entries are dropped with a warning; on a chord's own note it is ignored (set it on the chord). The property is a `NoteSign[]`.
+ * @attr {string} sign - Comma-separated signs above the note, stacked upward in that order: `circle` ○ (a harmonic, two for a double harmonic; horn open; a bright timbre), `filled` ● (a dark timbre), `half` ◑ (between them), `plus` + (a key slap or clapped key; horn stopped), `cross` × (a key slap), `circle-plus` ⊕ (horn half-stopped). Always above, outside an articulation there (`articulation="tenuto" sign="plus"` draws ±), clear of the stave; the signs of neighbouring notes line up level. Unknown entries are dropped with a warning; on a chord's own note it is ignored (set it on the chord). The property is a `NoteSign[]`.
+ * @attr {HarmonicSeriesRoot} harmonic-series - The root of the harmonic series a passage is played on, above the stave from the note's leftmost ink: a pitch letter (`Eb`, `F`, a horn's fundamental, its accidental drawn small) or a slide position `I`–`VII`. Closed by `harmonic-series-stop`, a dashed line runs from it to a hook after the stop, over barlines and system breaks too (the label is restated in brackets on a new system); with no stop it is a label alone, ending at the next one.
+ * @attr {boolean} harmonic-series-stop - Ends the open `harmonic-series` passage on this note (inclusive), drawing its dashed line. One with nothing open warns.
+ * @attr {SlideDirection} slide-in - A jazz slide into the note: `up` from below (a scoop or rip), `down` from above (a plop), ending just before the note's leftmost ink. On a chord's note it leads into that tone alone. Dropped, with a warning, on a note tied into or ending a glissando.
+ * @attr {SlideDirection} slide-out - A jazz slide out of the note: `down` (a fall or fall off) or `up` (a doit), leaving just after the head, dots and flag. It shortens to fit before the next entry, down to 60% of its length, past which it is dropped with a warning; also dropped beside a bend or glissando, or where a tie runs on.
+ * @attr {SlideStyle} slide-in-style - `curved` (default) or `wavy`, a sawtooth along a longer diagonal (a rip).
+ * @attr {SlideStyle} slide-out-style - `curved` (default) or `wavy`, a sawtooth along a longer diagonal (a long fall off).
+ * @attr {SignLine} sign-line - `start` (on a note with signs) holds its top sign over a passage with a line after it; `end` on a later note of the voice closes the line with a hook, over barlines and system breaks too (the sign is drawn again on a new system). A line with no end stops on the last note, with a warning.
+ * @attr {boolean} sign-arrow - An arrow from this note's signs (or from over its head, with none) to the next note's signs in the voice, past rests: a gradual change of hand position. A next note without signs draws no arrow, with a warning.
+ * @attr {SignDirection} sign-direction - `vertical` (default) stacks the signs upward; `horizontal` sets them side by side in list order (`circle,plus` draws ○+, a sudden change), and the note keeps room for the row's width.
+ * @attr {boolean} sign-trill - A wavy line after the signs to the end of the note's tie chain: a trill between the hand positions they show. Needs a sign; with `trill` only the trill is drawn.
  * @attr {string} fingering - A fingering diagram at the note: keys `o` (open ○), `x` (closed ●) and `h` (half open ◑), comma-separated, `|` starting a new group (e.g. left hand | right hand): `fingering="x,x,o|x,h,o"`. Drawn above the note, over its signs, or below the stave with `fingering-placement="below"`; a short rule separates the groups. Unknown keys and empty groups are dropped with a warning.
  * @attr {FingeringDirection} fingering-direction - `vertical` (default) stacks the keys top to bottom; `horizontal` runs them left to right (the flute), and the note keeps room for the diagram's width.
  * @attr {TextPlacement} fingering-placement - `above` (default) or `below` the note.
@@ -282,7 +325,7 @@ import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
  * @attr {string} grace-notehead - Comma-separated `NoteheadType` per grace note, aligned by index with `grace`; empty slots are `normal`. Triangles and `none` are not supported on grace notes. The property also accepts a `(NoteheadType | null)[]`.
  * @attr {TremoloValue} tremolo - Single-note tremolo: `1`–`4` strokes through the stem (each stroke halves the repeated value, on top of the note's own tails or beams), or `unmeasured` for the standard unmeasured indication (three beams' worth, counting the note's own). A semibreve takes them above or below its head. The stem lengthens to carry them. Ignored on a `<music-tremolo>` member.
  * @attr {number} tremolo-tuplet - Tuplet numeral for a measured tremolo, drawn beyond the stem's end: the number of notes the note stands for (`3`, `5`, `6`, …). Needs a `tremolo` stroke count.
- * @attr {TremoloLabel} tremolo-label - Technique label above the stave: `trem` ("trem.") marks the start of an unmeasured tremolo passage, `non-trem` ("non trem.") the first measured or plain note after one; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` ("ord.") or another label, which goes on the ordinary note a flutter-tongued tie runs into.
+ * @attr {TremoloLabel} tremolo-label - Technique label above the stave: `trem` ("trem.") marks the start of an unmeasured tremolo passage, `non-trem` ("non trem.") the first measured or plain note after one; `valve-trem` ("valve trem.") a tremolo between fingerings of one pitch; `flz` / `flt` / `frull` mark a flutter-tongued single-note tremolo and run on over later tremolos until `ord` / `nat` / `norm` ("ord.") or another label, which goes on the ordinary note a flutter-tongued tie runs into.
  * @attr {BreathMark} breath-mark - A breath after this note: `tick` (✓, a break in the sound) or `comma` (a short pause or lift). Drawn above the stave in the gap before the next entry; standalone, just after the note.
  * @attr {boolean} articulation-repeat - Draws the articulation's length mark (staccato, staccatissimo, tenuto, portato, tenuto-staccatissimo) once per repetition of a measured tremolo, in a row centred on the head; a row of more than 32 draws the mark once. Accents, fermatas and stress marks stay single.
  * @attr {TieStyle} tie-style - `dotted` draws the tie this note starts as a dotted line, as some editions do for unmeasured tremolos; the tied-in note then repeats its accidental across a barline. Defaults to `solid`.
@@ -366,6 +409,9 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       'unpitched',
       'stem-mark',
       'sign',
+      ...SIGN_LAYOUT_ATTRIBUTES,
+      ...HARMONIC_SERIES_ATTRIBUTES,
+      ...SLIDE_ATTRIBUTES,
       'fingering',
       'fingering-direction',
       'fingering-placement',
@@ -404,6 +450,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
   #showAccidental: AccidentalType | null | undefined = undefined;
   #accidentalParenthesized = false;
   #staffY: number | null = null;
+  #pitchless = false;
   #resolvedGraceAccidentals: (AccidentalType | null)[] | null = null;
   #resolvedTrillFinishAccidentals: (AccidentalType | null)[] | null = null;
   #resolvedTrillPitch: ResolvedTrillPitch | null = null;
@@ -417,12 +464,20 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
 
   // Every read of this element's own attributes goes through these, so a
   // subclass can withhold attributes it doesn't support.
+  // A rhythm line's note reads only what the line draws.
   protected readAttribute(name: string): string | null {
-    return this.getAttribute(name);
+    return this.#ignores(name) ? null : this.getAttribute(name);
   }
 
   protected readsAttribute(name: string): boolean {
-    return this.hasAttribute(name);
+    return !this.#ignores(name) && this.hasAttribute(name);
+  }
+
+  #ignores(name: string): boolean {
+    return (
+      this.#pitchless &&
+      !rhythmLineDraws(name, (other) => this.getAttribute(other))
+    );
   }
 
   get duration(): DurationType {
@@ -521,11 +576,7 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     const current = this.#markPlacement;
     if (
       v === current ||
-      (v !== null &&
-        current !== null &&
-        v.aboveBottomY === current.aboveBottomY &&
-        v.articulationLiftPx === current.articulationLiftPx &&
-        v.belowTopY === current.belowTopY)
+      (v !== null && current !== null && markPlacementEquals(v, current))
     ) {
       return;
     }
@@ -649,6 +700,20 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
   set staffY(value: number | null) {
     this.#staffY = value;
     this.#scheduleRender();
+  }
+
+  /**
+   * Set by a staff for its rhythm line's note: it has no pitch, so no
+   * accidental or ledger line, and the staff draws its signs under the line.
+   */
+  get pitchless(): boolean {
+    return this.#pitchless;
+  }
+  set pitchless(value: boolean) {
+    if (value !== this.#pitchless) {
+      this.#pitchless = value;
+      this.#scheduleRender();
+    }
   }
 
   get nominalStaffY(): number | null {
@@ -888,6 +953,140 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     }
   }
 
+  get signLine(): SignLine | null {
+    return parseSignLine(this.readAttribute('sign-line'));
+  }
+  set signLine(value: SignLine | null) {
+    if (value === null) {
+      this.removeAttribute('sign-line');
+    } else {
+      this.setAttribute('sign-line', value);
+    }
+  }
+
+  get signArrow(): boolean {
+    return this.readsAttribute('sign-arrow');
+  }
+  set signArrow(value: boolean) {
+    this.toggleAttribute('sign-arrow', value);
+  }
+
+  get signDirection(): SignDirection {
+    return (
+      parseSignDirection(this.readAttribute('sign-direction')) ?? 'vertical'
+    );
+  }
+  set signDirection(value: SignDirection | null) {
+    if (value === null) {
+      this.removeAttribute('sign-direction');
+    } else {
+      this.setAttribute('sign-direction', value);
+    }
+  }
+
+  get signTrill(): boolean {
+    return this.readsAttribute('sign-trill');
+  }
+  set signTrill(value: boolean) {
+    this.toggleAttribute('sign-trill', value);
+  }
+
+  // A sign trill drawn: one with signs and no trill.
+  get drawnSignTrill(): boolean {
+    return drawsSignTrill({
+      signTrill: this.signTrill,
+      signed: (this.sign?.length ?? 0) > 0,
+      trill: this.trill,
+    });
+  }
+
+  get harmonicSeries(): HarmonicSeriesRoot | null {
+    return parseHarmonicSeriesRoot(this.readAttribute('harmonic-series'));
+  }
+  set harmonicSeries(value: HarmonicSeriesRoot | null) {
+    if (value === null) {
+      this.removeAttribute('harmonic-series');
+    } else {
+      this.setAttribute('harmonic-series', value);
+    }
+  }
+
+  get slideIn(): SlideDirection | null {
+    return parseSlideDirection(this.readAttribute('slide-in'));
+  }
+  set slideIn(value: SlideDirection | null) {
+    if (value === null) {
+      this.removeAttribute('slide-in');
+    } else {
+      this.setAttribute('slide-in', value);
+    }
+  }
+
+  get slideOut(): SlideDirection | null {
+    return parseSlideDirection(this.readAttribute('slide-out'));
+  }
+  set slideOut(value: SlideDirection | null) {
+    if (value === null) {
+      this.removeAttribute('slide-out');
+    } else {
+      this.setAttribute('slide-out', value);
+    }
+  }
+
+  get slideInStyle(): SlideStyle {
+    return parseSlideStyle(this.readAttribute('slide-in-style')) ?? 'curved';
+  }
+  set slideInStyle(value: SlideStyle | null) {
+    if (value === null) {
+      this.removeAttribute('slide-in-style');
+    } else {
+      this.setAttribute('slide-in-style', value);
+    }
+  }
+
+  get slideOutStyle(): SlideStyle {
+    return parseSlideStyle(this.readAttribute('slide-out-style')) ?? 'curved';
+  }
+  set slideOutStyle(value: SlideStyle | null) {
+    if (value === null) {
+      this.removeAttribute('slide-out-style');
+    } else {
+      this.setAttribute('slide-out-style', value);
+    }
+  }
+
+  // Its slides, and why any it asks for isn't drawn (see slideDrops).
+  get #resolvedSlides(): ReturnType<typeof resolveSlides> {
+    if (!this.hasAttribute('slide-in') && !this.hasAttribute('slide-out')) {
+      return { slides: [], warnings: [] };
+    }
+    const inTremolo = (element: Element | null) =>
+      element?.parentElement?.nodeName === MUSIC_TREMOLO_NODE;
+    return resolveSlides({
+      slideIn: this.slideIn,
+      slideOut: this.slideOut,
+      slideInStyle: this.slideInStyle,
+      slideOutStyle: this.slideOutStyle,
+      bend:
+        this.bend !== null || this.bendTo !== null || this.bendContour !== null,
+      glissando: this.glissando,
+      tie: this.tie,
+      inTremolo: inTremolo(this) || inTremolo(this.parentElement),
+      headless: this.notehead === 'none',
+    });
+  }
+
+  get drawnSlides(): Slide[] {
+    return this.#resolvedSlides.slides;
+  }
+
+  get harmonicSeriesStop(): boolean {
+    return this.readsAttribute('harmonic-series-stop');
+  }
+  set harmonicSeriesStop(value: boolean) {
+    this.toggleAttribute('harmonic-series-stop', value);
+  }
+
   get fingering(): string | null {
     return this.readAttribute('fingering');
   }
@@ -939,8 +1138,12 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
 
   // Signs and fingering, stacked outside the ink; null with none.
   get marks(): NoteMarks | null {
+    if (this.#pitchless) {
+      return null;
+    }
     return resolveNoteMarks({
       sign: this.sign,
+      signDirection: this.signDirection,
       fingering: this.fingering,
       fingeringDirection: this.fingeringDirection,
       fingeringPlacement: this.fingeringPlacement,
@@ -1852,6 +2055,18 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
         console.warn(`[music-note] ${warning}`);
       }
     }
+    const slideProblem = slideValueWarning(name, newValue);
+    if (slideProblem !== null) {
+      console.warn(`[music-note] ${slideProblem}`);
+    }
+    const seriesProblem = harmonicSeriesValueWarning(name, newValue);
+    if (seriesProblem !== null) {
+      console.warn(`[music-note] ${seriesProblem}`);
+    }
+    const signProblem = signValueWarning(name, newValue);
+    if (signProblem !== null) {
+      console.warn(`[music-note] ${signProblem}`);
+    }
     const fingeringProblem =
       name === 'fingering'
         ? fingeringWarning(newValue)
@@ -2070,6 +2285,16 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       name === 'unpitched' ||
       name === 'stem-mark' ||
       name === 'sign' ||
+      name === 'sign-line' ||
+      name === 'sign-arrow' ||
+      name === 'sign-direction' ||
+      name === 'sign-trill' ||
+      name === 'harmonic-series' ||
+      name === 'harmonic-series-stop' ||
+      name === 'slide-in' ||
+      name === 'slide-out' ||
+      name === 'slide-in-style' ||
+      name === 'slide-out-style' ||
       name === 'fingering' ||
       name === 'fingering-direction' ||
       name === 'fingering-placement' ||
@@ -2188,10 +2413,19 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
             )}" isn't ${STEM_MARKS.join(' or ')}; drawing no mark`,
           ]
         : []),
-      ...(this.readAttribute('sign') !== null &&
-      isChordNodeName(this.parentElement?.nodeName ?? '')
-        ? ["sign on a chord's note is ignored; set it on the chord"]
-        : []),
+      ...(isChordNodeName(this.parentElement?.nodeName ?? '')
+        ? ['sign', ...SIGN_LAYOUT_ATTRIBUTES, ...HARMONIC_SERIES_ATTRIBUTES]
+            .filter((name) => this.readAttribute(name) !== null)
+            .map(
+              (name) =>
+                `${name} on a chord's note is ignored; set it on the chord`
+            )
+        : signTrillWarnings({
+            signTrill: this.signTrill,
+            signed: (this.sign?.length ?? 0) > 0,
+            trill: this.trill,
+          })),
+      ...this.#resolvedSlides.warnings,
       ...unpitchedWarnings({
         value: this.readAttribute('unpitched'),
         placement: parseUnpitched(this.readAttribute('unpitched')),
@@ -2409,6 +2643,8 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       accidentalParenthesized = this.#accidentalParenthesized;
     }
 
+    // A staff draws these itself, as it does for a rhythm line's notes.
+    const drawnByStaff = this.#pitchless || this.closest(STAFF_TAGS) !== null;
     const [noteSvg, yHeadOffset] = createNoteSvg({
       duration: this.duration,
       stemUp,
@@ -2449,16 +2685,31 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
       stemMark: this.stemMark,
       marks: this.marks,
       markPlacement: this.#markPlacement,
+      signExtras: drawnByStaff
+        ? null
+        : {
+            line: this.signLine === 'start',
+            arrow: this.signArrow,
+            trill: this.drawnSignTrill,
+          },
       tremoloTuplet: drawnTremoloTuplet(this.tremolo, this.tremoloTuplet),
       articulationRepeatCount: this.#repeatCount(),
-      tremoloLabel: this.closest(STAFF_TAGS) ? null : this.tremoloLabel,
-      glissandoLabel: this.closest(STAFF_TAGS) ? null : this.glissandoLabel,
-      techniqueText: this.closest(STAFF_TAGS)
+      tremoloLabel: drawnByStaff ? null : this.tremoloLabel,
+      glissandoLabel: drawnByStaff ? null : this.glissandoLabel,
+      harmonicSeries: drawnByStaff ? null : this.harmonicSeries,
+      slides: drawnByStaff ? [] : this.drawnSlides,
+      slideLeftReachPx: computeGraceFootprintWidth(
+        this.grace,
+        this.resolvedGraceAccidentals,
+        this.graceHeadLeftOverhangsPx,
+        this.#scale()
+      ),
+      techniqueText: drawnByStaff
         ? null
         : techniqueTextLabel(this.techniqueText, this.techniqueTextStyle),
       techniqueTextBelow: this.techniqueTextPlacement === 'below',
-      phonemes: this.closest(STAFF_TAGS) ? null : parsePhonemes(this.phonemes),
-      breathMark: this.closest(STAFF_TAGS) ? null : this.breathMark,
+      phonemes: drawnByStaff ? null : parsePhonemes(this.phonemes),
+      breathMark: drawnByStaff ? null : this.breathMark,
       bend: this.#standaloneBend(),
       scale: this.#scale(),
     });
@@ -2466,7 +2717,8 @@ export class NoteElement extends MaybeHTMLElement implements INoteElement {
     if (
       this.#staffY !== null &&
       !suppressesLedgerLines(notehead) &&
-      !unpitched
+      !unpitched &&
+      !this.#pitchless
     ) {
       const { cx, halfWidth } = noteHeadGeometry(
         stemUp,

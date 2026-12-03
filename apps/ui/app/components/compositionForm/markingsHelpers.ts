@@ -10,10 +10,13 @@ import type {
   DynamicMarking,
   FingeringDirection,
   HairpinKind,
+  HarmonicSeriesRoot,
   Note,
   NoteheadType,
   NoteSize,
   QuarterTone,
+  SignDirection,
+  SignLine,
   StemMark,
   SwellShape,
   TextPlacement,
@@ -37,10 +40,12 @@ import type {
   ChordNote,
   CompositionStructure,
   NoteEntry,
+  SlideMarks,
   ToneMarks,
 } from './types';
 import {
   serializeSigns,
+  serializeSlides,
   serializeTechniqueText,
   serializeToneMarks,
   type ToneAttributes,
@@ -130,6 +135,53 @@ export function isTremoloOnlyLabel(label: TremoloLabel): boolean {
   );
 }
 
+// Where a note stands in ties and glissandos, as the slides need it.
+export type SlideContext = {
+  startsGlissando?: boolean;
+  endsGlissando?: boolean;
+  tiedInto?: boolean;
+  tiesOn?: boolean;
+};
+
+const hasBend = (marks: ToneMarks): boolean =>
+  Boolean(marks.bend || marks.bendTo || marks.bendContour);
+
+// The slides the library drops (rules/slideRules.ts#slideDrops): none on a
+// tremolo member or a headless note; none into a note tied into or ending a
+// glissando; none out of a note whose tie runs on, or beside a bend or a
+// glissando start. A style goes with its slide.
+function slidePatch(
+  marks: SlideMarks,
+  {
+    blocked,
+    context,
+    bends,
+  }: {
+    blocked: boolean;
+    context: SlideContext;
+    bends: boolean;
+  }
+): SlideMarks {
+  const patch: SlideMarks = {};
+  if (
+    (marks.slideIn || marks.slideInStyle) &&
+    (blocked || context.tiedInto || context.endsGlissando || !marks.slideIn)
+  ) {
+    Object.assign(patch, { slideIn: null, slideInStyle: null });
+  }
+  if (
+    (marks.slideOut || marks.slideOutStyle) &&
+    (blocked ||
+      context.tiesOn ||
+      context.startsGlissando ||
+      bends ||
+      !marks.slideOut)
+  ) {
+    Object.assign(patch, { slideOut: null, slideOutStyle: null });
+  }
+  return patch;
+}
+
 // The pitch marks the library would ignore, cleared from a note or a chord's
 // tone; null when it keeps them all.
 function sanitizedToneMarks<T extends ToneMarks>(
@@ -137,7 +189,16 @@ function sanitizedToneMarks<T extends ToneMarks>(
   {
     notehead,
     canBend,
-  }: { notehead: NoteheadType | null | undefined; canBend: boolean }
+    inTremolo,
+    context,
+    chordBends = false,
+  }: {
+    notehead: NoteheadType | null | undefined;
+    canBend: boolean;
+    inTremolo: boolean;
+    context: SlideContext;
+    chordBends?: boolean;
+  }
 ): T | null {
   const patch: ToneMarks = {};
   if (!canBend || isTriangle(notehead)) {
@@ -161,6 +222,14 @@ function sanitizedToneMarks<T extends ToneMarks>(
   if (tone.bendToQuarterTone && !bendTo) {
     patch.bendToQuarterTone = null;
   }
+  Object.assign(
+    patch,
+    slidePatch(tone, {
+      blocked: inTremolo || notehead === 'none',
+      context,
+      bends: chordBends || hasBend({ ...tone, ...patch }),
+    })
+  );
   return Object.keys(patch).length > 0 ? { ...tone, ...patch } : null;
 }
 
@@ -169,8 +238,9 @@ function sanitizedToneMarks<T extends ToneMarks>(
 // object when nothing changes.
 export function sanitizeMarkings<T extends MarkedEntry>(
   entry: T,
-  { startsGlissando = false }: { startsGlissando?: boolean } = {}
+  context: SlideContext = {}
 ): T {
+  const { startsGlissando = false } = context;
   const next: T = { ...entry };
   let changed = false;
   const clear = <K extends keyof T>(key: K, value: T[K]) => {
@@ -243,23 +313,47 @@ export function sanitizeMarkings<T extends MarkedEntry>(
   ) {
     clear('tremoloLabel', null);
   }
+  const signed = (next.signs?.length ?? 0) > 0;
+  if (next.signTrill && (!signed || next.trill)) {
+    clear('signTrill', false);
+  }
+  if (next.signDirection && !signed) {
+    clear('signDirection', null);
+  }
+  if (next.signLine === 'start' && !signed) {
+    clear('signLine', null);
+  }
   const canBend = !startsGlissando && !next.tremoloId;
+  const inTremolo = Boolean(next.tremoloId);
   if (next.type === 'note') {
     const note = sanitizedToneMarks(next as NoteEntry, {
       notehead: next.notehead,
       canBend,
+      inTremolo,
+      context,
     });
     if (note) {
-      return sanitizeMarkings(note as T, { startsGlissando });
+      return sanitizeMarkings(note as T, context);
     }
   } else {
     if (next.bend && !canBend) {
       clear('bend', null);
     }
+    const chordSlides = slidePatch(next, {
+      blocked: inTremolo || next.notehead === 'none',
+      context,
+      bends: Boolean(next.bend),
+    });
+    for (const [key, value] of Object.entries(chordSlides)) {
+      clear(key as keyof T, value as T[keyof T]);
+    }
     const tones = next.notes.map((tone: ChordNote) =>
       sanitizedToneMarks(tone, {
         notehead: tone.notehead ?? next.notehead,
         canBend,
+        inTremolo,
+        context,
+        chordBends: Boolean(next.bend),
       })
     );
     if (tones.some(Boolean)) {
@@ -286,6 +380,12 @@ export type MarkingAttributes = ToneAttributes & {
   size?: NoteSize;
   phonemes?: string;
   sign?: string;
+  'sign-line'?: SignLine;
+  'sign-arrow'?: boolean;
+  'sign-direction'?: SignDirection;
+  'sign-trill'?: boolean;
+  'harmonic-series'?: HarmonicSeriesRoot;
+  'harmonic-series-stop'?: boolean;
   fingering?: string;
   'fingering-direction'?: FingeringDirection;
   'fingering-placement'?: TextPlacement;
@@ -323,7 +423,7 @@ export function serializeMarkings(entry: MarkedEntry): MarkingAttributes {
   return {
     ...(entry.type === 'note'
       ? serializeToneMarks(entry)
-      : { bend: entry.bend ?? undefined }),
+      : { bend: entry.bend ?? undefined, ...serializeSlides(entry) }),
     'breath-mark': entry.breathMark ?? undefined,
     swell: entry.swell ?? undefined,
     'dynamic-end': entry.dynamicEnd ?? undefined,
@@ -334,6 +434,12 @@ export function serializeMarkings(entry: MarkedEntry): MarkingAttributes {
     size: entry.size ?? undefined,
     phonemes: entry.phonemes || undefined,
     sign: serializeSigns(entry.signs),
+    'sign-line': entry.signLine ?? undefined,
+    'sign-arrow': entry.signArrow || undefined,
+    'sign-direction': entry.signDirection ?? undefined,
+    'sign-trill': entry.signTrill || undefined,
+    'harmonic-series': entry.harmonicSeries ?? undefined,
+    'harmonic-series-stop': entry.harmonicSeriesStop || undefined,
     fingering: entry.fingering || undefined,
     'fingering-direction': entry.fingering
       ? entry.fingeringDirection ?? undefined
@@ -392,11 +498,19 @@ export function sanitizeEntryMarkings(
   structure: CompositionStructure
 ): CompositionStructure {
   let entriesById: CompositionStructure['entriesById'] | null = null;
-  const glissandoStarts = new Set(
-    Object.values(structure.connectorsById)
-      .filter((connector) => connector.kind === 'glissando')
-      .map((connector) => connector.startEntryId)
-  );
+  const connectors = Object.values(structure.connectorsById);
+  const endpoints = (kind: 'glissando' | 'tie', end: 'start' | 'end') =>
+    new Set(
+      connectors
+        .filter((connector) => connector.kind === kind)
+        .map((connector) =>
+          end === 'start' ? connector.startEntryId : connector.endEntryId
+        )
+    );
+  const glissandoStarts = endpoints('glissando', 'start');
+  const glissandoEnds = endpoints('glissando', 'end');
+  const tieStarts = endpoints('tie', 'start');
+  const tieEnds = endpoints('tie', 'end');
   for (const entry of Object.values(structure.entriesById)) {
     if (entry.type === 'rest') {
       // Only a flagged value, outside a cross-staff beam, can be beamed over.
@@ -414,6 +528,9 @@ export function sanitizeEntryMarkings(
     }
     const sanitized = sanitizeMarkings(entry, {
       startsGlissando: glissandoStarts.has(entry.id),
+      endsGlissando: glissandoEnds.has(entry.id),
+      tiesOn: tieStarts.has(entry.id),
+      tiedInto: tieEnds.has(entry.id),
     });
     if (sanitized !== entry) {
       entriesById ??= { ...structure.entriesById };

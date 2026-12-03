@@ -19,6 +19,7 @@ import type {
   GraceType,
   GuitarFret,
   HairpinKind,
+  HarmonicSeriesRoot,
   MeasureEndBarline,
   MeasureNumberDisplay,
   Mode,
@@ -33,6 +34,10 @@ import type {
   PercussionInstrument,
   QuarterTone,
   RestStaffSide,
+  SignDirection,
+  SignLine,
+  SlideDirection,
+  SlideStyle,
   StaffGroupType,
   StemDirection,
   StemMark,
@@ -58,6 +63,7 @@ import type {
 } from '@one-step-at-a-time/web-components';
 import {
   BARLINE_TYPES,
+  CLEFS,
   DURATIONS,
   ENDING_NUMBERINGS,
   MEASURE_END_BARLINES,
@@ -90,7 +96,7 @@ export const OCTAVE_SHIFT_AMOUNT_OPTIONS = OCTAVE_SHIFT_AMOUNTS;
 export const OCTAVE_DISPLAY_MODE_OPTIONS = OCTAVE_DISPLAY_MODES;
 export const OCTAVE_CONTINUATION_MODE_OPTIONS = OCTAVE_CONTINUATION_MODES;
 
-export type ClassicalStaffType = 'treble' | 'bass';
+export type ClassicalStaffType = ClefType;
 
 // What the library reads from one note, so from a chord's slotted tone too,
 // never from the chord itself.
@@ -102,6 +108,15 @@ export type ToneMarks = {
   // Comma-separated pitches with octaves, e.g. `G5,B4`.
   bendContour?: string | null;
   unpitched?: UnpitchedPlacement | null;
+} & SlideMarks;
+
+// A jazz slide into or out of a note, or a chord's own (into its outer head).
+// A style is only stored beside its slide, and only when wavy.
+export type SlideMarks = {
+  slideIn?: SlideDirection | null;
+  slideInStyle?: SlideStyle | null;
+  slideOut?: SlideDirection | null;
+  slideOutStyle?: SlideStyle | null;
 };
 
 export type TechniqueText = {
@@ -203,11 +218,23 @@ export type EntryMarkings = {
   phonemes?: string | null;
   // Nearest the note first.
   signs?: NoteSign[] | null;
+  // A passage line held from a signed entry (`start`) to a later one (`end`).
+  signLine?: SignLine | null;
+  // An arrow to the next entry's signs; from an unsigned entry it starts
+  // over the head.
+  signArrow?: boolean;
+  // Only `horizontal` is stored: side by side, a sudden change.
+  signDirection?: SignDirection | null;
+  signTrill?: boolean;
+  // The root of the harmonic series from here (a letter or slide position),
+  // and where a passage on it ends.
+  harmonicSeries?: HarmonicSeriesRoot | null;
+  harmonicSeriesStop?: boolean;
   fingering?: string | null;
   fingeringDirection?: FingeringDirection | null;
   fingeringPlacement?: TextPlacement | null;
   fingeringRef?: string | null;
-};
+} & SlideMarks;
 
 // Cross-staff links shared by notes and chords, each mapping 1:1 to a library
 // attribute. `beamGroupId` (`beam-group`) and `slurGroupId` (`slur-group`)
@@ -385,7 +412,12 @@ type StaffCommon = {
   part?: string | null;
 };
 
-export type ClassicalStaff = StaffCommon & { type: ClassicalStaffType };
+export type ClassicalStaff = StaffCommon & {
+  type: ClassicalStaffType;
+  // A `<music-rhythm-line>` above the stave: a voice-shaped stream in
+  // `voicesById`, but not in `voiceOrder`, so voice numbers don't change.
+  rhythmLineId?: string | null;
+};
 
 // One verse of one measure's lyrics: syllables split on spaces and `-`, with
 // a trailing `_` for a melisma (the library's <music-lyrics> syntax).
@@ -574,3 +606,25 @@ export const KEY_SIGNATURE_OPTIONS: Note[] = [
   'Bb',
   'F',
 ];
+
+// The staff's rhythm line, a voice-shaped stream outside `voiceOrder`.
+export function rhythmLineIdOf(staff: NormalizedStaff): string | null {
+  return 'rhythmLineId' in staff ? staff.rhythmLineId ?? null : null;
+}
+
+// The `voiceIndex` an entry location gives a rhythm line's entries.
+export const RHYTHM_LINE_VOICE_INDEX = -1;
+
+// Only a clef staff carries a rhythm line.
+export function takesRhythmLine(
+  staff: NormalizedStaff
+): staff is ClassicalStaff {
+  return (CLEFS as readonly string[]).includes(staff.type);
+}
+
+// Every stream on the staff in the order the library reads them: the rhythm
+// line (rendered first), then the voices.
+export function staffStreamIds(staff: NormalizedStaff): string[] {
+  const rhythmLineId = rhythmLineIdOf(staff);
+  return rhythmLineId ? [rhythmLineId, ...staff.voiceOrder] : staff.voiceOrder;
+}

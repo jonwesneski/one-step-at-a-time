@@ -6,6 +6,7 @@ import { resolveEndBarline } from '../rules/barlineRules';
 import {
   BeamLineDescriptor,
   computeBeamLevelStructure,
+  secondaryBeamBreaks,
 } from '../rules/beamStructureRules';
 import { computeTremoloScaleByIndex } from '../rules/beatRules';
 import {
@@ -82,6 +83,8 @@ import type { VoiceRooms } from '../rules/spacingRules';
 import {
   connectedBarlineGaps,
   resolveStaffGroups,
+  staffLabelLines,
+  staffLabelOverhangPx,
   staffLabelWidthPx,
 } from '../rules/staffGroupRules';
 import { barMinWidthCss, measureFlexValue } from '../rules/staffWidth';
@@ -196,6 +199,7 @@ import {
   STAFF_BOTTOM_LINE_Y,
   STAFF_LABEL_FONT_SIZE,
   STAFF_LABEL_LEFT_MARGIN_PX,
+  STAFF_LABEL_LINE_HEIGHT_PX,
   STAFF_LABEL_WIDTH_PX,
   STEM_OVERLAP_PX,
   TUPLET_HOOK_LENGTH_PX,
@@ -229,6 +233,7 @@ const SAME_BEAT_TOLERANCE = 1e-6;
 
 const OVERLAY_SOURCE = 'overlay';
 const ENDING_SOURCE = 'ending';
+const STAFF_LABEL_SOURCE = 'staff-label';
 
 // Where a shown measure number's box ends, measured down from the measure's
 // top (see .measure-numbers > *).
@@ -1026,10 +1031,17 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
             width: var(--staff-label-width, ${STAFF_LABEL_WIDTH_PX}px);
             text-align: right;
             font-size: ${STAFF_LABEL_FONT_SIZE}px;
+            line-height: ${STAFF_LABEL_LINE_HEIGHT_PX}px;
             font-style: italic;
             transform: translateY(-50%);
             white-space: nowrap;
             color: currentColor;
+          }
+
+          .staff-label-lines {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
           }
 
           .measure-numbers {
@@ -3245,8 +3257,26 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
         const beamCounts = memberGeometries.map(
           (g) => durationToFlagCountMap.get(g.element.duration) ?? 0
         );
-        const { secondaryBeams, fractionalBeams } =
-          computeBeamLevelStructure(beamCounts);
+        const staffOf = (staffIndex: number) =>
+          staves[staffIndex] as StaffElementBaseType & {
+            beatOffsetOf?: (element: Element) => number | null;
+          };
+        const [beats, beatType] = staffOf(memberGeometries[0].staffIndex)
+          .time.split('/')
+          .map(Number);
+        const { secondaryBeams, fractionalBeams } = computeBeamLevelStructure(
+          beamCounts,
+          secondaryBeamBreaks(
+            memberGeometries.map((g, i) => ({
+              offset: staffOf(g.staffIndex).beatOffsetOf?.(g.element) ?? null,
+              beamCount: beamCounts[i],
+            })),
+            [beats, beatType],
+            memberGeometries.some(
+              (g) => g.element.closest(MUSIC_TUPLET) !== null
+            )
+          )
+        );
         const segments = [...secondaryBeams, ...fractionalBeams];
         const groupSide = this.#secondaryBeamSide(
           segments,
@@ -3934,15 +3964,16 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
         container.removeChild(container.firstChild);
       }
 
+      const staves = Array.from(this.children).filter((el) =>
+        isStaffNodeName(el.nodeName)
+      ) as StaffElementBaseType[];
+      this.#reserveStaffLabelSpace(staves, isFirstInRow);
+
       if (!isFirstInRow) {
         this.classList.remove('has-staff-label');
         this.style.removeProperty('--staff-label-width');
         return;
       }
-
-      const staves = Array.from(this.children).filter((el) =>
-        isStaffNodeName(el.nodeName)
-      ) as StaffElementBaseType[];
 
       const hasAnyLabel = staves.some(
         (staff) => staff.label !== null && staff.label !== ''
@@ -3977,9 +4008,41 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
           el.style.top = `${
             (bands[staffIndex].top + bands[staffIndex].bottom) / 2
           }px`;
-          el.textContent = staff.label;
+          const lines = document.createElement('span');
+          lines.classList.add('staff-label-lines');
+          for (const line of staffLabelLines(staff.label)) {
+            const row = document.createElement('span');
+            row.textContent = line;
+            lines.appendChild(row);
+          }
+          el.appendChild(lines);
           container.appendChild(el);
         }
+      });
+    }
+
+    // A label taller than its stave takes room above and below it, on the
+    // system's first measure only.
+    #reserveStaffLabelSpace(
+      staves: readonly StaffElementBaseType[],
+      isFirstInRow: boolean
+    ): void {
+      const bands = isFirstInRow ? this.#staffLineBands(staves) : [];
+      staves.forEach((staff, staffIndex) => {
+        if (typeof staff.reserveDecorationSpace !== 'function') {
+          return;
+        }
+        const band = bands[staffIndex];
+        const overhang =
+          isFirstInRow && staff.label && band !== undefined
+            ? Math.ceil(
+                staffLabelOverhangPx(staff.label, band.bottom - band.top)
+              )
+            : 0;
+        staff.reserveDecorationSpace(STAFF_LABEL_SOURCE, {
+          top: overhang,
+          bottom: overhang,
+        });
       });
     }
 

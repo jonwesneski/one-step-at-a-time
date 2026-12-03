@@ -8,6 +8,7 @@ import {
   timeSignatureRegionAt,
 } from './timeSignaturesHelpers';
 import type { CompositionStructure } from './types';
+import { staffStreamIds } from './types';
 import { useCompositionStructure } from './useCompositionStructure';
 
 // The Sibelius-style prompt shown after the user picks a new time signature:
@@ -159,7 +160,7 @@ export function signatureOnlyOverflowCount(
       // comparing would wrongly flag a staff whose voices each
       // individually fit.
       return (
-        staff?.voiceOrder.some(
+        (staff ? staffStreamIds(staff) : []).some(
           (voiceId) =>
             remainingDuration(
               staff.voicesById[voiceId].entryIds.map(

@@ -32,6 +32,7 @@ import type {
   GuitarFret,
   HairpinKind,
   HairpinRole,
+  HarmonicSeriesRoot,
   MeasureEndBarline,
   MeasureNumberDisplay,
   Mode,
@@ -45,6 +46,10 @@ import type {
   PercussionInstrument,
   QuarterTone,
   RestStaffSide,
+  SignDirection,
+  SignLine,
+  SlideDirection,
+  SlideStyle,
   SlurStyle,
   StaffGroupType,
   StemDirection,
@@ -105,6 +110,10 @@ type DrumNotationProps = {
   'stem-mark'?: StemMark;
   // Comma-separated NoteSign list, nearest the note first.
   sign?: string;
+  'sign-line'?: SignLine;
+  'sign-arrow'?: boolean;
+  'sign-direction'?: SignDirection;
+  'sign-trill'?: boolean;
   // Keys `o` / `x` / `h`, comma-separated, `|` between groups.
   fingering?: string;
   'fingering-direction'?: FingeringDirection;
@@ -213,6 +222,7 @@ declare module 'react' {
         'technique-text-placement'?: TextPlacement;
         'technique-text-style'?: TextStyle;
       };
+      'music-rhythm-line': WebComponentProps;
       'music-voice': WebComponentProps & {
         /** `cue` draws every note and chord in the voice at ¾ size. */
         size?: NoteSize;
@@ -263,6 +273,16 @@ declare module 'react' {
         'accidental-reminder'?: boolean | AccidentalReminder;
         'stem-mark'?: StemMark;
         sign?: string;
+        'sign-line'?: SignLine;
+        'sign-arrow'?: boolean;
+        'sign-direction'?: SignDirection;
+        'sign-trill'?: boolean;
+        'harmonic-series'?: HarmonicSeriesRoot;
+        'harmonic-series-stop'?: boolean;
+        'slide-in'?: SlideDirection;
+        'slide-out'?: SlideDirection;
+        'slide-in-style'?: SlideStyle;
+        'slide-out-style'?: SlideStyle;
         fingering?: string;
         'fingering-direction'?: FingeringDirection;
         'fingering-placement'?: TextPlacement;
@@ -359,6 +379,16 @@ declare module 'react' {
         'accidental-reminder'?: boolean | AccidentalReminder;
         'stem-mark'?: StemMark;
         sign?: string;
+        'sign-line'?: SignLine;
+        'sign-arrow'?: boolean;
+        'sign-direction'?: SignDirection;
+        'sign-trill'?: boolean;
+        'harmonic-series'?: HarmonicSeriesRoot;
+        'harmonic-series-stop'?: boolean;
+        'slide-in'?: SlideDirection;
+        'slide-out'?: SlideDirection;
+        'slide-in-style'?: SlideStyle;
+        'slide-out-style'?: SlideStyle;
         fingering?: string;
         'fingering-direction'?: FingeringDirection;
         'fingering-placement'?: TextPlacement;

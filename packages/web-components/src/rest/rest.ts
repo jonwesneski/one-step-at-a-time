@@ -46,7 +46,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
    * @attr {boolean} beam-over - Joins the beam of the notes beside it in its beat group: the beam reaches toward the rest at the end of a run and runs over it inside one, and a lone note beside it takes beam stubs instead of a tail. Rests shorter than a crotchet only; several rests in a row each need it. Ignored in a cross-staff `beam-group`.
    * @attr {RestStaffSide} rest-staff-side - Placement relative to a double-stemmed beam this rest is a member of (`above`/`below` the beam itself, or `centered` in the real gap between staves) — meaningless outside an active `beam-group`. Unset = auto-classified by the ancestor `<music-measure>`.
    * @attr {boolean} hidden - Spacer rest: still occupies its beat time (bar-fit and spacing) but draws nothing — e.g. the empty staff's share of a single line passed between the hands. In a staff its `technique-text` is still drawn.
-   * @attr {string} technique-text - Technique text over the rest, starting at its left edge, `|` starting a new line (see `<music-note>`).
+   * @attr {string} technique-text - Technique text over the rest, starting at its left edge, `|` starting a new line and `_…_` switching style (see `<music-note>`).
    * @attr {TextPlacement} technique-text-placement - `below` draws the technique text under the stave. Defaults to `above`.
    * @attr {TextStyle} technique-text-style - `italic` sets the technique text in italics. Defaults to `normal`.
    *

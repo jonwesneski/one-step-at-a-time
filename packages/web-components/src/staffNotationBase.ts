@@ -38,12 +38,16 @@ import {
 import { breathMarkBottomY, breathMarkCenterX } from './rules/breathMarkRules';
 import { CLEF_DEFINITIONS, getClefRenderData } from './rules/clefRules';
 import {
+  anchorYPastSharedEnd,
+  type CurvePoint,
+  curveReachAcross,
   type CurveSide,
   estimatedSlurReachY,
   pickSlurSide,
   SlurReachEntry,
   SlurSpan,
   slurSpans,
+  slurStaysAtHeads,
 } from './rules/connectorPlacementRules';
 import type { CrossStaffTremoloRole } from './rules/crossStaffTremoloRules';
 import { CrossStaffTupletRole } from './rules/crossStaffTupletRules';
@@ -108,6 +112,10 @@ import type {
   StaffHairpinPlacement,
 } from './rules/hairpinPlacementRules';
 import {
+  type HarmonicSeriesSpan,
+  harmonicSeriesSpans,
+} from './rules/harmonicSeriesRules';
+import {
   type EndWarnings,
   endWarningsEqual,
   endWarningWidth,
@@ -120,10 +128,19 @@ import {
 import {
   aboveMarkHeightsPx,
   aboveStackPlacement,
+  type ArticulationSplit,
   belowMarksHeightPx,
   belowStackTopY,
+  fermataBottomY,
   levelStackRows,
   marksWidthPx,
+  type NoteMarks,
+  resolveNoteMarks,
+  signBlock,
+  type SignBlock,
+  signBlockBelow,
+  signItemHeightsPx,
+  splitArticulationForSigns,
   stackHeightPx,
 } from './rules/markStackRules';
 import { computeAllowedElementCount } from './rules/measureRules';
@@ -162,6 +179,21 @@ import {
   describeReminderEquals,
 } from './rules/repeatWarningRules';
 import { restShiftClearOfBeam, restToYCoordinate } from './rules/restRules';
+import { rhythmLineY } from './rules/rhythmLineRules';
+import {
+  signArrowSegments,
+  type SignBox,
+  signHeightPx,
+  signLineSpans,
+  signWidthPx,
+} from './rules/signRules';
+import {
+  type Slide,
+  slideGeometry,
+  slideOutFraction,
+  slideReservePx,
+  slideSizePx,
+} from './rules/slideRules';
 import {
   type BarSpacing,
   columnOffsetAt,
@@ -231,7 +263,7 @@ import {
   resolveStemlessClusters,
   type UnisonPartDescriptor,
 } from './rules/unisonRules';
-import type { VerticalBand } from './rules/verticalSpaceRules';
+import { bottomClearOf, type VerticalBand } from './rules/verticalSpaceRules';
 import {
   CombinedGroup,
   detectCombinableGroups,
@@ -291,6 +323,7 @@ import type {
   Note,
   NoteheadType,
   NoteLetter,
+  NoteSign,
   Octave,
   OctaveShiftAmount,
   TimeSignature,
@@ -353,6 +386,7 @@ import {
   MUSIC_NOTE,
   MUSIC_REST,
   MUSIC_REST_NODE,
+  MUSIC_RHYTHM_LINE_NODE,
   MUSIC_TREMOLO_NODE,
   MUSIC_TUPLET_NODE,
   MUSIC_VOICE_NODE,
@@ -382,6 +416,7 @@ import {
   COURTESY_CLEF_WIDTH_PX,
   CROSS_STAFF_TUPLET_BEAM_Y_EPSILON_PX,
   CUE_SCALE,
+  CURVE_MID_THICKNESS_PX,
   DYNAMIC_END_BARLINE_GAP_PX,
   DYNAMIC_END_NEXT_GAP_PX,
   DYNAMICS_ABOVE_BASELINE_Y,
@@ -395,6 +430,12 @@ import {
   HAIRPIN_AXIS_RISE_PX,
   HAIRPIN_DYNAMIC_GAP_PX,
   HAIRPIN_OPEN_HEIGHT,
+  HARMONIC_SERIES_DASH_PX,
+  HARMONIC_SERIES_END_GAP_PX,
+  HARMONIC_SERIES_HOOK_PX,
+  HARMONIC_SERIES_LINE_RAISE_PX,
+  HARMONIC_SERIES_NEXT_GAP_PX,
+  HARMONIC_SERIES_START_GAP_PX,
   KEY_SIG_CANCEL_GAP_PX,
   KEY_SIG_FLAT_WIDTH,
   KEY_SIG_FLAT_Y_OFFSET,
@@ -432,6 +473,20 @@ import {
   REST_AFTER_DOWN_TAIL_EXTRA_ADVANCE_PX,
   REST_AFTER_UP_TAIL_EXTRA_ADVANCE_PX,
   REST_HALF_WIDTH_PX,
+  RHYTHM_LINE_SIGN_DROP_PX,
+  RHYTHM_LINE_TIE_ROOM_PX,
+  SIGN_ARROW_GAP_PX,
+  SIGN_ARROW_HEAD_WIDTH_PX,
+  SIGN_ARROW_HEADED_MIN_PX,
+  SIGN_GAP_PX,
+  SIGN_LINE_END_GAP_PX,
+  SIGN_LINE_START_GAP_PX,
+  SIGN_STAFF_CLEARANCE_PX,
+  SIGN_TRILL_GAP_PX,
+  SLIDE_INK_GAP_PX,
+  SLIDE_MIN_FRACTION,
+  SLIDE_NEXT_GAP_PX,
+  SLIDE_SAWTOOTH_HEIGHT_PX,
   SLUR_ARTICULATION_CLEARANCE_PX,
   SLUR_BEYOND_BEAM_CLEARANCE_PX,
   SLUR_MAX_EXTRA_BULGE_PX,
@@ -460,6 +515,7 @@ import {
   TRILL_LINE_END_GAP_PX,
   TRILL_SIGN_HEIGHT_PX,
   TRILL_SIGN_LINE_GAP_PX,
+  TRILL_WAVE_HEIGHT_PX,
   TRILL_WRITTEN_NOTE_GAP_PX,
   TUPLET_HOOK_LENGTH_PX,
   TUPLET_NUMERAL_BEAM_GAP_PX,
@@ -467,12 +523,14 @@ import {
   TUPLET_STAFF_CLEARANCE_PX,
 } from './utils/notationDimensions';
 import {
+  flattenRhythmLine,
   flattenStaffSlotElements,
   VoiceFlattenResult,
 } from './utils/slotElements';
 import {
   articulationStackDepth,
   articulationStackNearDepth,
+  FERMATA_HALF_WIDTH,
 } from './utils/svgCreator/articulations';
 import {
   chordHeadExtentPx,
@@ -482,7 +540,12 @@ import {
 } from './utils/svgCreator/chord';
 import { lineLabelBox } from './utils/svgCreator/curve';
 import { graceHeadsBottomY, graceInkTopY } from './utils/svgCreator/graceNotes';
+import { createHarmonicSeriesLineSvg } from './utils/svgCreator/harmonicSeries';
 import { ledgerLineOverhangPx } from './utils/svgCreator/ledgerLines';
+import {
+  outsideArticulationHeightPx,
+  stackedFermataHeightPx,
+} from './utils/svgCreator/markStack';
 import {
   ACCIDENTAL_NOTE_GAP,
   cueLeftShiftPx,
@@ -498,7 +561,15 @@ import {
 } from './utils/svgCreator/note';
 import { restInkBottomPx, restInkTopPx } from './utils/svgCreator/rest';
 import {
+  createSignArrowSvg,
+  createSignLineSvg,
+  createSignTrillSvg,
+} from './utils/svgCreator/signLine';
+import { createSignGlyph } from './utils/svgCreator/signs';
+import { createSlideSvg } from './utils/svgCreator/slides';
+import {
   createTechniqueLabel,
+  harmonicSeriesLabel,
   type TechniqueLabel,
   techniqueLabelHangPx,
   techniqueLabelHeightPx,
@@ -517,8 +588,8 @@ import {
 import { createTupletBracketSvg } from './utils/svgCreator/tuplet';
 import { createUnisonBracketSvg } from './utils/svgCreator/unison';
 
-// Undoes what the staff's cross-voice pass sets on an element, so a note or
-// chord that leaves the staff draws as its own again.
+// Undoes what the staff's render pass sets on an element, so a note or chord
+// that leaves the staff draws as its own again.
 function resetCrossVoiceState(
   element: NoteElementType | ChordElementType
 ): void {
@@ -526,6 +597,7 @@ function resetCrossVoiceState(
   if (isNoteNodeName(element.nodeName)) {
     (element as NoteElementType).unisonPart = null;
     (element as NoteElementType).augmentationDotShiftPx = 0;
+    (element as NoteElementType).pitchless = false;
   }
 }
 
@@ -660,7 +732,8 @@ function elementHasShownAccidental(
 // A real voice number, or one of the two synthetic v1-scoped tracks: a
 // combined-voices stem (rules/voiceCombineRules.ts) or the shared whole-bar
 // rest (rules/voiceRestRules.ts).
-type VoiceKey = VoiceNumber | 'combined' | 'shared-rest';
+// A staff's <music-rhythm-line> is drawn as the 'rhythm' track.
+type VoiceKey = VoiceNumber | 'combined' | 'shared-rest' | 'rhythm';
 
 // One real voice's resolved Y-coordinates — the shared shape Pass 1.5
 // precomputes per voice (for resolveVoiceDirections' 3-voice heuristic) and
@@ -769,9 +842,19 @@ type PlacedAboveStaffRect = {
 type PlacedTechniqueLabel = PlacedAboveStaffRect & {
   voiceKey: VoiceKey;
   element: NoteChordOrRestElementType;
+  // No lines for a harmonic-series line running in with no restated label.
   label: TechniqueLabel;
   // Where its lines start; hanging punctuation reaches left of it.
   margin: number;
+  // A harmonic-series label's dashed line; the rect covers it. `fromEdge`
+  // for one running in over the barline.
+  seriesLine?: {
+    x1: number;
+    x2: number;
+    y: number;
+    hook: boolean;
+    fromEdge: boolean;
+  };
 };
 
 /**
@@ -817,6 +900,66 @@ export type PhonemeContinuations = {
   rows: ReadonlyMap<VoiceKey, number>;
 };
 
+/**
+ * A passage line carried in from an earlier bar: its start entry, and whether
+ * this bar starts a new system, where the start's top sign is drawn again.
+ */
+export type SignLineEntering = { start: Element; restate: boolean };
+
+/**
+ * What the composition hands a staff for passage lines over a barline: each
+ * voice's line running in from an earlier bar, the voices whose line runs on
+ * past this bar, and each line's height shared over the bars it crosses in
+ * one system (local px), by its start entry.
+ */
+export type SignLineContinuations = {
+  entering: ReadonlyMap<VoiceKey, SignLineEntering>;
+  leaving: ReadonlySet<VoiceKey>;
+  rows: ReadonlyMap<Element, number>;
+};
+
+/**
+ * What the composition hands a staff for harmonic-series lines over a
+ * barline, as for passage lines: a restated label is bracketed.
+ */
+export type HarmonicSeriesContinuations = SignLineContinuations;
+
+// Whether two passage-line continuations draw alike: rows within half a px.
+function passageContinuationsEqual(
+  current: SignLineContinuations | null,
+  value: SignLineContinuations | null
+): boolean {
+  const near = (a: number | undefined, b: number | undefined) =>
+    a !== undefined && b !== undefined && Math.abs(a - b) < 0.5;
+  return (
+    current !== null &&
+    value !== null &&
+    current.entering.size === value.entering.size &&
+    [...value.entering].every(([key, entering]) => {
+      const other = current.entering.get(key);
+      return (
+        other !== undefined &&
+        other.start === entering.start &&
+        other.restate === entering.restate
+      );
+    }) &&
+    current.leaving.size === value.leaving.size &&
+    [...value.leaving].every((key) => current.leaving.has(key)) &&
+    current.rows.size === value.rows.size &&
+    [...value.rows].every(([start, y]) => near(current.rows.get(start), y))
+  );
+}
+
+/** One voice's passage lines, sign arrows and sign trills (container px). */
+type PlacedSignLines = {
+  lines: { x1: number; x2: number; y: number; hook: boolean }[];
+  restated: { sign: NoteSign; x: number; y: number }[];
+  arrows: { x1: number; x2: number; y: number; head: boolean }[];
+  trills: { x1: number; x2: number; y: number }[];
+};
+
+type InkRect = { left: number; right: number; top: number };
+
 /** What the composition hands a staff for swells over a barline. */
 export type SwellContinuations = {
   covered: ReadonlySet<Element>;
@@ -851,10 +994,15 @@ function techniqueLabelsOf(
   if (element.nodeName === MUSIC_REST_NODE) {
     return text === null ? [] : [text];
   }
-  const { tremoloLabel, glissandoLabel } = element as
+  const { tremoloLabel, glissandoLabel, harmonicSeries } = element as
     | NoteElementType
     | ChordElementType;
-  return techniqueLabels(tremoloLabel ?? null, glissandoLabel ?? null, text);
+  return techniqueLabels(
+    tremoloLabel ?? null,
+    glissandoLabel ?? null,
+    text,
+    harmonicSeries ?? null
+  );
 }
 
 type StaffBarSpacing = BarSpacing & {
@@ -898,6 +1046,16 @@ type VoiceRenderState = {
   // The voice policy's stem direction; null for a pitch-driven track (a
   // single-voice staff, or the 'combined' track).
   direction: VoiceDirection | null;
+};
+
+// A slur over a voice's entries as the staff predicts it: entry indices of
+// its ends (null past the bar), whether it stays at the heads, and whether it
+// is a `slur-group` segment.
+type PredictedSlur = {
+  start: number | null;
+  end: number | null;
+  atHeads: boolean;
+  group: boolean;
 };
 
 // The notehead of a note, or a chord's first.
@@ -1089,6 +1247,11 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   // Voice-partitioned flattening result (always >=1 entry — see
   // flattenStaffSlotElements()).
   #voices: Map<VoiceNumber, VoiceFlattenResult> = new Map();
+  #rhythmLine: VoiceFlattenResult | null = null;
+  // The rhythm line's heads (staff Y); null without one.
+  #rhythmLineStaffY: number | null = null;
+  // The rhythm line's signs, drawn under its heads (container px).
+  #rhythmSigns: { sign: NoteSign; x: number; y: number }[] = [];
   // One VoiceRenderState per active voice key.
   #voiceRenderStates: Map<VoiceKey, VoiceRenderState> = new Map();
   // One per voice key (#containerFor), hidden rather than removed when the
@@ -1121,6 +1284,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   #rowRightX: number | null = null;
   #breathMarkContainers: Map<VoiceKey, SVGSVGElement> = new Map();
   #bendContainers: Map<VoiceKey, SVGSVGElement> = new Map();
+  #slideContainers: Map<VoiceKey, SVGSVGElement> = new Map();
+  #warnedSlides = new WeakSet<Element>();
+  // The box of each entry's drawn slides (container px).
+  #slideInk = new Map<
+    NoteChordOrRestElementType,
+    { left: number; right: number; top: number; bottom: number }
+  >();
   #warnedBends = new WeakSet<NoteOrChordElementType>();
   #bendTargetAccidentals = new Map<NoteElementType, AccidentalType | null>();
   #bendsByEntry = new Map<Element, (ResolvedBend | null)[]>();
@@ -1148,6 +1318,16 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   #notesAreaEndX = 0;
   #warnedSwells = new WeakSet<NoteOrChordElementType>();
   #phonemeContainers: Map<VoiceKey, SVGSVGElement> = new Map();
+  #signLineContainers: Map<VoiceKey, SVGSVGElement> = new Map();
+  // Each signed entry's signs, as #layoutMarks placed them (container px).
+  #signBlocks = new Map<Element, SignBlock>();
+  #placedSignLines = new Map<VoiceKey, PlacedSignLines>();
+  #signInk = new Map<VoiceKey, InkRect[]>();
+  #ownSignLineRows = new Map<Element, number>();
+  #signLineContinuations: SignLineContinuations | null = null;
+  #ownSeriesRows = new Map<Element, number>();
+  #harmonicSeriesContinuations: HarmonicSeriesContinuations | null = null;
+  #signWarnings = new WeakMap<Element, string>();
   #placedPhonemes = new Map<VoiceKey, VoicePhonemes>();
   #warnedPhonemes = new WeakSet<Element>();
   #phonemeContinuations: PhonemeContinuations = {
@@ -1925,8 +2105,32 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     return 5;
   }
 
+  /**
+   * Set by a standalone `<music-rhythm-line>` on the staff it draws itself
+   * with: every entry is the rhythm line, with no stave, clef, key, time
+   * signature, barline or bar to fill.
+   */
+  rhythmOnly = false;
+
+  // A standalone rhythm line's notes are its own, slotted through.
+  protected override get connectorRoot(): ParentNode {
+    const host = (this.getRootNode() as ShadowRoot).host;
+    return this.rhythmOnly && host !== undefined ? host : super.connectorRoot;
+  }
+
   protected override get additionalStyles(): string {
-    return `
+    const rhythmOnly = this.rhythmOnly
+      ? `
+      .staff-container {
+        border: none !important;
+      }
+      .staff-line,
+      .end-barline {
+        display: none;
+      }
+    `
+      : '';
+    return `${rhythmOnly}
       ::slotted(music-note),
       ::slotted(music-chord),
       ::slotted(music-rest) {
@@ -2022,6 +2226,10 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   // At a row start: clef, key, time. Mid-row: a changed clef, then a key
   // change's naturals and new key, then a changed time signature.
   #drawDescribeGlyphs() {
+    if (this.rhythmOnly) {
+      this.#describeContainer.innerHTML = '';
+      return;
+    }
     const reminder = this.#describeReminder;
     if (this.#showDescribe) {
       this.#describeContainer.innerHTML = this.clefSvg;
@@ -2337,7 +2545,8 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   }
 
   #renderFromSlot(slot: HTMLSlotElement) {
-    const assignedElements = slot.assignedElements();
+    // Flattened, so a standalone rhythm line's slot hands over its notes.
+    const assignedElements = slot.assignedElements({ flatten: true });
     this.upgradeAssignedElements(assignedElements);
     const assigned = assignedElements.filter(
       (e) =>
@@ -2349,14 +2558,18 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         e.nodeName === MUSIC_TREMOLO_NODE ||
         e.nodeName === MUSIC_CLEF_NODE ||
         e.nodeName === MUSIC_BARLINE_NODE ||
-        e.nodeName === MUSIC_VOICE_NODE
+        e.nodeName === MUSIC_VOICE_NODE ||
+        e.nodeName === MUSIC_RHYTHM_LINE_NODE
     );
 
-    const { voices, streamMarkers } = flattenStaffSlotElements(
+    const { voices, streamMarkers, rhythmLine } = flattenStaffSlotElements(
       assigned,
       this.isPitched ? 'pitched' : 'drum'
     );
-    this.#voices = voices;
+    this.#voices = this.rhythmOnly ? new Map() : voices;
+    this.#rhythmLine = this.rhythmOnly
+      ? flattenRhythmLine(assignedElements)
+      : rhythmLine;
     this.#setStreamMarkers(
       this.isPitched ? streamMarkers : this.#withoutClefMarkers(streamMarkers)
     );
@@ -2849,6 +3062,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         const staffY = noteStaffYCoords.get(noteElement) ?? null;
         const triangle = isTriangle(noteElement.notehead);
         noteElement.batchUpdate(() => {
+          noteElement.pitchless = voiceKey === 'rhythm';
           noteElement.stemUp = stemUp;
           if (!isExternallyBeamed) {
             noteElement.stemExtension = isBeamed
@@ -2857,7 +3071,9 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           }
           noteElement.noFlags = isBeamed;
           noteElement.showAccidental =
-            accidentals.noteShowAccidentals.get(noteElement);
+            voiceKey === 'rhythm'
+              ? null
+              : accidentals.noteShowAccidentals.get(noteElement);
           noteElement.accidentalParenthesized =
             accidentals.parenthesizedAccidentals.has(noteElement);
           noteElement.staffY = staffY;
@@ -2998,6 +3214,45 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         arpeggioGroups: voiceData.arpeggioGroups,
         tremoloGroups,
       });
+    }
+
+    // The rhythm line fills the bar like a voice and shares its beats, but
+    // is no voice: nothing else on the staff takes it into account.
+    let rhythmInput: Pass1Voice | null = null;
+    if (this.#rhythmLine !== null) {
+      const line = this.#rhythmLine;
+      const { allowedElementCount, error } = this.rhythmOnly
+        ? { allowedElementCount: line.flatElements.length, error: null }
+        : computeAllowedElementCount(
+            line.flatElements,
+            this.effectiveTimeSig,
+            line.tupletsByIndex,
+            [],
+            []
+          );
+      if (error !== null) {
+        console.warn(`[rhythm line] ${error}`);
+      }
+      line.flatElements.forEach((element, i) => {
+        element.style.display = i < allowedElementCount ? '' : 'none';
+      });
+      const elements = line.flatElements.slice(0, allowedElementCount);
+      const beatOffsets = computeBeatOffsets(
+        elements,
+        line.tupletsByIndex,
+        new Set(),
+        new Map()
+      );
+      elements.forEach((element, i) =>
+        this.#beatOffsetByElement.set(element, beatOffsets[i])
+      );
+      rhythmInput = {
+        elements,
+        beatOffsets,
+        tupletsByIndex: line.tupletsByIndex,
+        arpeggioGroups: [],
+        tremoloGroups: [],
+      };
     }
 
     this.#flutterTongued = new Set();
@@ -3257,6 +3512,37 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       newRenderStates.set(voiceKey, state);
     }
 
+    this.#rhythmLineStaffY = null;
+    if (rhythmInput !== null) {
+      const lineStaffY = this.#rhythmLineHeadStaffY(
+        newRenderStates,
+        rhythmInput.elements
+      );
+      const noteStaffYCoords = new Map<NoteElementType, number>();
+      for (const element of rhythmInput.elements) {
+        if (isNoteNodeName(element.nodeName)) {
+          noteStaffYCoords.set(element as NoteElementType, lineStaffY);
+        }
+      }
+      this.#rhythmLineStaffY = lineStaffY;
+      newRenderStates.set(
+        'rhythm',
+        this.#buildVoiceRenderState(
+          'rhythm',
+          rhythmInput.elements,
+          rhythmInput.beatOffsets,
+          rhythmInput.tupletsByIndex,
+          [],
+          [],
+          'up',
+          false,
+          accidentals,
+          { noteStaffYCoords, chordStaffYCoords: new Map() }
+        )
+      );
+      activeKeys.add('rhythm');
+    }
+
     // Every voice key's previous elements, so a dropped element's
     // impliedArpeggio is cleared whichever voice it came from.
     const previousStates = this.#voiceRenderStates;
@@ -3282,7 +3568,9 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     this.#prepareVoiceContainers(this.#techniqueLabelContainers, activeKeys);
     this.#prepareVoiceContainers(this.#breathMarkContainers, activeKeys);
     this.#prepareVoiceContainers(this.#bendContainers, activeKeys);
+    this.#prepareVoiceContainers(this.#slideContainers, activeKeys);
     this.#prepareVoiceContainers(this.#phonemeContainers, activeKeys);
+    this.#prepareVoiceContainers(this.#signLineContainers, activeKeys);
 
     this.#spaceElements();
 
@@ -4317,8 +4605,10 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       breathMark === null ? 0 : breathMarkReservedWidthPx(breathMark),
       this.#dynamicsReserve(state, index),
       this.#phonemeReserve(state, index),
+      this.#signArrowReserve(state, index),
       this.#glissandoReserve(state, index),
-      this.#bendReserve(voiceKey, state, index)
+      this.#bendReserve(voiceKey, state, index),
+      this.#slideOutReserve(voiceKey, state, index)
     );
     return (
       this.#rightwardInkFootprint(voiceKey, state, index) +
@@ -4646,9 +4936,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   }
 
   // The left edge of entry `index`'s ink, in px from its own left edge.
-  #entryInkLeft(state: VoiceRenderState, index: number): number {
+  #entryInkLeft(
+    state: VoiceRenderState,
+    index: number,
+    includeSlide = true
+  ): number {
     const element = state.elements[index];
-    const extent = this.#entryLeftwardExtent(element);
+    const extent = this.#entryLeftwardExtent(element, true, includeSlide);
     if (extent > 0 || element.nodeName === MUSIC_REST_NODE) {
       return -extent;
     }
@@ -4718,7 +5012,8 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
 
   // Total px an entry paints / needs left of its own SVG left edge (x = 0), from
   // every decoration drawn before it — wherever the pass that draws it lives:
-  // this staff (accidental, grace run, element-local arpeggio sign + hairpin), or
+  // this staff (accidental, grace run, element-local arpeggio sign + hairpin,
+  // slide-in), or
   // an ancestor <music-measure>'s cross-staff arpeggio overlay (the span's wave +
   // continuous hairpin). Single source of truth for the "barline constraint" in
   // #spaceElements() and the strut min width in #renderNotes(). Add any new
@@ -4733,7 +5028,8 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   // describe area to its left, so it always counts.
   #entryLeftwardExtent(
     element: NoteChordOrRestElementType,
-    includeAccidental = true
+    includeAccidental = true,
+    includeSlide = true
   ): number {
     if (
       !isNoteNodeName(element.nodeName) &&
@@ -4769,6 +5065,10 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       hairpin?.from ?? null,
       hairpin?.to ?? null
     );
+
+    if (includeSlide) {
+      extent += this.#slideInReserve(el);
+    }
 
     // A head wider than the ellipse, or a displaced one, pushes everything
     // drawn left of it further left; alone, it may reach past its own box.
@@ -4821,12 +5121,14 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   // Sets the standard x/width/viewBox/height attributes shared by every
   // per-voice overlay container (beams/tuplets/dynamics/trill-lines) — they
   // all cover exactly the same notes area.
+  // A staff measured before it has a width has no notes area.
   #sizeVoiceContainer(container: SVGSVGElement, remainingWidth: number): void {
+    const width = Math.max(0, remainingWidth);
     container.setAttribute('x', `${this.describeEndX}`);
-    container.setAttribute('width', `${remainingWidth}`);
+    container.setAttribute('width', `${width}`);
     container.setAttribute(
       'viewBox',
-      `0 0 ${remainingWidth} ${STAFF_TRANSCRIPTION_HEIGHT}`
+      `0 0 ${width} ${STAFF_TRANSCRIPTION_HEIGHT}`
     );
     container.setAttribute('height', `${STAFF_TRANSCRIPTION_HEIGHT}`);
   }
@@ -5296,7 +5598,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         element.style.left = `${xInWrapper}px`;
 
         if (element.nodeName === MUSIC_REST_NODE) {
-          if (!state.externallyPositionedRestIndices.has(i)) {
+          if (voiceKey === 'rhythm' && this.#rhythmLineStaffY !== null) {
+            element.style.top = `${
+              restToYCoordinate(element.duration) +
+              this.#rhythmLineStaffY -
+              (STAFF_TOP_LINE_Y + STAFF_BOTTOM_LINE_Y) / 2
+            }px`;
+          } else if (!state.externallyPositionedRestIndices.has(i)) {
             element.style.top = `${restToYCoordinate(
               element.duration,
               state.direction === null
@@ -5472,10 +5780,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     // Signs and fingering go over the beams as drawn, before anything placed
     // beside them.
     this.#layoutMarks();
+    this.#layoutRhythmSigns();
 
     // Bends and labels are placed once x is known, so the budgets count where
     // they really are.
     this.#renderBends(remainingWidth);
+    this.#renderSlides(remainingWidth);
+    this.#layoutSignLines();
     this.#layoutTechniqueLabels();
     this.#layoutBelowTexts();
     this.#layoutPhonemes();
@@ -5653,6 +5964,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
 
     const placedAboveStaff = this.#renderTechniqueLabels(remainingWidth);
     this.#renderPhonemes(remainingWidth);
+    this.#renderSignLines(remainingWidth);
     this.#renderBreathMarks(remainingWidth, placedAboveStaff);
 
     this.#renderUnisonOverlay(placementColumns, remainingWidth);
@@ -5691,11 +6003,12 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           );
           const span = { left, right };
           const height = techniqueLabelHeightPx(label);
-          const bottom = this.#clearOfPlaced(
+          const bottom = bottomClearOf(
             this.#techniqueLabelClearBaselineY(voiceKey, state, i, label, span),
             height,
             span,
-            [...carried, ...placed]
+            [...carried, ...placed],
+            TECHNIQUE_LABEL_GAP_PX
           );
           placed.push({
             voiceKey,
@@ -5709,7 +6022,193 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         });
       }
     }
+    this.#layoutHarmonicSeries(placed, carried);
     this.#placedTechniqueLabels = placed;
+  }
+
+  // Harmonic-series labels go outermost, each with its dashed line to the
+  // passage's stop when it has one; the label and line clear the ink under
+  // both, level. A line crossing a barline takes the height the composition
+  // shares over the bars of its system.
+  #layoutHarmonicSeries(
+    placed: PlacedTechniqueLabel[],
+    carried: readonly PlacedAboveStaffRect[]
+  ): void {
+    this.#ownSeriesRows.clear();
+    const inComposition = this.closest(MUSIC_COMPOSITION) !== null;
+    const continuations = this.#harmonicSeriesContinuations;
+    const leftEdgeX = -this.describeEndX;
+    const rightEdgeX =
+      this.#notesAreaEndX + this.endWarningSpace.width + this.endBarlineReserve;
+    for (const [voiceKey, state] of this.#voiceRenderStates) {
+      const roots = state.elements.map(
+        (_, i) => this.#noteOrChordAt(state, i)?.harmonicSeries ?? null
+      );
+      const entering = continuations?.entering.get(voiceKey) ?? null;
+      const { spans, warnings } = harmonicSeriesSpans(
+        state.elements.map((_, i) => ({
+          root: roots[i],
+          stop: this.#noteOrChordAt(state, i)?.harmonicSeriesStop ?? false,
+        })),
+        {
+          openStart: entering !== null,
+          openEnd: continuations?.leaving.has(voiceKey) ?? false,
+        }
+      );
+      if (!inComposition) {
+        for (const { index, message } of warnings) {
+          this.#warnSign(state.elements[index], message);
+        }
+      }
+      const labelAt = (i: number, label: TechniqueLabel) =>
+        this.#techniqueLabelSpan(state, i, label);
+      const nextLabelLeft = (after: number): number => {
+        const next = roots.findIndex((root, j) => j > after && root !== null);
+        const root = roots[next];
+        return root === null || root === undefined
+          ? Infinity
+          : labelAt(next, harmonicSeriesLabel(root)).left;
+      };
+      const candidates: PlacedTechniqueLabel[] = [];
+      const crossings: Element[] = [];
+      const place = (
+        anchor: number,
+        label: TechniqueLabel | null,
+        span: HarmonicSeriesSpan | null,
+        startElement: Element
+      ) => {
+        const drawn = label === null ? null : labelAt(anchor, label);
+        let line: PlacedTechniqueLabel['seriesLine'] = undefined;
+        if (span !== null) {
+          const x1 =
+            drawn === null
+              ? leftEdgeX
+              : drawn.right + HARMONIC_SERIES_START_GAP_PX;
+          // A closed passage keeps its hook, past its label when the label
+          // reaches beyond the last note.
+          const x2 =
+            span.end === null
+              ? rightEdgeX
+              : Math.min(
+                  Math.max(
+                    (state.noteXPositions.get(span.end) ?? 0) +
+                      this.#entryInkRight(state, span.end) +
+                      HARMONIC_SERIES_END_GAP_PX,
+                    x1 + HARMONIC_SERIES_DASH_PX
+                  ),
+                  nextLabelLeft(span.start ?? -1) - HARMONIC_SERIES_NEXT_GAP_PX
+                );
+          if (x2 > x1) {
+            line = {
+              x1,
+              x2,
+              y: 0,
+              hook: span.end !== null,
+              fromEdge: drawn === null,
+            };
+          }
+        }
+        const left = drawn?.left ?? line?.x1;
+        const right = line?.x2 ?? drawn?.right;
+        if (left === undefined || right === undefined) {
+          return;
+        }
+        const rect = { left, right };
+        const shown = drawn?.label ?? {
+          kind: 'series' as const,
+          lines: [],
+          italic: false,
+          anchor: 'ink' as const,
+        };
+        let bottom = this.#techniqueLabelClearBaselineY(
+          voiceKey,
+          state,
+          anchor,
+          shown,
+          rect
+        );
+        if (line?.hook) {
+          bottom -= Math.max(
+            0,
+            HARMONIC_SERIES_HOOK_PX - HARMONIC_SERIES_LINE_RAISE_PX
+          );
+        }
+        bottom = bottomClearOf(
+          bottom,
+          TECHNIQUE_LABEL_FONT_SIZE_PX,
+          rect,
+          [...carried, ...placed],
+          TECHNIQUE_LABEL_GAP_PX
+        );
+        candidates.push({
+          voiceKey,
+          element: state.elements[anchor],
+          label: shown,
+          margin: drawn?.margin ?? rect.left,
+          ...rect,
+          top: 0,
+          bottom,
+          seriesLine: line,
+        });
+        if (
+          line !== undefined &&
+          (span?.start === null || span?.end === null)
+        ) {
+          crossings.push(startElement);
+        }
+      };
+      const enteringSpan = spans.find(({ start }) => start === null) ?? null;
+      if (entering !== null && enteringSpan !== null) {
+        const first = this.#nextNoteOrChordIndex(state, -1) ?? 0;
+        const root = (entering.start as NoteElementType | ChordElementType)
+          .harmonicSeries;
+        place(
+          first,
+          entering.restate && root !== null
+            ? harmonicSeriesLabel(root, true)
+            : null,
+          enteringSpan,
+          entering.start
+        );
+      }
+      roots.forEach((root, i) => {
+        if (root !== null) {
+          place(
+            i,
+            harmonicSeriesLabel(root),
+            spans.find(({ start }) => start === i) ?? null,
+            state.elements[i]
+          );
+        }
+      });
+      if (candidates.length === 0) {
+        continue;
+      }
+      // A voice's labels and lines in one bar are level, at the highest any
+      // needs; one crossing a barline at the height shared over its system.
+      const level = Math.min(...candidates.map(({ bottom }) => bottom));
+      let bottom = level;
+      for (const crossing of crossings) {
+        this.#ownSeriesRows.set(
+          crossing,
+          level - HARMONIC_SERIES_LINE_RAISE_PX
+        );
+        const shared = continuations?.rows.get(crossing);
+        if (shared !== undefined) {
+          bottom = Math.min(bottom, shared + HARMONIC_SERIES_LINE_RAISE_PX);
+        }
+      }
+      for (const candidate of candidates) {
+        if (candidate.seriesLine !== undefined) {
+          candidate.seriesLine.y = bottom - HARMONIC_SERIES_LINE_RAISE_PX;
+        }
+        placed.push({
+          ...candidate,
+          top: bottom - TECHNIQUE_LABEL_FONT_SIZE_PX,
+          bottom,
+        });
+      }
+    }
   }
 
   #renderTechniqueLabels(remainingWidth: number): PlacedAboveStaffRect[] {
@@ -5725,13 +6224,20 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     // Again, now the trills under them are lifted.
     this.#layoutTechniqueLabels();
     this.#layoutBelowTexts();
-    for (const { voiceKey, label, margin, bottom } of [
+    for (const { voiceKey, label, margin, bottom, seriesLine } of [
       ...this.#placedTechniqueLabels,
       ...this.#placedBelowTexts,
     ]) {
-      this.#techniqueLabelContainers
-        .get(voiceKey)
-        ?.appendChild(createTechniqueLabel(margin, bottom, label));
+      const container = this.#techniqueLabelContainers.get(voiceKey);
+      if (label.lines.length > 0) {
+        container?.appendChild(createTechniqueLabel(margin, bottom, label));
+      }
+      if (seriesLine !== undefined) {
+        const { x1, x2, y, hook, fromEdge } = seriesLine;
+        container?.appendChild(
+          createHarmonicSeriesLineSvg(x1, x2, y, hook, fromEdge)
+        );
+      }
     }
     return [
       ...this.#placedTechniqueLabels,
@@ -6366,11 +6872,18 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
   }
 
   // Where a technique text's margin stands: the head's left edge, the first
-  // grace head's with grace notes, or a rest's left edge.
+  // grace head's with grace notes, a rest's left edge, or a slide-in's left
+  // end.
   #techniqueTextAnchorX(state: VoiceRenderState, i: number): number {
     const x = state.noteXPositions.get(i) ?? 0;
     if (state.elements[i].nodeName === MUSIC_REST_NODE) {
       return x + NOTE_SVG_WIDTH / 2 - REST_HALF_WIDTH_PX;
+    }
+    const slideIn = this.#slidesOf(state, i).find(
+      ({ slide }) => slide.side === 'in'
+    );
+    if (slideIn !== undefined) {
+      return this.#slideInX(state, i) - slideSizePx(slideIn.slide.style).width;
     }
     const graceHeadX = state.firstGraceHeadXPositions.get(i);
     return graceHeadX === undefined
@@ -6464,9 +6977,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     if (runOnInkY !== null) {
       baseline = Math.min(baseline, runOnInkY - TECHNIQUE_LABEL_GAP_PX);
     }
-    const connectorTop = this.#connectorTopUnderLabel(span);
-    if (connectorTop !== null) {
-      baseline = Math.min(baseline, connectorTop - TECHNIQUE_LABEL_GAP_PX);
+    for (const top of [
+      this.#connectorTopUnderLabel(span),
+      this.#signInkTopOver(span),
+    ]) {
+      if (top !== null) {
+        baseline = Math.min(baseline, top - TECHNIQUE_LABEL_GAP_PX);
+      }
     }
     for (const [otherKey, otherState] of this.#voiceRenderStates) {
       if (label.kind === 'tremolo' && otherKey === voiceKey) {
@@ -6590,9 +7107,10 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       voiceSide === null
         ? !stemTowardSide || isChordNodeName(element.nodeName)
         : (voiceSide === 'above') === above;
+    // Ties stay at the heads, under any signs.
     const edge = stemTowardSide
       ? this.#outerHeadEdgeY(state, i, above)
-      : this.#entryInkY(state, i, above);
+      : this.#entryInkY(state, i, above, false);
     return !reachesSide || edge === null
       ? null
       : edge +
@@ -6792,7 +7310,8 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     state: VoiceRenderState,
     j: number,
     span: { left: number; right: number },
-    above = true
+    above = true,
+    tupletsOnly = false
   ): number | null {
     const tops: number[] = [];
     const consider = (
@@ -6829,7 +7348,7 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     consider(
       heads,
       above
-        ? this.#aboveStaffDecorationTopY(voiceKey, state, j)
+        ? this.#aboveStaffDecorationTopY(voiceKey, state, j, tupletsOnly)
         : this.#belowTupletBottomY(state, j)
     );
     const column = this.#accidentalColumn(state, j);
@@ -6851,6 +7370,10 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       },
       this.#graceInkY(state, j, above)
     );
+    const slideInk = this.#slideInk.get(element) ?? null;
+    if (slideInk !== null) {
+      consider(slideInk, above ? slideInk.top : slideInk.bottom);
+    }
     const bendInk = this.#bendInk.get(element) ?? null;
     if (bendInk !== null && bendInk.contours.length > 0) {
       for (const segments of bendInk.contours) {
@@ -6942,29 +7465,192 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       : graceHeadsBottomY(descriptors, containerYOfStaffY(headStaffY), ratio);
   }
 
-  // A label's baseline moved up past the placed labels it would overlap.
-  #clearOfPlaced(
-    from: number,
-    height: number,
-    { left, right }: { left: number; right: number },
-    placed: readonly PlacedAboveStaffRect[]
+  // An entry's slides, each at the head it leaves or enters (container Y):
+  // a chord's own slide into its lowest head from below or its highest from
+  // above, and out of its highest upward or its lowest downward; a slotted
+  // tone's own at that tone.
+  #slidesOf(
+    state: VoiceRenderState,
+    index: number
+  ): { slide: Slide; y: number }[] {
+    const element = state.elements[index];
+    if (
+      !isNoteNodeName(element.nodeName) &&
+      !isChordNodeName(element.nodeName)
+    ) {
+      return [];
+    }
+    const entry = element as NoteElementType | ChordElementType;
+    const ys = getStaffYs(
+      element,
+      state.noteStaffYCoords,
+      state.chordStaffYCoords
+    ).map(containerYOfStaffY);
+    if (ys.length === 0) {
+      return [];
+    }
+    const own = (entry.drawnSlides ?? []).map((slide) => ({
+      slide,
+      y:
+        (slide.side === 'in') === (slide.direction === 'up')
+          ? Math.max(...ys)
+          : Math.min(...ys),
+    }));
+    const tones = isChordNodeName(element.nodeName)
+      ? (entry as ChordElementType).toneSlides.flatMap((slides, tone) =>
+          ys[tone] === undefined
+            ? []
+            : slides.map((slide) => ({ slide, y: ys[tone] }))
+        )
+      : [];
+    return [...own, ...tones];
+  }
+
+  // Room (px) left of an entry's other ink for its slide-in.
+  #slideInReserve(element: NoteElementType | ChordElementType): number {
+    const slides = [
+      ...(element.drawnSlides ?? []),
+      ...(isChordNodeName(element.nodeName)
+        ? (element as ChordElementType).toneSlides.flat()
+        : []),
+    ].filter(({ side }) => side === 'in');
+    return Math.max(
+      0,
+      ...slides.map(({ direction, style }) => slideReservePx(direction, style))
+    );
+  }
+
+  // Where a slide-in meets entry `index` (container px): a gap before its
+  // ink other than the slide.
+  #slideInX(state: VoiceRenderState, index: number): number {
+    return (
+      (state.noteXPositions.get(index) ?? 0) +
+      this.#entryInkLeft(state, index, false) -
+      SLIDE_INK_GAP_PX
+    );
+  }
+
+  // Where a slide-out leaves entry `index` (px from its left edge): a gap
+  // after its heads, dots and an up-stem tail.
+  #slideOutStart(state: VoiceRenderState, index: number): number {
+    const { inkRight, tail } = this.#bendStart(state, index);
+    return Math.max(inkRight, tail?.right ?? -Infinity) + SLIDE_INK_GAP_PX;
+  }
+
+  // Room (px) past an entry's SVG box and ink for its slide-out at its
+  // shortest, less the blank beside the next head; given more, it runs on to
+  // its full length.
+  #slideOutReserve(
+    voiceKey: VoiceKey,
+    state: VoiceRenderState,
+    index: number
   ): number {
-    let baseline = from;
-    let moved = true;
-    while (moved) {
-      moved = false;
-      for (const other of placed) {
-        const overlapsAcross = other.left < right && left < other.right;
-        const overlapsDown =
-          baseline - height < other.bottom + TECHNIQUE_LABEL_GAP_PX &&
-          baseline + TECHNIQUE_LABEL_GAP_PX > other.top;
-        if (overlapsAcross && overlapsDown) {
-          baseline = other.top - TECHNIQUE_LABEL_GAP_PX;
-          moved = true;
+    const slides = this.#slidesOf(state, index).filter(
+      ({ slide }) => slide.side === 'out'
+    );
+    if (slides.length === 0) {
+      return 0;
+    }
+    const next: NoteChordOrRestElementType | undefined =
+      state.elements[index + 1];
+    const blankBefore =
+      next === undefined ||
+      this.#markerInBeats(
+        state.beatOffsets[index],
+        state.beatOffsets[index + 1]
+      )
+        ? 0
+        : Math.max(0, this.#entryInkLeft(state, index + 1));
+    return Math.max(
+      0,
+      this.#slideOutStart(state, index) +
+        SLIDE_MIN_FRACTION *
+          Math.max(
+            ...slides.map(({ slide }) => slideSizePx(slide.style).width)
+          ) +
+        SLIDE_NEXT_GAP_PX -
+        blankBefore -
+        NOTE_SVG_WIDTH -
+        this.#rightwardInkFootprint(voiceKey, state, index)
+    );
+  }
+
+  // Each slide-in ends before its entry's other ink; each slide-out runs from
+  // after its heads, shortened to stop short of what comes next, and dropped
+  // where that leaves too little of it.
+  #renderSlides(remainingWidth: number): void {
+    this.#slideInk.clear();
+    for (const [voiceKey, state] of this.#voiceRenderStates) {
+      const container = this.#containerFor(
+        this.#slideContainers,
+        voiceKey,
+        'slides-container'
+      );
+      this.#sizeVoiceContainer(container, remainingWidth);
+      container.innerHTML = '';
+      for (let i = 0; i < state.elements.length; i++) {
+        const slides = this.#slidesOf(state, i);
+        if (slides.length === 0) {
+          continue;
+        }
+        const element = state.elements[i];
+        const x = state.noteXPositions.get(i) ?? 0;
+        const boxes: InkRect[] = [];
+        let bottom = -Infinity;
+        for (const { slide, y } of slides) {
+          let at: number;
+          let fraction = 1;
+          if (slide.side === 'in') {
+            at = this.#slideInX(state, i);
+          } else {
+            at = x + this.#slideOutStart(state, i);
+            const { height } = slideSizePx(slide.style);
+            const limit = this.#bendLimit(voiceKey, state, i, [
+              y,
+              slide.direction === 'up' ? y - height : y + height,
+            ]);
+            const room =
+              limit.kind === 'length'
+                ? limit.length
+                : limit.left - SLIDE_NEXT_GAP_PX - at;
+            const fits = slideOutFraction(room, slide.style);
+            if (fits === null) {
+              if (remainingWidth > 0 && !this.#warnedSlides.has(element)) {
+                this.#warnedSlides.add(element);
+                console.warn(
+                  '[music-staff] no room for a slide-out before what comes next; it is not drawn',
+                  element
+                );
+              }
+              continue;
+            }
+            fraction = fits;
+          }
+          const path = createSlideSvg(slide, at, y, fraction);
+          if (path === null) {
+            continue;
+          }
+          container.appendChild(path);
+          const { from, to } = slideGeometry({ ...slide, x: at, y, fraction });
+          const half =
+            slide.style === 'wavy' ? SLIDE_SAWTOOTH_HEIGHT_PX / 2 : 0;
+          boxes.push({
+            left: Math.min(from.x, to.x),
+            right: Math.max(from.x, to.x),
+            top: Math.min(from.y, to.y) - half,
+          });
+          bottom = Math.max(bottom, Math.max(from.y, to.y) + half);
+        }
+        if (boxes.length > 0) {
+          this.#slideInk.set(element, {
+            left: Math.min(...boxes.map(({ left }) => left)),
+            right: Math.max(...boxes.map(({ right }) => right)),
+            top: Math.min(...boxes.map(({ top }) => top)),
+            bottom,
+          });
         }
       }
     }
-    return baseline;
   }
 
   // Each bend runs from its note to just before the next entry, or before the
@@ -7216,20 +7902,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           }
         }
         const height = breathMarkHeightPx(kind);
-        let moved = true;
-        while (moved) {
-          moved = false;
-          for (const other of placed) {
-            const overlapsAcross = other.left < right && left < other.right;
-            const overlapsDown =
-              bottom - height < other.bottom + BREATH_MARK_INK_GAP_PX &&
-              bottom + BREATH_MARK_INK_GAP_PX > other.top;
-            if (overlapsAcross && overlapsDown) {
-              bottom = other.top - BREATH_MARK_INK_GAP_PX;
-              moved = true;
-            }
-          }
-        }
+        bottom = bottomClearOf(
+          bottom,
+          height,
+          { left, right },
+          placed,
+          BREATH_MARK_INK_GAP_PX
+        );
         placed.push({ left, right, top: bottom - height, bottom });
         container.appendChild(createBreathMarkSvg(kind, centerX, bottom));
       }
@@ -7578,6 +8257,12 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       }
     }
     inkTopYs.push(this.#aboveStaffDecorationTopY(voiceKey, state, i));
+    const entryX = state.noteXPositions.get(i) ?? 0;
+    inkTopYs.push(
+      this.#signInkTopOver(
+        xRange ?? { left: entryX, right: entryX + NOTE_SVG_WIDTH }
+      )
+    );
     if (xRange === null && techniqueLabelsOf(state.elements[i]).length > 0) {
       inkTopYs.push(this.#techniqueLabelTopY(voiceKey));
     }
@@ -7651,11 +8336,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
 
   // Topmost Y (container) of what is drawn above the stave over entry i: a
   // tuplet bracket over it, a trill sign or line over it, and this voice's
-  // above-staff dynamics row. Null with none.
+  // above-staff dynamics row (the bracket alone with `tupletsOnly`). Null with
+  // none.
   #aboveStaffDecorationTopY(
     voiceKey: VoiceKey,
     state: VoiceRenderState,
-    i: number
+    i: number,
+    tupletsOnly = false
   ): number | null {
     let top: number | null = null;
     const consider = (y: number | null): void => {
@@ -7671,6 +8358,9 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       ) {
         consider(this.#tupletGroupExtremeY(state, group, true));
       }
+    }
+    if (tupletsOnly) {
+      return top;
     }
     for (const span of resolveTrillSpans(state.elements)) {
       const covers =
@@ -7698,13 +8388,17 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
     return top;
   }
 
-  // Places every note's or chord's marks: the stack above (signs, a diagram
-  // above, the fingering reference) over its own ink and the stave, and a
-  // diagram below under them; then lines up the stacks of neighbouring entries
-  // in a voice.
+  // Places every note's or chord's marks: the stack above (signs, the stress
+  // marks outside them, a diagram above, the fingering reference) over its own
+  // ink and the stave, and a diagram below under them; then lines up the
+  // stacks of neighbouring entries in a voice. A short slur at the heads lifts
+  // its notes' stacks over it, and a fermata goes over the stack and every
+  // slur there. Slurs are drawn later by whichever level owns them, so their
+  // anchors and arcs are predicted here with the same rules.
   #layoutMarks(): void {
     this.#markTopYs.clear();
     this.#markBottomYs.clear();
+    this.#signBlocks.clear();
     const placed = new Set<NoteElementType | ChordElementType>();
     const staffTopLineY = containerYOfStaffY(STAFF_TOP_LINE_Y);
     const staffBottomLineY = containerYOfStaffY(STAFF_BOTTOM_LINE_Y);
@@ -7715,43 +8409,48 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           ? (element as NoteElementType | ChordElementType).marks
           : null
       );
-      const bottoms = state.elements.map((element, i): number | null => {
+      const splits = state.elements.map((_, i) =>
+        marksOf[i] === null ? null : this.#articulationSplit(state, i)
+      );
+      const heightsOf = state.elements.map((element, i): number[] => {
         const marks = marksOf[i];
+        const split = splits[i];
+        return marks === null || split === null
+          ? []
+          : aboveMarkHeightsPx(
+              marks,
+              outsideArticulationHeightPx({
+                split,
+                scale: entryScale(element),
+                unitPx: NOTE_SCALE,
+              })
+            );
+      });
+      const placements = state.elements.map((element, i): number | null => {
         const inkTopY = this.#entryInkY(state, i, true, false);
-        if (
-          marks === null ||
-          inkTopY === null ||
-          aboveMarkHeightsPx(marks).length === 0
-        ) {
+        const split = splits[i];
+        if (split === null || inkTopY === null || heightsOf[i].length === 0) {
           return null;
         }
         const noteOrChord = element as NoteElementType | ChordElementType;
-        const headEdgeY = this.#outerHeadEdgeY(state, i, true) ?? inkTopY;
-        const headCenterY = headEdgeY + STAFF_Y_STEP;
+        const headCenterY = this.#headCenterYAbove(state, i) ?? inkTopY;
         const scale = entryScale(element);
+        const { articulation, stress } = split.inside;
         const articulationAbove =
           !state.stemDirections[i] &&
           noteOrChord.articulationStemAnchorBeamLevels === null &&
-          (noteOrChord.articulation !== null || noteOrChord.stress !== null);
+          (articulation !== null || stress !== null);
         const placement = aboveStackPlacement({
           inkTopY,
           articulation: articulationAbove
             ? {
                 topY:
                   headCenterY -
-                  articulationStackDepth(
-                    noteOrChord.articulation,
-                    noteOrChord.stress,
-                    scale
-                  ) *
+                  articulationStackDepth(articulation, stress, scale) *
                     NOTE_SCALE,
                 bottomY:
                   headCenterY -
-                  articulationStackNearDepth(
-                    noteOrChord.articulation,
-                    noteOrChord.stress,
-                    scale
-                  ) *
+                  articulationStackNearDepth(articulation, stress, scale) *
                     NOTE_SCALE,
               }
             : null,
@@ -7759,6 +8458,40 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         });
         lifts[i] = placement.articulationLiftPx;
         return placement.bottomY;
+      });
+      const slurs = this.#predictedSlurs(state);
+      const headAnchor = (i: number): CurvePoint =>
+        this.#slurAnchorAtHeads(state, i, splits[i], lifts[i] ?? 0);
+      const bottoms = placements.map((bottomY, i): number | null => {
+        if (bottomY === null) {
+          return null;
+        }
+        const halfWidth = this.#aboveStackHalfWidthPx(marksOf[i]);
+        const centerX = this.#headCenterX(state, i);
+        let clearY = bottomY;
+        for (const slur of slurs) {
+          if (
+            !slur.atHeads ||
+            slur.start === null ||
+            slur.end === null ||
+            (slur.start !== i && slur.end !== i)
+          ) {
+            continue;
+          }
+          const reach = curveReachAcross(
+            headAnchor(slur.start),
+            headAnchor(slur.end),
+            'above',
+            DEFAULT_BULGE_HEIGHT,
+            centerX - halfWidth,
+            centerX + halfWidth
+          );
+          clearY = Math.min(
+            clearY,
+            reach - CURVE_MID_THICKNESS_PX / 2 - SIGN_GAP_PX
+          );
+        }
+        return clearY;
       });
       const tops = state.elements.map((_, i): number | null => {
         const marks = marksOf[i];
@@ -7769,8 +8502,33 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           ? null
           : belowStackTopY({ inkBottomY, staffBottomLineY });
       });
-      const levelledBottoms = levelStackRows(bottoms, true);
+      const levelledBottoms = levelStackRows(
+        bottoms,
+        true,
+        this.#signArrowPairs(state)
+      );
       const levelledTops = levelStackRows(tops, false);
+      const stackTops = levelledBottoms.map((bottomY, i) =>
+        bottomY === null ? null : bottomY - stackHeightPx(heightsOf[i])
+      );
+      const fermataBottoms = state.elements.map((element, i) => {
+        const split = splits[i];
+        const stackTopY = stackTops[i];
+        if (split === null || !split.fermata || stackTopY === null) {
+          return null;
+        }
+        const halfWidth = FERMATA_HALF_WIDTH * NOTE_SCALE * entryScale(element);
+        const centerX = this.#headCenterX(state, i);
+        return fermataBottomY(
+          stackTopY,
+          this.#slurReachesOver(state, i, slurs, {
+            headAnchor,
+            stackTops,
+            x0: centerX - halfWidth,
+            x1: centerX + halfWidth,
+          })
+        );
+      });
       state.elements.forEach((element, i) => {
         const marks = marksOf[i];
         const bottomY = levelledBottoms[i];
@@ -7779,16 +8537,35 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           return;
         }
         const noteOrChord = element as NoteElementType | ChordElementType;
+        const fermataY = fermataBottoms[i];
+        const block =
+          bottomY === null
+            ? null
+            : signBlock(marks, this.#headCenterX(state, i), bottomY);
+        if (block !== null) {
+          this.#signBlocks.set(element, block);
+        }
         noteOrChord.markPlacement = {
           aboveBottomY: bottomY === null ? null : staffYOfContainerY(bottomY),
           articulationLiftPx: lifts[i] ?? 0,
           belowTopY: topY === null ? null : staffYOfContainerY(topY),
+          fermataBottomY:
+            fermataY === null ? null : staffYOfContainerY(fermataY),
         };
-        if (bottomY !== null) {
+        const stackTopY = stackTops[i];
+        const split = splits[i];
+        if (fermataY !== null && split !== null) {
           this.#markTopYs.set(
             element,
-            bottomY - stackHeightPx(aboveMarkHeightsPx(marks))
+            fermataY -
+              stackedFermataHeightPx({
+                split,
+                scale: entryScale(element),
+                unitPx: NOTE_SCALE,
+              })
           );
+        } else if (stackTopY !== null) {
+          this.#markTopYs.set(element, stackTopY);
         }
         if (topY !== null) {
           this.#markBottomYs.set(element, topY + belowMarksHeightPx(marks));
@@ -7802,6 +8579,801 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       }
     }
     this.#markedElements = placed;
+  }
+
+  // Entry i's note or chord; null for a rest.
+  #noteOrChordAt(
+    state: VoiceRenderState,
+    i: number
+  ): NoteElementType | ChordElementType | null {
+    const element = state.elements[i];
+    return element !== undefined &&
+      (isNoteNodeName(element.nodeName) || isChordNodeName(element.nodeName))
+      ? (element as NoteElementType | ChordElementType)
+      : null;
+  }
+
+  // The next note or chord after entry i in its voice, past rests; null at
+  // the bar's end.
+  #nextNoteOrChordIndex(state: VoiceRenderState, i: number): number | null {
+    for (let j = i + 1; j < state.elements.length; j++) {
+      if (this.#noteOrChordAt(state, j) !== null) {
+        return j;
+      }
+    }
+    return null;
+  }
+
+  // Entries joined by a sign arrow, whose sign rows line up as one.
+  #signArrowPairs(state: VoiceRenderState): [number, number][] {
+    const pairs: [number, number][] = [];
+    state.elements.forEach((_, i) => {
+      if (this.#noteOrChordAt(state, i)?.signArrow !== true) {
+        return;
+      }
+      const j = this.#nextNoteOrChordIndex(state, i);
+      if (j !== null) {
+        pairs.push([i, j]);
+      }
+    });
+    return pairs;
+  }
+
+  // Where an arrow meets entry i's signs (container px); with none, the
+  // head's centre.
+  #signBoxOf(state: VoiceRenderState, i: number): SignBox {
+    const block = this.#signBlocks.get(state.elements[i]);
+    if (block === undefined) {
+      const x = this.#headCenterX(state, i);
+      return { left: x, right: x, y: 0, signed: false };
+    }
+    return {
+      left: block.bottom.left,
+      right: block.right,
+      y: block.bottom.centerY,
+      signed: true,
+    };
+  }
+
+  #warnSign(element: Element, message: string): void {
+    if (this.#signWarnings.get(element) !== message) {
+      this.#signWarnings.set(element, message);
+      console.warn(`[music-staff] ${message}`, element);
+    }
+  }
+
+  // Room (px) past an entry's SVG box for the shortest sign arrow with a
+  // head, from its signs (or its head's centre) to the next entry's.
+  #signArrowReserve(state: VoiceRenderState, index: number): number {
+    const element = this.#noteOrChordAt(state, index);
+    if (element === null || !element.signArrow) {
+      return 0;
+    }
+    const next = this.#nextNoteOrChordIndex(state, index);
+    const nextSigns =
+      next === null ? [] : this.#noteOrChordAt(state, next)?.sign ?? [];
+    const ownSigns = element.sign ?? [];
+    const ownHalf =
+      ownSigns.length === 0
+        ? 0
+        : Math.max(...ownSigns.map(signWidthPx)) / 2 + SIGN_ARROW_GAP_PX;
+    const nextHalf = nextSigns.length === 0 ? 0 : signWidthPx(nextSigns[0]) / 2;
+    return (
+      NOTE_SVG_WIDTH / 2 +
+      entryCenterShiftPx(state.elements[index]) +
+      ownHalf +
+      SIGN_ARROW_HEADED_MIN_PX +
+      SIGN_ARROW_GAP_PX +
+      nextHalf -
+      NOTE_SVG_WIDTH
+    );
+  }
+
+  // Topmost ink (container Y) under a passage line over `span`: every
+  // entry's own ink and marks, tuplet brackets, and the slurs, ties and
+  // glissandos there. Null with none.
+  #signLineInkTopY(span: { left: number; right: number }): number | null {
+    const tops: number[] = [];
+    for (const [voiceKey, state] of this.#voiceRenderStates) {
+      for (const j of state.noteXPositions.keys()) {
+        const top = this.#inkTopUnderLabel(
+          voiceKey,
+          state,
+          j,
+          span,
+          true,
+          true
+        );
+        if (top !== null) {
+          tops.push(top);
+        }
+      }
+    }
+    const connectorTop = this.#connectorTopUnderLabel(span);
+    if (connectorTop !== null) {
+      tops.push(connectorTop);
+    }
+    return tops.length === 0 ? null : Math.min(...tops);
+  }
+
+  // A rhythm line's note's signs, as marks of their own: the note leaves
+  // them to the staff.
+  #rhythmSignMarks(element: NoteChordOrRestElementType): NoteMarks | null {
+    if (!isNoteNodeName(element.nodeName)) {
+      return null;
+    }
+    const note = element as NoteElementType;
+    const marks = resolveNoteMarks({
+      sign: note.sign,
+      signDirection: note.signDirection,
+      fingering: null,
+      fingeringDirection: 'vertical',
+      fingeringPlacement: 'above',
+      fingeringRef: null,
+    });
+    return marks === null || marks.signs.length === 0 ? null : marks;
+  }
+
+  // Where the rhythm line's heads sit (staff Y): over the stave, clear of
+  // every other track's ink and the signs above it, with room under the
+  // heads for its ties and its own signs.
+  #rhythmLineHeadStaffY(
+    states: ReadonlyMap<VoiceKey, VoiceRenderState>,
+    rhythmElements: readonly NoteChordOrRestElementType[]
+  ): number {
+    let ownInkTopY: number | null = null;
+    for (const [voiceKey, state] of states) {
+      state.elements.forEach((element, j) => {
+        let top = this.#entryInkY(state, j, true, false);
+        if (top === null) {
+          return;
+        }
+        // A tuplet's bracket stays with its notes, under the line.
+        top = Math.min(
+          top,
+          this.#aboveStaffDecorationTopY(voiceKey, state, j, true) ?? top
+        );
+        const marks =
+          isNoteNodeName(element.nodeName) || isChordNodeName(element.nodeName)
+            ? (element as NoteElementType | ChordElementType).marks
+            : null;
+        if (marks !== null) {
+          top -= SIGN_GAP_PX + stackHeightPx(aboveMarkHeightsPx(marks));
+        }
+        ownInkTopY = ownInkTopY === null ? top : Math.min(ownInkTopY, top);
+      });
+    }
+    const signsPx = Math.max(
+      0,
+      ...rhythmElements.map((element) => {
+        const marks = this.#rhythmSignMarks(element);
+        return marks === null ? 0 : stackHeightPx(signItemHeightsPx(marks));
+      })
+    );
+    if (this.rhythmOnly) {
+      return (STAFF_TOP_LINE_Y + STAFF_BOTTOM_LINE_Y) / 2;
+    }
+    const headY = rhythmLineY({
+      staffTopY: containerYOfStaffY(STAFF_TOP_LINE_Y),
+      ownInkTopY,
+      belowHeadPx:
+        signsPx > 0
+          ? RHYTHM_LINE_SIGN_DROP_PX + signsPx
+          : RHYTHM_LINE_TIE_ROOM_PX,
+    });
+    return headY - STAFF_Y_PADDING + NOTE_HEAD_Y_OFFSET_CORRECTION;
+  }
+
+  // The rhythm line's signs, stacked down from under its ties.
+  #layoutRhythmSigns(): void {
+    this.#rhythmSigns = [];
+    const state = this.#voiceRenderStates.get('rhythm');
+    if (state === undefined || this.#rhythmLineStaffY === null) {
+      return;
+    }
+    const topY =
+      containerYOfStaffY(this.#rhythmLineStaffY) + RHYTHM_LINE_SIGN_DROP_PX;
+    state.elements.forEach((element, i) => {
+      const marks = this.#rhythmSignMarks(element);
+      const block =
+        marks === null
+          ? null
+          : signBlockBelow(marks, this.#headCenterX(state, i), topY);
+      if (marks === null || block === null) {
+        return;
+      }
+      this.#signBlocks.set(element, block);
+      block.centers.forEach(({ x, y }, k) =>
+        this.#rhythmSigns.push({ sign: marks.signs[k], x, y })
+      );
+    });
+  }
+
+  // Places each voice's passage lines (over every entry between their ends,
+  // level, clear of the ink under them), the arrows from one entry's signs to
+  // the next one's, and the sign trills to the end of their tie chains.
+  #layoutSignLines(): void {
+    this.#placedSignLines.clear();
+    this.#signInk.clear();
+    this.#ownSignLineRows.clear();
+    const inComposition = this.closest(MUSIC_COMPOSITION) !== null;
+    const continuations = this.#signLineContinuations;
+    const staffTopLineY = containerYOfStaffY(STAFF_TOP_LINE_Y);
+    const leftEdgeX = -this.describeEndX;
+    const rightEdgeX =
+      this.#notesAreaEndX + this.endWarningSpace.width + this.endBarlineReserve;
+    for (const [voiceKey, state] of this.#voiceRenderStates) {
+      const placed: PlacedSignLines = {
+        lines: [],
+        restated: [],
+        arrows: [],
+        trills: [],
+      };
+      // A rhythm line's signs hang under its heads: its lines keep to them.
+      const rhythmSignTopY =
+        voiceKey === 'rhythm' && this.#rhythmLineStaffY !== null
+          ? containerYOfStaffY(this.#rhythmLineStaffY) +
+            RHYTHM_LINE_SIGN_DROP_PX
+          : null;
+      const entering = continuations?.entering.get(voiceKey) ?? null;
+      const { spans, warnings } = signLineSpans(
+        state.elements.map((element, i) => {
+          const entry = this.#noteOrChordAt(state, i);
+          return {
+            signLine: entry?.signLine ?? null,
+            signed: this.#signBlocks.has(element),
+            rest: entry === null,
+          };
+        }),
+        {
+          openStart: entering !== null,
+          openEnd:
+            inComposition &&
+            (continuations === null || continuations.leaving.has(voiceKey)),
+        }
+      );
+      if (!inComposition) {
+        for (const { index, message } of warnings) {
+          this.#warnSign(state.elements[index], message);
+        }
+      }
+      for (const span of spans) {
+        const startElement =
+          span.start === null ? entering?.start : state.elements[span.start];
+        if (startElement === undefined) {
+          continue;
+        }
+        let x1: number;
+        let signY: number;
+        let restated: { sign: NoteSign; x: number; half: number } | null = null;
+        const startBlock =
+          span.start === null ? undefined : this.#signBlocks.get(startElement);
+        if (startBlock !== undefined) {
+          x1 = startBlock.top.right + SIGN_LINE_START_GAP_PX;
+          signY = startBlock.top.centerY;
+        } else {
+          const signs =
+            (startElement as NoteElementType | ChordElementType).sign ?? [];
+          const first = this.#nextNoteOrChordIndex(state, -1);
+          if (
+            entering?.restate === true &&
+            signs.length > 0 &&
+            first !== null
+          ) {
+            const sign = signs[signs.length - 1];
+            const x = this.#headCenterX(state, first);
+            const half = signWidthPx(sign) / 2;
+            restated = { sign, x, half };
+            x1 = x + half + SIGN_LINE_START_GAP_PX;
+            signY =
+              rhythmSignTopY !== null
+                ? rhythmSignTopY + signHeightPx(sign) / 2
+                : staffTopLineY -
+                  SIGN_STAFF_CLEARANCE_PX -
+                  signHeightPx(sign) / 2;
+          } else {
+            x1 = leftEdgeX;
+            signY = rhythmSignTopY ?? staffTopLineY - SIGN_STAFF_CLEARANCE_PX;
+          }
+        }
+        // It stops short of the end entry's own signs.
+        const endBlock =
+          span.end === null
+            ? undefined
+            : this.#signBlocks.get(state.elements[span.end]);
+        const x2 =
+          span.end === null
+            ? rightEdgeX
+            : endBlock !== undefined
+            ? endBlock.left - SIGN_LINE_END_GAP_PX
+            : (state.noteXPositions.get(span.end) ?? 0) +
+              this.#entryInkRight(state, span.end) +
+              SIGN_LINE_END_GAP_PX;
+        const inkTop = this.#signLineInkTopY({
+          left: restated === null ? x1 : restated.x - restated.half,
+          right: x2,
+        });
+        let y =
+          inkTop === null || rhythmSignTopY !== null
+            ? signY
+            : Math.min(
+                signY,
+                inkTop - SIGN_GAP_PX - (restated === null ? 0 : restated.half)
+              );
+        if (span.start === null || span.end === null) {
+          this.#ownSignLineRows.set(startElement, y);
+          const shared = continuations?.rows.get(startElement);
+          if (shared !== undefined) {
+            y = Math.min(y, shared);
+          }
+        }
+        placed.lines.push({ x1, x2, y, hook: span.hook });
+        if (restated !== null) {
+          placed.restated.push({ sign: restated.sign, x: restated.x, y });
+        }
+      }
+      state.elements.forEach((element, i) => {
+        const entry = this.#noteOrChordAt(state, i);
+        if (entry === null || !entry.signArrow) {
+          return;
+        }
+        const next = this.#nextNoteOrChordIndex(state, i);
+        if (next === null) {
+          if (!inComposition) {
+            this.#warnSign(
+              element,
+              'sign-arrow leads to no next note; drawing no arrow'
+            );
+          }
+          return;
+        }
+        if (!this.#signBlocks.has(state.elements[next])) {
+          this.#warnSign(
+            element,
+            'sign-arrow leads to a note with no sign; drawing no arrow'
+          );
+          return;
+        }
+        const arrow = signArrowSegments(
+          this.#signBoxOf(state, i),
+          this.#signBoxOf(state, next)
+        );
+        if (arrow === null) {
+          this.#warnSign(
+            element,
+            'no room for the sign arrow; drawing no arrow'
+          );
+          return;
+        }
+        placed.arrows.push(arrow);
+      });
+      state.elements.forEach((element, i) => {
+        const block = this.#signBlocks.get(element);
+        if (
+          block === undefined ||
+          this.#noteOrChordAt(state, i)?.drawnSignTrill !== true
+        ) {
+          return;
+        }
+        let last = i;
+        while (
+          last + 1 < state.elements.length &&
+          tiesOn(this.#noteOrChordAt(state, last)?.tie) &&
+          this.#noteOrChordAt(state, last + 1) !== null
+        ) {
+          last++;
+        }
+        const leaves =
+          last === state.elements.length - 1 &&
+          tiesOn(this.#noteOrChordAt(state, last)?.tie);
+        const x1 = block.right + SIGN_TRILL_GAP_PX;
+        const x2 =
+          leaves && inComposition
+            ? rightEdgeX
+            : this.#phonemeSpanEndX(voiceKey, state, last);
+        if (x2 > x1) {
+          placed.trills.push({ x1, x2, y: block.middleY });
+        }
+      });
+      this.#placedSignLines.set(voiceKey, placed);
+      this.#signInk.set(voiceKey, [
+        ...placed.lines.map(({ x1, x2, y }) => ({
+          left: x1,
+          right: x2,
+          top: y,
+        })),
+        ...placed.restated.map(({ sign, x, y }) => ({
+          left: x - signWidthPx(sign) / 2,
+          right: x + signWidthPx(sign) / 2,
+          top: y - signHeightPx(sign) / 2,
+        })),
+        ...placed.arrows.map(({ x1, x2, y }) => ({
+          left: x1,
+          right: x2,
+          top: y - SIGN_ARROW_HEAD_WIDTH_PX / 2,
+        })),
+        ...placed.trills.map(({ x1, x2, y }) => ({
+          left: x1,
+          right: x2,
+          top: y - TRILL_WAVE_HEIGHT_PX / 2,
+        })),
+      ]);
+    }
+  }
+
+  // Topmost Y (container) of the passage lines, arrows and sign trills over
+  // `span` (any voice's, or `voiceKey`'s only); null with none.
+  #signInkTopOver(
+    span: { left: number; right: number } | null,
+    voiceKey: VoiceKey | null = null
+  ): number | null {
+    const tops = [...this.#signInk]
+      .filter(([key]) => voiceKey === null || key === voiceKey)
+      .flatMap(([, rects]) => rects)
+      .filter(
+        (rect) =>
+          span === null || (rect.left <= span.right && rect.right >= span.left)
+      )
+      .map((rect) => rect.top);
+    return tops.length === 0 ? null : Math.min(...tops);
+  }
+
+  #renderSignLines(remainingWidth: number): void {
+    for (const voiceKey of this.#voiceRenderStates.keys()) {
+      const container = this.#containerFor(
+        this.#signLineContainers,
+        voiceKey,
+        'sign-lines-container'
+      );
+      this.#sizeVoiceContainer(container, remainingWidth);
+      container.innerHTML = '';
+      const placed = this.#placedSignLines.get(voiceKey);
+      if (placed === undefined) {
+        continue;
+      }
+      for (const { x1, x2, y, hook } of placed.lines) {
+        container.appendChild(createSignLineSvg(x1, x2, y, hook));
+      }
+      for (const { sign, x, y } of placed.restated) {
+        container.appendChild(createSignGlyph(sign, x, y));
+      }
+      if (voiceKey === 'rhythm') {
+        for (const { sign, x, y } of this.#rhythmSigns) {
+          container.appendChild(createSignGlyph(sign, x, y));
+        }
+      }
+      for (const { x1, x2, y, head } of placed.arrows) {
+        container.appendChild(createSignArrowSvg(x1, x2, y, head));
+      }
+      for (const { x1, x2, y } of placed.trills) {
+        const trill = createSignTrillSvg(x1, x2, y);
+        if (trill !== null) {
+          container.appendChild(trill);
+        }
+      }
+    }
+  }
+
+  /**
+   * Where an arrow meets an entry's signs, and the middle of its signs a
+   * sign trill runs at (client px). Null for an entry not drawn here.
+   */
+  signBoxes(element: Element): { box: SignBox; middleY: number } | null {
+    for (const [voiceKey, state] of this.#voiceRenderStates) {
+      const i = state.elements.indexOf(element as NoteChordOrRestElementType);
+      if (i < 0 || this.#noteOrChordAt(state, i) === null) {
+        continue;
+      }
+      const matrix = this.#signLineContainers
+        .get(voiceKey)
+        ?.getScreenCTM?.() ?? { a: 1, d: 1, e: 0, f: 0 };
+      const box = this.#signBoxOf(state, i);
+      const block = this.#signBlocks.get(element);
+      const toClientX = (x: number) => matrix.a * x + matrix.e;
+      const toClientY = (y: number) => matrix.d * y + matrix.f;
+      return {
+        box: {
+          left: toClientX(box.left),
+          right: toClientX(box.right),
+          y: toClientY(box.y),
+          signed: box.signed,
+        },
+        middleY: toClientY(block?.middleY ?? box.y),
+      };
+    }
+    return null;
+  }
+
+  /**
+   * The height each passage line crossing this bar's barlines needs here
+   * (local px), by its start entry, before any shared with other bars.
+   */
+  ownSignLineRows(): ReadonlyMap<Element, number> {
+    return this.#ownSignLineRows;
+  }
+
+  /**
+   * The height each harmonic-series line crossing this bar's barlines needs
+   * here (local px), by its label's entry, before any shared with other bars.
+   */
+  ownHarmonicSeriesRows(): ReadonlyMap<Element, number> {
+    return this.#ownSeriesRows;
+  }
+
+  /**
+   * Set by the ancestor <music-composition> for harmonic-series lines over a
+   * barline. Compared by content.
+   */
+  get harmonicSeriesContinuations(): HarmonicSeriesContinuations | null {
+    return this.#harmonicSeriesContinuations;
+  }
+
+  set harmonicSeriesContinuations(value: HarmonicSeriesContinuations | null) {
+    if (passageContinuationsEqual(this.#harmonicSeriesContinuations, value)) {
+      return;
+    }
+    this.#harmonicSeriesContinuations = value;
+    this.#renderNotes();
+  }
+
+  /**
+   * Set by the ancestor <music-composition> for passage lines over a
+   * barline. Compared by content.
+   */
+  get signLineContinuations(): SignLineContinuations | null {
+    return this.#signLineContinuations;
+  }
+
+  set signLineContinuations(value: SignLineContinuations | null) {
+    if (passageContinuationsEqual(this.#signLineContinuations, value)) {
+      return;
+    }
+    this.#signLineContinuations = value;
+    this.#renderNotes();
+  }
+
+  // Entry i's articulation, split around its marks; null for a rest.
+  #articulationSplit(
+    state: VoiceRenderState,
+    i: number
+  ): ArticulationSplit | null {
+    const element = state.elements[i];
+    if (
+      !isNoteNodeName(element.nodeName) &&
+      !isChordNodeName(element.nodeName)
+    ) {
+      return null;
+    }
+    const noteOrChord = element as NoteElementType | ChordElementType;
+    return splitArticulationForSigns({
+      articulation: noteOrChord.articulation ?? null,
+      stress: noteOrChord.stress ?? null,
+      marks: noteOrChord.marks,
+      articulationAbove:
+        !state.stemDirections[i] &&
+        noteOrChord.articulationStemAnchorBeamLevels === null,
+    });
+  }
+
+  // Container Y of entry i's top head's centre; null for a rest.
+  #headCenterYAbove(state: VoiceRenderState, i: number): number | null {
+    const edgeY = this.#outerHeadEdgeY(state, i, true);
+    return edgeY === null ? null : edgeY + STAFF_Y_STEP;
+  }
+
+  #aboveStackHalfWidthPx(marks: NoteMarks | null): number {
+    return marks === null
+      ? 0
+      : Math.max(marksWidthPx(marks), ...marks.signs.map(signHeightPx)) / 2;
+  }
+
+  // The x a slur end on entry i takes: its head's centre, as the connector
+  // builder reads it off the element's box.
+  #slurAnchorX(state: VoiceRenderState, i: number): number {
+    const element = state.elements[i];
+    return (
+      (state.noteXPositions.get(i) ?? 0) +
+      NOTE_SVG_WIDTH / 2 +
+      entryCenterShiftPx(element)
+    );
+  }
+
+  // Where a slur above ends on entry i at its heads, clear of the length marks
+  // under its signs.
+  #slurAnchorAtHeads(
+    state: VoiceRenderState,
+    i: number,
+    split: ArticulationSplit | null,
+    liftPx: number
+  ): CurvePoint {
+    const headCenterY = this.#headCenterYAbove(state, i) ?? 0;
+    let y = headCenterY - SLUR_NOTEHEAD_OFFSET_PX;
+    const inside = split?.inside ?? null;
+    if (
+      inside !== null &&
+      !state.stemDirections[i] &&
+      (inside.articulation !== null || inside.stress !== null)
+    ) {
+      const topY =
+        headCenterY -
+        articulationStackDepth(
+          inside.articulation,
+          inside.stress,
+          entryScale(state.elements[i])
+        ) *
+          NOTE_SCALE -
+        liftPx;
+      y = Math.min(y, topY - SLUR_ARTICULATION_CLEARANCE_PX);
+    }
+    return { x: this.#slurAnchorX(state, i), y };
+  }
+
+  // The slurs over a voice's entries that this staff can place: each `slur`
+  // pair, open where it continues past the bar, and each `slur-group` segment
+  // touching it. `atHeads` marks a short slur that stays at the heads.
+  #predictedSlurs(state: VoiceRenderState): PredictedSlur[] {
+    const slurs: PredictedSlur[] = [];
+    const isEntry = (i: number): boolean => {
+      const name = state.elements[i].nodeName;
+      return isNoteNodeName(name) || isChordNodeName(name);
+    };
+    const open: number[] = [];
+    const voiceSide = voiceSideOf(state);
+    state.elements.forEach((element, i) => {
+      if (!isEntry(i)) {
+        return;
+      }
+      const role = (element as NoteElementType | ChordElementType).slur;
+      if (role === 'start') {
+        open.push(i);
+        return;
+      }
+      if (role !== 'end') {
+        return;
+      }
+      const start = open.pop() ?? null;
+      let atHeads = false;
+      if (start !== null) {
+        let entriesBetween = 0;
+        for (let k = start + 1; k < i; k++) {
+          entriesBetween += isEntry(k) ? 1 : 0;
+        }
+        const passesStems =
+          state.stemDirections[start] || state.stemDirections[i];
+        atHeads = slurStaysAtHeads({
+          entriesBetween,
+          signsAbove: [start, i].some(
+            (k) =>
+              ((state.elements[k] as NoteElementType | ChordElementType).marks
+                ?.signs.length ?? 0) > 0
+          ),
+          side: voiceSide ?? (passesStems ? 'below' : 'above'),
+          passesStems,
+        });
+      }
+      slurs.push({ start, end: i, atHeads, group: false });
+    });
+    for (const start of open) {
+      slurs.push({ start, end: null, atHeads: false, group: false });
+    }
+    const root: ParentNode =
+      this.closest(MUSIC_COMPOSITION) ?? this.closest(MUSIC_MEASURE) ?? this;
+    const membersByGroup = new Map<string, Element[]>();
+    state.elements.forEach((element, i) => {
+      if (!isEntry(i)) {
+        return;
+      }
+      const groupId = (element as NoteElementType | ChordElementType).slurGroup;
+      if (groupId === null) {
+        return;
+      }
+      let members = membersByGroup.get(groupId);
+      if (members === undefined) {
+        members = Array.from(
+          root.querySelectorAll<Element>('[slur-group]')
+        ).filter(
+          (member) =>
+            member.getAttribute('slur-group') === groupId &&
+            (isNoteNodeName(member.nodeName) ||
+              isChordNodeName(member.nodeName))
+        );
+        membersByGroup.set(groupId, members);
+      }
+      const at = members.indexOf(element);
+      const previous = at > 0 ? members[at - 1] : null;
+      const next = at >= 0 && at < members.length - 1 ? members[at + 1] : null;
+      if (previous !== null) {
+        const p = state.elements.indexOf(
+          previous as NoteChordOrRestElementType
+        );
+        slurs.push({
+          start: p < 0 ? null : p,
+          end: i,
+          atHeads: false,
+          group: true,
+        });
+      }
+      if (
+        next !== null &&
+        !state.elements.includes(next as NoteChordOrRestElementType)
+      ) {
+        slurs.push({ start: i, end: null, atHeads: false, group: true });
+      }
+    });
+    return slurs;
+  }
+
+  // Where each slur over entry i reaches across [x0, x1] (container Y, above):
+  // a slur ending or starting there from its anchor, one passing over it from
+  // the arc between its ends. A slur continuing past the bar is taken as
+  // level with its anchor at the bar's edge.
+  #slurReachesOver(
+    state: VoiceRenderState,
+    i: number,
+    slurs: readonly PredictedSlur[],
+    context: {
+      headAnchor: (k: number) => CurvePoint;
+      stackTops: readonly (number | null)[];
+      x0: number;
+      x1: number;
+    }
+  ): number[] {
+    const { headAnchor, stackTops, x0, x1 } = context;
+    const markedAnchor = (k: number): CurvePoint => {
+      const atHeads = headAnchor(k);
+      const stackTopY = stackTops[k];
+      return {
+        x: atHeads.x,
+        y:
+          stackTopY === null
+            ? atHeads.y
+            : Math.min(atHeads.y, stackTopY - SLUR_ARTICULATION_CLEARANCE_PX),
+      };
+    };
+    const anchorOf = (slur: PredictedSlur, k: number): CurvePoint => {
+      const own = slur.atHeads ? headAnchor(k) : markedAnchor(k);
+      if (!slur.group) {
+        return own;
+      }
+      const inner = slurs.find(
+        (other) =>
+          !other.group &&
+          ((other.start === k && slur.start === k) ||
+            (other.end === k && slur.end === k))
+      );
+      if (inner === undefined) {
+        return own;
+      }
+      const innerY = (inner.atHeads ? headAnchor(k) : markedAnchor(k)).y;
+      return { x: own.x, y: anchorYPastSharedEnd(own.y, innerY, 'above') };
+    };
+    const leftEdgeX = this.describeEndX;
+    const rightEdgeX = this.describeEndX + this.#notesAreaEndX;
+    const reaches: number[] = [];
+    for (const slur of slurs) {
+      const { start, end } = slur;
+      const covers =
+        (start === null || start <= i) && (end === null || end >= i);
+      if (!covers || (start === null && end === null)) {
+        continue;
+      }
+      const bulge = DEFAULT_BULGE_HEIGHT + (slur.group ? BULGE_STEP_PX : 0);
+      const from =
+        start === null
+          ? { x: leftEdgeX, y: anchorOf(slur, end as number).y }
+          : anchorOf(slur, start);
+      const to =
+        end === null
+          ? { x: rightEdgeX, y: anchorOf(slur, start as number).y }
+          : anchorOf(slur, end);
+      let reach = curveReachAcross(from, to, 'above', bulge, x0, x1);
+      const stackTopY = stackTops[i];
+      if (start !== i && end !== i && stackTopY !== null) {
+        reach = Math.min(reach, stackTopY - SLUR_ARTICULATION_CLEARANCE_PX);
+      }
+      reaches.push(reach);
+    }
+    return reaches;
   }
 
   // Outermost Y (container) a voice's marks reach toward one side; null with
@@ -7870,10 +9442,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         reach = Math.max(reach, sign * (tip - headCenterY));
       }
     } else {
+      const inside = this.#articulationSplit(state, i)?.inside;
       reach = Math.max(
         reach,
-        articulationStackDepth(noteOrChord.articulation, noteOrChord.stress) *
-          NOTE_SCALE
+        articulationStackDepth(
+          inside?.articulation ?? null,
+          inside?.stress ?? null
+        ) * NOTE_SCALE
       );
     }
     return headCenterY + sign * reach;
@@ -8422,6 +9997,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
         lift = Math.max(lift, TRILL_ABOVE_STAFF_BOTTOM_Y - requiredY);
       }
     }
+    const signInkTop = this.#signInkTopOver({ left: startX, right: endX });
+    if (signInkTop !== null) {
+      lift = Math.max(
+        lift,
+        TRILL_ABOVE_STAFF_BOTTOM_Y - (signInkTop - TRILL_ABOVE_STAFF_GAP_PX)
+      );
+    }
     // Signs under the line, in any voice.
     for (const state of this.#voiceRenderStates.values()) {
       for (const [i, x] of state.noteXPositions) {
@@ -8820,6 +10402,12 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
           ? []
           : [above ? Math.min(...ys) : Math.max(...ys)];
       }),
+      ...state.elements.flatMap((_, index) =>
+        this.#slidesOf(state, index).map(({ slide, y }) => {
+          const { height } = slideSizePx(slide.style);
+          return above ? y - height : y + height;
+        })
+      ),
     ];
     if (tipYs.length === 0) {
       return null;
@@ -8997,9 +10585,13 @@ export abstract class StaffNotationElementBase extends StaffElementBase {
       }
     }
 
-    const marksTop = this.#markReachY(state, true);
-    if (marksTop !== null && marksTop < 0) {
-      budget = Math.max(budget, Math.ceil(-marksTop) + 2);
+    for (const top of [
+      this.#markReachY(state, true),
+      this.#signInkTopOver(null, voiceKey),
+    ]) {
+      if (top !== null && top < 0) {
+        budget = Math.max(budget, Math.ceil(-top) + 2);
+      }
     }
 
     const breathMarkTop = this.#breathMarkTopY(voiceKey, state);

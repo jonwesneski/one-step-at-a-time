@@ -26,7 +26,9 @@ import {
   type ResolvedBend,
 } from '../../rules/glissandoRules';
 import { GraceNoteDescriptor } from '../../rules/graceRules';
+import { splitArticulationForSigns } from '../../rules/markStackRules';
 import { isHeadless } from '../../rules/noteheadRules';
+import type { Slide } from '../../rules/slideRules';
 import {
   durationToBase,
   durationToDotCount,
@@ -59,6 +61,7 @@ import {
   BREATH_MARK_STANDALONE_GAP_PX,
   GRACE_MAIN_GAP_PX,
   SIGN_GAP_PX,
+  SLIDE_INK_GAP_PX,
   STAFF_TOP_LINE_Y,
   STAFF_Y_PADDING,
   STAFF_Y_STEP,
@@ -102,6 +105,11 @@ import {
   type NoteProps,
 } from './note';
 import { createStandalonePhonemesSvg } from './phonemes';
+import {
+  appendStandaloneSlides,
+  NO_SLIDE_ROOM,
+  type SlideRoom,
+} from './slides';
 import { createStemMarkSvg } from './stemMark';
 import {
   appendTechniqueLabels,
@@ -116,6 +124,7 @@ import { createTrillSignSvg } from './trill';
 type ChordProps = Omit<
   NoteProps,
   | 'qualifiedElementName'
+  | 'slides'
   | 'tailRoomStemExtension'
   | 'notehead'
   | 'accidental'
@@ -143,6 +152,8 @@ type ChordProps = Omit<
   trillFinishSlur?: TrillFinishSlur;
   // A standalone chord's bends, per tone.
   bends?: readonly (ResolvedBend | null)[];
+  // A standalone chord's slides: its own (`tone` null) and its tones'.
+  chordSlides?: readonly { slide: Slide; tone: number | null }[];
 };
 
 export const createChordSvg = ({
@@ -177,17 +188,21 @@ export const createChordSvg = ({
   stemMark = null,
   marks = null,
   markPlacement = null,
+  signExtras = null,
   tremoloTuplet = null,
   articulationRepeatCount = 1,
   tremoloLabel = null,
   glissandoLabel = null,
+  harmonicSeries = null,
   techniqueText = null,
   techniqueTextBelow = false,
   phonemes = null,
   breathMark = null,
   bends = [],
+  chordSlides = [],
+  slideLeftReachPx = 0,
   scale = 1,
-}: ChordProps): [SVGElement | SVGGElement, number] => {
+}: ChordProps): [SVGElement | SVGGElement, number, SlideRoom] => {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.classList.add('chord');
   svg.dataset.duration = duration;
@@ -301,6 +316,13 @@ export const createChordSvg = ({
     base,
     noFlags
   );
+  const articulationSplit = splitArticulationForSigns({
+    articulation: articulation ?? null,
+    stress: stress ?? null,
+    marks,
+    articulationAbove: !stemUp && articulationStemAnchorBeamLevels === null,
+  });
+  const ownArticulation = articulationSplit.inside;
   // Outermost ink (px) above the chord, for a standalone label.
   let inkTopY =
     topHeadCenterY -
@@ -310,7 +332,12 @@ export const createChordSvg = ({
     inkTopY = Math.min(
       inkTopY,
       topHeadCenterY -
-        articulationStackDepth(articulation, stress, scale) * NOTE_SCALE
+        articulationStackDepth(
+          ownArticulation.articulation,
+          ownArticulation.stress,
+          scale
+        ) *
+          NOTE_SCALE
     );
   }
   // A breath mark sits beside the stem, clear of whatever is above the heads.
@@ -333,7 +360,12 @@ export const createChordSvg = ({
     inkBottomY = Math.max(
       inkBottomY,
       bottomHeadCenterY +
-        articulationStackDepth(articulation, stress, scale) * NOTE_SCALE
+        articulationStackDepth(
+          ownArticulation.articulation,
+          ownArticulation.stress,
+          scale
+        ) *
+          NOTE_SCALE
     );
   } else if (!stemless && !noStem) {
     inkBottomY = Math.max(inkBottomY, stemOuterY);
@@ -405,7 +437,14 @@ export const createChordSvg = ({
       toLocal(markPlacement?.aboveBottomY) ??
         Math.min(inkTopY, topHeadCenterY - headReach) - SIGN_GAP_PX,
       toLocal(markPlacement?.belowTopY) ??
-        Math.max(inkBottomY, bottomHeadCenterY + headReach) + SIGN_GAP_PX
+        Math.max(inkBottomY, bottomHeadCenterY + headReach) + SIGN_GAP_PX,
+      {
+        split: articulationSplit,
+        scale,
+        unitPx: NOTE_SCALE,
+        fermataBottomY: toLocal(markPlacement?.fermataBottomY),
+      },
+      signExtras
     );
     inkTopY = Math.min(inkTopY, reach.topY ?? inkTopY);
     inkBottomY = Math.max(inkBottomY, reach.bottomY ?? inkBottomY);
@@ -418,7 +457,8 @@ export const createChordSvg = ({
     techniqueLabels(
       tremoloLabel,
       glissandoLabel,
-      techniqueTextBelow ? null : techniqueText
+      techniqueTextBelow ? null : techniqueText,
+      harmonicSeries
     )
   );
   let belowBottomY = inkBottomY;
@@ -641,6 +681,47 @@ export const createChordSvg = ({
     );
   }
 
+  // A standalone chord sits inside its element's own SVG, so the element
+  // takes the room its slides need.
+  let slideRoom = NO_SLIDE_ROOM;
+  if (chordSlides.length > 0 && staffYCoordinates.length > 0) {
+    const headYs = staffYCoordinates.map(
+      (staffY) => STAFF_Y_PADDING + staffY - NOTE_HEAD_Y_OFFSET_CORRECTION
+    );
+    const tail = chordUpTailInk({
+      duration,
+      staffYCoordinates,
+      stemUp,
+      noFlags,
+      noStem,
+      stemExtension,
+      scale,
+    });
+    slideRoom = appendStandaloneSlides(
+      svg,
+      chordSlides.map(({ slide, tone }) => ({
+        slide,
+        y:
+          tone !== null
+            ? headYs[tone] ?? headYs[0]
+            : (slide.side === 'in') === (slide.direction === 'up')
+            ? Math.max(...headYs)
+            : Math.min(...headYs),
+      })),
+      columnLeftX -
+        arpeggioFootprint -
+        arpeggioHairpinFootprint -
+        slideLeftReachPx -
+        SLIDE_INK_GAP_PX,
+      Math.max(
+        chordHeadExtentPx(headInput).right,
+        dotLayout?.rightEdgeX ?? -Infinity,
+        tail?.right ?? -Infinity
+      ) + SLIDE_INK_GAP_PX,
+      NOTE_SVG_WIDTH
+    );
+  }
+
   // Grace notes — placed before the chord, left of its accidental column,
   // any leftward-displaced heads, and any arpeggio sign.
   if (graceNotes && graceNotes.length > 0 && staffYCoordinates.length > 0) {
@@ -798,8 +879,7 @@ export const createChordSvg = ({
     scale
   );
   const articulationMarks = createArticulationMarks({
-    articulation,
-    stress,
+    ...ownArticulation,
     stemUp,
     noteHeadCenterX,
     noteHeadCenterY:
@@ -838,7 +918,7 @@ export const createChordSvg = ({
     svg.appendChild(wrapper);
   }
 
-  return [svg, extremalYOffset];
+  return [svg, extremalYOffset, slideRoom];
 };
 
 export type ChordDotLayoutInput = {

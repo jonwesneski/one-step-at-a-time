@@ -9,6 +9,7 @@ import {
   MUSIC_LYRICS,
   MUSIC_NOTE,
   MUSIC_REST,
+  MUSIC_RHYTHM_LINE,
   MUSIC_TREMOLO,
   MUSIC_TUPLET,
   MUSIC_VOICE,
@@ -389,5 +390,86 @@ describe('flattenSlotElements — barline markers', () => {
       expect.stringContaining('<music-barline> inside <music-tuplet>')
     );
     warn.mockRestore();
+  });
+});
+
+describe('flattenStaffSlotElements with a rhythm line', () => {
+  const staffWith = (children: HTMLElement[]) => {
+    const staff = document.createElement('music-staff');
+    staff.append(...children);
+    return Array.from(staff.children);
+  };
+  const line = (children: HTMLElement[]) => {
+    const element = document.createElement(MUSIC_RHYTHM_LINE);
+    element.append(...children);
+    return element;
+  };
+
+  it('returns it as a stream of its own, not a voice', () => {
+    const tuplet = document.createElement(MUSIC_TUPLET);
+    const triplet = [note('C'), note('C'), note('C')];
+    tuplet.append(...triplet);
+    const rhythm = line([tuplet, rest()]);
+    const played = note('A');
+    const { voices, rhythmLine } = flattenStaffSlotElements(
+      staffWith([rhythm, played])
+    );
+    expect(voices.get(1)?.flatElements).toEqual([played]);
+    expect(rhythmLine?.flatElements).toHaveLength(4);
+    expect(rhythmLine?.tupletsByIndex.get(0)).toEqual([tuplet]);
+  });
+
+  it('stands beside <music-voice> siblings without hiding them', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const rhythm = line([note('C')]);
+    const { voices, rhythmLine } = flattenStaffSlotElements(
+      staffWith([rhythm, voice([note('E')]), voice([note('C')])])
+    );
+    expect(voices.size).toBe(2);
+    expect(rhythmLine?.flatElements).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('hides what a rhythm line can’t hold, and a second line', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const wrong = chord('C');
+    const second = line([note('C')]);
+    const { rhythmLine } = flattenStaffSlotElements(
+      staffWith([line([note('C'), wrong]), second])
+    );
+    expect(rhythmLine?.flatElements).toHaveLength(1);
+    expect(wrong.style.display).toBe('none');
+    expect(second.style.display).toBe('none');
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("<music-chord> isn't allowed in a rhythm line")
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('a staff has one rhythm line')
+    );
+    warn.mockRestore();
+  });
+
+  it('warns once per note about attributes the line doesn’t draw', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const loud = note('C');
+    loud.setAttribute('dynamic', 'f');
+    const children = staffWith([line([loud])]);
+    flattenStaffSlotElements(children);
+    flattenStaffSlotElements(children);
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('ignoring dynamic')
+      )
+    ).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('takes no rhythm line on any other staff', () => {
+    const staff = document.createElement('music-staff-vocal');
+    staff.append(line([note('C')]));
+    expect(
+      flattenStaffSlotElements(Array.from(staff.children)).rhythmLine
+    ).toBeNull();
   });
 });

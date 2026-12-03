@@ -1,4 +1,4 @@
-import { getClefRenderData } from '../rules/clefRules';
+import { clefWarning, getClefRenderData } from '../rules/clefRules';
 import { IClefElement } from '../types/elements';
 import { ClefType } from '../types/theory';
 import { CLEF_EVENTS, MUSIC_CLEF } from '../utils/consts';
@@ -12,7 +12,7 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
    * horizontal space but consumes no beat duration).
    *
    * @customElement music-clef
-   * @attr {'treble' | 'bass'} clef - Which clef to draw. Defaults to `treble`.
+   * @attr {'treble' | 'bass' | 'alto' | 'tenor'} clef - Which clef to draw. Defaults to `treble`.
    *
    * @example
    * <music-staff clef="treble">
@@ -61,6 +61,10 @@ if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
     }
 
     private render(): void {
+      const warning = clefWarning(this.getAttribute('clef'));
+      if (warning !== null) {
+        console.warn(`[${MUSIC_CLEF}] ${warning}`);
+      }
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- constructor creates it
       this.shadowRoot!.innerHTML = `
         <style>

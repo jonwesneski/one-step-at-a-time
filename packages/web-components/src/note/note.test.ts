@@ -2388,6 +2388,23 @@ describe('tremolo numeral, label and repeated articulation', () => {
     warn.mockRestore();
   });
 
+  it('draws valve trem. upright, warning without a tremolo', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const noteElement = standalone({
+      tremolo: 'unmeasured',
+      'tremolo-label': 'valve-trem',
+    });
+    const label = noteElement.shadowRoot!.querySelector('.tremolo-label')!;
+    expect(label.textContent).toBe('valve trem.');
+    expect(label.getAttribute('font-style')).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+    standalone({ 'tremolo-label': 'valve-trem' });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('tremolo-label="valve-trem" labels a tremolo')
+    );
+    warn.mockRestore();
+  });
+
   it('lists every label when one doesn’t parse', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     standalone({ 'tremolo-label': 'flutter' });
@@ -3573,6 +3590,42 @@ describe('signs', () => {
     expect(centerY(plus)).toBeLessThan(centerY(circle));
   });
 
+  it('draws an accent over its plus and a fermata on top, standalone', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.stemUp = false;
+    note.setAttribute('articulation', 'accent-fermata');
+    note.setAttribute('sign', 'plus');
+    document.body.appendChild(note);
+    const root = note.shadowRoot!;
+    const bottomOf = (selector: string) =>
+      Number(
+        root
+          .querySelector(selector)!
+          .getAttribute('transform')!
+          .match(/^translate\(\S+ (\S+)\)/)![1]
+      );
+    const plusY = Number(
+      root.querySelector('.signs .sign line:last-child')!.getAttribute('y1')
+    );
+    expect(root.querySelector('.articulations')).toBeNull();
+    expect(root.querySelector('.articulations-outside .accent')).not.toBeNull();
+    expect(bottomOf('.articulations-outside')).toBeLessThan(plusY);
+    expect(bottomOf('.fermata-outside')).toBeLessThan(
+      bottomOf('.articulations-outside')
+    );
+  });
+
+  it('keeps its articulation under the head when its stem is up', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('articulation', 'accent');
+    note.setAttribute('sign', 'plus');
+    document.body.appendChild(note);
+    expect(
+      note.shadowRoot!.querySelector('.articulations .accent')
+    ).not.toBeNull();
+    expect(note.shadowRoot!.querySelector('.articulations-outside')).toBeNull();
+  });
+
   it('warns about unknown entries and about a sign on a chord’s note', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const note = document.createElement(MUSIC_NOTE) as NoteElementType;
@@ -3618,6 +3671,7 @@ describe('signs', () => {
       aboveBottomY: note.staffY! - 40,
       articulationLiftPx: 12,
       belowTopY: null,
+      fermataBottomY: null,
     };
     const after = note
       .shadowRoot!.querySelector('.articulations line')!
@@ -3633,6 +3687,124 @@ describe('signs', () => {
       headY - 40 - SIGN_CROSS_SIZE_PX / 2
     );
   });
+});
+
+describe('hand-position signs', () => {
+  it('round-trips sign-line, sign-arrow, sign-direction and sign-trill, with defaults', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    expect(note.signLine).toBeNull();
+    expect(note.signArrow).toBe(false);
+    expect(note.signDirection).toBe('vertical');
+    expect(note.signTrill).toBe(false);
+    note.signLine = 'start';
+    note.signArrow = true;
+    note.signDirection = 'horizontal';
+    note.signTrill = true;
+    expect(note.getAttribute('sign-line')).toBe('start');
+    expect(note.hasAttribute('sign-arrow')).toBe(true);
+    expect(note.getAttribute('sign-direction')).toBe('horizontal');
+    expect(note.hasAttribute('sign-trill')).toBe(true);
+    note.signLine = null;
+    note.signArrow = false;
+    note.removeAttribute('sign-direction');
+    note.signTrill = false;
+    expect(
+      ['sign-line', 'sign-arrow', 'sign-direction', 'sign-trill'].some((name) =>
+        note.hasAttribute(name)
+      )
+    ).toBe(false);
+  });
+
+  it('draws a half-stopped sign as a circle with a plus inside', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('sign', 'circle-plus');
+    document.body.appendChild(note);
+    const glyph = note.shadowRoot!.querySelector('.sign-circle-plus')!;
+    expect(glyph.querySelectorAll('circle')).toHaveLength(1);
+    expect(glyph.querySelectorAll('line')).toHaveLength(2);
+  });
+
+  it('draws side-by-side signs in one row, in list order', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('sign', 'circle,plus');
+    note.setAttribute('sign-direction', 'horizontal');
+    document.body.appendChild(note);
+    const circle = note.shadowRoot!.querySelector('.sign-circle circle')!;
+    const arm = note.shadowRoot!.querySelector('.sign-plus line')!;
+    expect(Number(arm.getAttribute('y1'))).toBeCloseTo(
+      Number(circle.getAttribute('cy'))
+    );
+    expect(Number(arm.getAttribute('x1'))).toBeGreaterThan(
+      Number(circle.getAttribute('cx'))
+    );
+  });
+
+  it('runs a line, an arrow or a sign trill out of its signs standalone', () => {
+    const make = (attributes: Record<string, string>) => {
+      const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+      note.setAttribute('sign', 'plus');
+      for (const [name, value] of Object.entries(attributes)) {
+        note.setAttribute(name, value);
+      }
+      document.body.appendChild(note);
+      return note.shadowRoot!;
+    };
+    const line = make({ 'sign-line': 'start' }).querySelector('.sign-line')!;
+    expect(line.getAttribute('d')).not.toContain('V');
+    expect(
+      make({ 'sign-arrow': '' }).querySelector('.sign-arrow path')
+    ).not.toBeNull();
+    expect(
+      make({ 'sign-trill': '' }).querySelector('.sign-trill')
+    ).not.toBeNull();
+    const ended = make({ 'sign-line': 'end' });
+    expect(ended.querySelector('.sign-line')).toBeNull();
+  });
+
+  it('warns about values, a sign trill it can’t draw and these on a chord’s note', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const messages = () => warn.mock.calls.map(([message]) => String(message));
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('sign-line', 'begin');
+    note.setAttribute('sign-direction', 'diagonal');
+    note.setAttribute('sign-trill', '');
+    document.body.appendChild(note);
+    expect(messages()).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('sign-line="begin"'),
+        expect.stringContaining('sign-direction="diagonal"'),
+        expect.stringContaining('sign-trill needs a sign'),
+      ])
+    );
+    note.setAttribute('sign', 'plus');
+    note.setAttribute('trill', '');
+    expect(messages()).toContainEqual(
+      expect.stringContaining('drawing only the trill')
+    );
+    expect(note.shadowRoot!.querySelector('.sign-trill')).toBeNull();
+    const chord = document.createElement(MUSIC_CHORD);
+    const tone = document.createElement(MUSIC_NOTE);
+    tone.setAttribute('note', 'C');
+    tone.setAttribute('sign-arrow', '');
+    chord.appendChild(tone);
+    document.body.appendChild(chord);
+    expect(messages()).toContainEqual(
+      expect.stringContaining("sign-arrow on a chord's note is ignored")
+    );
+    warn.mockRestore();
+  });
+
+  it.each(['sign-line', 'sign-arrow', 'sign-direction', 'sign-trill'])(
+    'asks the staff to lay out again when %s changes',
+    (name) => {
+      const staff = makeStaff();
+      const note = renderNote(staff, 'G', 4);
+      const handler = jest.fn();
+      note.addEventListener(NOTE_EVENTS.NOTE_Y_CHANGE, handler);
+      note.setAttribute(name, name === 'sign-line' ? 'start' : 'horizontal');
+      expect(handler).toHaveBeenCalled();
+    }
+  );
 });
 
 describe('fingering', () => {
@@ -3811,4 +3983,193 @@ describe('music-note properties as a framework writes them', () => {
     Object.assign(note, { sign: undefined, size: undefined });
     expect(note.getAttributeNames()).toEqual([]);
   });
+});
+
+describe('harmonic series', () => {
+  it('round-trips harmonic-series and harmonic-series-stop', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    expect(note.harmonicSeries).toBeNull();
+    expect(note.harmonicSeriesStop).toBe(false);
+    note.harmonicSeries = 'Eb';
+    note.harmonicSeriesStop = true;
+    expect(note.getAttribute('harmonic-series')).toBe('Eb');
+    expect(note.hasAttribute('harmonic-series-stop')).toBe(true);
+    note.setAttribute('harmonic-series', 'IV');
+    expect(note.harmonicSeries).toBe('IV');
+    note.harmonicSeries = null;
+    note.harmonicSeriesStop = false;
+    expect(note.hasAttribute('harmonic-series')).toBe(false);
+    expect(note.hasAttribute('harmonic-series-stop')).toBe(false);
+  });
+
+  it('draws the label alone above a standalone note, with no line', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('harmonic-series', 'Eb');
+    note.setAttribute('harmonic-series-stop', '');
+    document.body.appendChild(note);
+    const label = note.shadowRoot!.querySelector('.harmonic-series-label')!;
+    expect(label.textContent).toBe('E');
+    expect(label.querySelector('.harmonic-series-accidental')).not.toBeNull();
+    expect(note.shadowRoot!.querySelector('.harmonic-series-line')).toBeNull();
+  });
+
+  it('warns about a value that isn’t a root, and on a chord’s note', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const messages = () => warn.mock.calls.map(([message]) => String(message));
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('harmonic-series', 'VIII');
+    expect(note.harmonicSeries).toBeNull();
+    expect(messages()).toContainEqual(
+      expect.stringContaining('harmonic-series="VIII" isn\'t a pitch letter')
+    );
+    const chord = document.createElement(MUSIC_CHORD);
+    const tone = document.createElement(MUSIC_NOTE);
+    tone.setAttribute('note', 'C');
+    tone.setAttribute('harmonic-series', 'F');
+    chord.appendChild(tone);
+    document.body.appendChild(chord);
+    expect(messages()).toContainEqual(
+      expect.stringContaining("harmonic-series on a chord's note is ignored")
+    );
+    warn.mockRestore();
+  });
+
+  it.each(['harmonic-series', 'harmonic-series-stop'])(
+    'asks its staff to re-lay out when %s changes',
+    (name) => {
+      const staff = document.createElement(MUSIC_STAFF);
+      const note = document.createElement(MUSIC_NOTE);
+      staff.appendChild(note);
+      document.body.appendChild(staff);
+      const handler = jest.fn();
+      note.addEventListener(NOTE_EVENTS.NOTE_Y_CHANGE, handler);
+      note.setAttribute(name, name === 'harmonic-series' ? 'F' : '');
+      expect(handler).toHaveBeenCalledTimes(1);
+    }
+  );
+});
+
+describe('jazz slides', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('round-trips slide-in, slide-out and their styles, curved by default', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    expect([note.slideIn, note.slideOut]).toEqual([null, null]);
+    expect([note.slideInStyle, note.slideOutStyle]).toEqual([
+      'curved',
+      'curved',
+    ]);
+    note.slideIn = 'up';
+    note.slideOut = 'down';
+    note.slideInStyle = 'wavy';
+    note.slideOutStyle = 'wavy';
+    expect(note.getAttribute('slide-in')).toBe('up');
+    expect(note.getAttribute('slide-out-style')).toBe('wavy');
+    expect(note.drawnSlides).toEqual([
+      { side: 'in', direction: 'up', style: 'wavy' },
+      { side: 'out', direction: 'down', style: 'wavy' },
+    ]);
+    note.slideIn = null;
+    note.removeAttribute('slide-out-style');
+    expect(note.hasAttribute('slide-in')).toBe(false);
+    expect(note.slideOutStyle).toBe('curved');
+  });
+
+  it('draws standalone slides and grows its box for them', () => {
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('slide-in', 'up');
+    note.setAttribute('slide-in-style', 'wavy');
+    note.setAttribute('slide-out', 'down');
+    document.body.appendChild(note);
+    const svg = note.shadowRoot!.querySelector('svg')!;
+    expect(svg.querySelectorAll('.slide')).toHaveLength(2);
+    expect(parseFloat(svg.style.marginLeft)).toBeGreaterThan(0);
+    expect(parseFloat(svg.style.marginRight)).toBeGreaterThan(0);
+    note.removeAttribute('slide-in');
+    note.removeAttribute('slide-out');
+    const redrawn = note.shadowRoot!.querySelector('svg')!;
+    expect(redrawn.querySelector('.slide')).toBeNull();
+    expect(redrawn.style.marginLeft).toBe('');
+  });
+
+  it('reserves room for the whole slide in, past an accidental before the head', () => {
+    const marginLeft = (accidental: boolean) => {
+      const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+      note.setAttribute('note', accidental ? 'F#' : 'F');
+      note.setAttribute('slide-in', 'up');
+      document.body.appendChild(note);
+      const svg = note.shadowRoot!.querySelector('svg')!;
+      const [startX] = svg
+        .querySelector('.slide')!
+        .getAttribute('d')!
+        .match(/-?[\d.]+/g)!
+        .map(Number);
+      const margin = parseFloat(svg.style.marginLeft);
+      document.body.innerHTML = '';
+      return { margin, startX };
+    };
+    const plain = marginLeft(false);
+    const sharp = marginLeft(true);
+    expect(sharp.margin).toBeGreaterThan(plain.margin);
+    expect(sharp.margin).toBeGreaterThanOrEqual(-sharp.startX - 1e-6);
+  });
+
+  it.each([
+    [{ 'slide-out': 'down', bend: 'up' }, 'one line leaves a note'],
+    [{ 'slide-out': 'down', glissando: 'start' }, 'one line leaves a note'],
+    [{ 'slide-in': 'up', tie: 'end' }, 'tied into'],
+    [{ 'slide-out': 'down', tie: 'start' }, "tie chain's last note"],
+    [{ 'slide-in': 'up', glissando: 'end' }, 'glissando="end"'],
+    [{ 'slide-in': 'up', notehead: 'none' }, 'no head'],
+  ])('drops %j with a warning', (attributes, message) => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    for (const [name, value] of Object.entries(attributes)) {
+      note.setAttribute(name, value);
+    }
+    document.body.appendChild(note);
+    expect(note.drawnSlides).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(message));
+    warn.mockRestore();
+  });
+
+  it('drops slides on a <music-tremolo> member', () => {
+    const tremolo = document.createElement('music-tremolo');
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('slide-in', 'up');
+    tremolo.appendChild(note);
+    expect(note.drawnSlides).toEqual([]);
+  });
+
+  it('warns about values that don’t parse', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+    note.setAttribute('slide-in', 'sideways');
+    note.setAttribute('slide-out-style', 'zigzag');
+    expect(note.slideIn).toBeNull();
+    expect(note.slideOutStyle).toBe('curved');
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('slide-in="sideways"')
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('slide-out-style="zigzag"')
+    );
+    warn.mockRestore();
+  });
+
+  it.each(['slide-in', 'slide-out', 'slide-in-style', 'slide-out-style'])(
+    'asks its staff to re-lay out when %s changes',
+    (name) => {
+      const staff = document.createElement(MUSIC_STAFF);
+      const note = document.createElement(MUSIC_NOTE);
+      staff.appendChild(note);
+      document.body.appendChild(staff);
+      const handler = jest.fn();
+      note.addEventListener(NOTE_EVENTS.NOTE_Y_CHANGE, handler);
+      note.setAttribute(name, name.endsWith('style') ? 'wavy' : 'up');
+      expect(handler).toHaveBeenCalledTimes(1);
+    }
+  );
 });

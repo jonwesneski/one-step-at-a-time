@@ -2,6 +2,7 @@ import {
   beamReachOverRest,
   computeBeamLevelStructure,
   computeBeamLinesOverRests,
+  secondaryBeamBreaks,
 } from './beamStructureRules';
 import { durationToFlagCountMap } from './theoryConsts';
 
@@ -215,6 +216,142 @@ describe('computeBeamLinesOverRests', () => {
     expect(computeBeamLinesOverRests([note(1), rest(2), note(2)])).toEqual([
       { fromNoteIndex: 0, toNoteIndex: 2, beamLevel: 0 },
       { fromNoteIndex: 2, toNoteIndex: 2, beamLevel: 1, reachesLeft: true },
+    ]);
+  });
+});
+
+describe('secondaryBeamBreaks', () => {
+  const run = (durations: number[], start = 0) => {
+    let offset = start;
+    return durations.map((duration) => {
+      const member = {
+        offset,
+        beamCount: Math.round(Math.log2(duration === 0 ? 1 : 1 / duration)) - 2,
+      };
+      offset += duration;
+      return member;
+    });
+  };
+  const s16 = 1 / 16;
+  const s32 = 1 / 32;
+
+  it('breaks eight 32nds at the half beat, the primary running on', () => {
+    expect([
+      ...secondaryBeamBreaks(run(Array(8).fill(s32)), [2, 4], false),
+    ]).toEqual([4]);
+  });
+
+  it('leaves a run that takes no time whole, on a beat or off it', () => {
+    const arpeggioRun = (offset: number) =>
+      Array.from({ length: 4 }, () => ({ offset, beamCount: 3 }));
+    expect(secondaryBeamBreaks(arpeggioRun(0), [4, 4], false).size).toBe(0);
+    expect(secondaryBeamBreaks(arpeggioRun(1 / 8), [4, 4], false).size).toBe(0);
+  });
+
+  it('breaks semiquavers over half a 4/4 bar at the beat', () => {
+    expect([
+      ...secondaryBeamBreaks(run(Array(8).fill(s16)), [4, 4], false),
+    ]).toEqual([4]);
+  });
+
+  it('leaves a beat of semiquavers whole, in simple and compound time', () => {
+    expect(
+      secondaryBeamBreaks(run(Array(4).fill(s16)), [2, 4], false).size
+    ).toBe(0);
+    expect(
+      secondaryBeamBreaks(run(Array(6).fill(s16)), [6, 8], false).size
+    ).toBe(0);
+  });
+
+  it('subdivides a beat that holds any 32nds at the eighth', () => {
+    expect([
+      ...secondaryBeamBreaks(
+        run([s16, s32, s32, s16, s32, s32]),
+        [2, 4],
+        false
+      ),
+    ]).toEqual([3]);
+  });
+
+  it('measures from the bar, so a run starting mid-beat breaks at the next beat', () => {
+    expect([
+      ...secondaryBeamBreaks(run(Array(4).fill(s16), 1 / 8), [4, 4], false),
+    ]).toEqual([2]);
+  });
+
+  it('never breaks a tuplet, or at an unknown offset', () => {
+    expect(
+      secondaryBeamBreaks(run(Array(8).fill(s32)), [2, 4], true).size
+    ).toBe(0);
+    expect(
+      secondaryBeamBreaks(
+        Array(8).fill({ offset: null, beamCount: 3 }),
+        [2, 4],
+        false
+      ).size
+    ).toBe(0);
+  });
+});
+
+describe('computeBeamLevelStructure with breaks', () => {
+  it('splits the secondaries and keeps one primary', () => {
+    const { primaryBeam, secondaryBeams } = computeBeamLevelStructure(
+      Array(8).fill(3),
+      new Set([4])
+    );
+    expect(primaryBeam).toEqual({
+      fromNoteIndex: 0,
+      toNoteIndex: 7,
+      beamLevel: 0,
+    });
+    expect(
+      secondaryBeams.map(({ fromNoteIndex, toNoteIndex, beamLevel }) => [
+        beamLevel,
+        fromNoteIndex,
+        toNoteIndex,
+      ])
+    ).toEqual([
+      [1, 0, 3],
+      [1, 4, 7],
+      [2, 0, 3],
+      [2, 4, 7],
+    ]);
+  });
+
+  it('points a partial beam into its own subdivision', () => {
+    // Dotted eighth, sixteenth | sixteenth, dotted eighth over a beat.
+    const { fractionalBeams } = computeBeamLevelStructure(
+      [1, 2, 2, 1],
+      new Set([2])
+    );
+    expect(
+      fractionalBeams.map(({ fromNoteIndex, fractionalBeamSide }) => [
+        fromNoteIndex,
+        fractionalBeamSide,
+      ])
+    ).toEqual([
+      [1, 'left'],
+      [2, 'right'],
+    ]);
+  });
+
+  it('carries breaks through a group with beam-over rests', () => {
+    const lines = computeBeamLinesOverRests(
+      [
+        { beamCount: 2, rest: true },
+        { beamCount: 2, rest: false },
+        { beamCount: 2, rest: false },
+        { beamCount: 2, rest: false },
+      ],
+      new Set([2])
+    );
+    expect(
+      lines
+        .filter((line) => line.beamLevel === 1)
+        .map(({ fromNoteIndex, toNoteIndex }) => [fromNoteIndex, toNoteIndex])
+    ).toEqual([
+      [2, 3],
+      [1, 1],
     ]);
   });
 });

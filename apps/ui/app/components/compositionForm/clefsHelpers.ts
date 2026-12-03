@@ -37,26 +37,41 @@ export type ClefRange = {
 };
 
 // A clef, or one of the vocal staff's own ranges (staffVocal.ts: mezzo and
-// alto on treble positions with a lower reach, tenor on treble-8vb).
-export type StaffRangeKey = ClefType | 'mezzo' | 'alto' | 'tenor';
+// alto on treble positions with a lower reach, tenor on treble-8vb), named
+// apart from the alto and tenor clefs.
+export type StaffRangeKey =
+  | ClefType
+  | 'vocal-mezzo'
+  | 'vocal-alto'
+  | 'vocal-tenor';
 
 export const CLEF_RANGES: Record<StaffRangeKey, ClefRange> = {
   treble: { octaves: [4, 5, 6], lowStep: step('C', 4), highStep: step('C', 6) },
   bass: { octaves: [2, 3, 4], lowStep: step('E', 2), highStep: step('E', 4) },
-  mezzo: {
+  alto: { octaves: [3, 4, 5], lowStep: step('D', 3), highStep: step('D', 5) },
+  tenor: { octaves: [2, 3, 4], lowStep: step('B', 2), highStep: step('B', 4) },
+  'vocal-mezzo': {
     octaves: [3, 4, 5, 6],
     lowStep: step('A', 3),
     highStep: step('C', 6),
   },
-  alto: { octaves: [3, 4, 5], lowStep: step('F', 3), highStep: step('A', 5) },
-  tenor: { octaves: [3, 4, 5], lowStep: step('C', 3), highStep: step('C', 5) },
+  'vocal-alto': {
+    octaves: [3, 4, 5],
+    lowStep: step('F', 3),
+    highStep: step('A', 5),
+  },
+  'vocal-tenor': {
+    octaves: [3, 4, 5],
+    lowStep: step('C', 3),
+    highStep: step('C', 5),
+  },
 };
 
 const VOCAL_RANGES: Record<VocalType, StaffRangeKey> = {
   soprano: 'treble',
-  mezzo: 'mezzo',
-  alto: 'alto',
-  tenor: 'tenor',
+  mezzo: 'vocal-mezzo',
+  alto: 'vocal-alto',
+  tenor: 'vocal-tenor',
   baritone: 'bass',
   bass: 'bass',
 };
@@ -66,8 +81,11 @@ export function staffRangeKey(staff: NormalizedStaff): StaffRangeKey {
   if (staff.type === 'vocal') {
     return VOCAL_RANGES[staff.voiceType];
   }
-  // A percussion staff's instruments stand on treble positions.
-  return staff.type === 'bass' ? 'bass' : 'treble';
+  // Percussion instruments stand on treble positions; tab has no clef, so it
+  // starts in treble too.
+  return staff.type === 'percussion' || staff.type === 'guitar-tab'
+    ? 'treble'
+    : staff.type;
 }
 
 // The beat offset of `targetId` within `entryIds` — the cumulative duration

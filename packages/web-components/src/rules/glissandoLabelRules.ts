@@ -1,5 +1,7 @@
 import type { GlissandoLabel } from '../types/theory';
 import type { LinePoint } from './glissandoRules';
+import type { TextRun } from './inlineTextRules';
+import { parseTextLines } from './techniqueTextRules';
 
 /**
  * Where a label starts: its note's head, the leftmost of its note's own ink,
@@ -8,7 +10,7 @@ import type { LinePoint } from './glissandoRules';
 export type LabelAnchor = 'head' | 'ink' | 'grace';
 
 export type ResolvedGlissandoLabel = {
-  lines: string[];
+  lines: TextRun[][];
   italic: boolean;
   anchor: LabelAnchor;
 };
@@ -23,11 +25,16 @@ const NAMED_LABELS: Record<
   chromatic: { text: 'chromatic', italic: false, anchor: 'grace' },
   lip: { text: 'lip', italic: false, anchor: 'head' },
   bend: { text: 'bend', italic: false, anchor: 'head' },
+  'half-valve': { text: 'half-valve gliss.', italic: false, anchor: 'head' },
+  harm: { text: 'harm. gliss.', italic: true, anchor: 'head' },
+  harmonic: { text: 'harmonic gliss.', italic: true, anchor: 'head' },
+  overtone: { text: 'overtone gliss.', italic: true, anchor: 'head' },
 };
 
 /**
  * The text a `glissando-label` draws. Anything but a named value is drawn as
- * written, `|` starting a new line; null with nothing to draw.
+ * written, `|` starting a new line and `_…_` in italics; null with nothing to
+ * draw.
  */
 export function resolveGlissandoLabel(
   value: string | null
@@ -35,13 +42,10 @@ export function resolveGlissandoLabel(
   const trimmed = value?.trim() ?? '';
   if (Object.hasOwn(NAMED_LABELS, trimmed)) {
     const { text, italic, anchor } = NAMED_LABELS[trimmed as GlissandoLabel];
-    return { lines: [text], italic, anchor };
+    return { lines: [[{ text, italic }]], italic, anchor };
   }
-  const lines = trimmed
-    .split('|')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  return lines.length === 0 ? null : { lines, italic: false, anchor: 'head' };
+  const lines = parseTextLines(trimmed, 'normal');
+  return lines === null ? null : { lines, italic: false, anchor: 'head' };
 }
 
 export type LabelSpan = { left: number; right: number };

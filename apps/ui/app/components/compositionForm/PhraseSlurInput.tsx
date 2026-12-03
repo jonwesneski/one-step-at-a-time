@@ -8,8 +8,9 @@ interface PhraseSlurInputProps {
   existingSlurGroupId: string | null;
 }
 
-// The Connections panel for a selection that crosses between two staves:
-// one slur over the whole passage, however many times it changes hands.
+// The Connections panel for a phrase: one slur over the whole passage,
+// however many times it changes hands, or on one staff over an inner slur
+// from its first note.
 export function PhraseSlurInput({
   candidate,
   existingSlurGroupId,
@@ -32,13 +33,15 @@ export function PhraseSlurInput({
       onClick={(e) => e.stopPropagation()}
     >
       <div className="text-sm text-fg-muted">
-        {candidate
-          ? `A phrase passed between the hands in ${candidate.legCount} legs.`
-          : 'Part of a phrase slur across the staves.'}
+        {!candidate
+          ? 'Part of a phrase slur.'
+          : candidate.legCount === 1
+          ? 'An outer slur over the slur that starts on its first note.'
+          : `A phrase passed between the hands in ${candidate.legCount} legs.`}
       </div>
       <fieldset className="flex flex-col gap-1.5">
         <legend className="text-xs font-medium text-fg-muted mb-1">
-          Phrase slur across staves
+          Phrase slur
         </legend>
         <Radio
           name="phrase-slur"

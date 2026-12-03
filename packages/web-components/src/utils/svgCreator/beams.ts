@@ -45,6 +45,7 @@ import {
   type BeamLineDescriptor,
   beamReachOverRest,
   computeBeamLinesOverRests,
+  secondaryBeamBreaks,
 } from '../../rules/beamStructureRules';
 import { isTriangle } from '../../rules/noteheadRules';
 import { durationToFlagCountMap } from '../../rules/theoryConsts';
@@ -122,6 +123,8 @@ interface NoteData {
   stemUp: boolean;
   scale: number;
   minimumStemPx?: number;
+  /** The secondary beams break between the previous member and this one. */
+  secondaryBreakBefore: boolean;
 }
 
 // A single beam line drawn across two stems (or as a fractional beam stub).
@@ -283,6 +286,7 @@ class BeamGroupRenderer implements GroupRenderer {
           highestHeadY: note.highestHeadStaffY,
           lowestHeadY: note.lowestHeadStaffY,
           beamCount: note.beamCount,
+          secondaryBreakBefore: note.secondaryBreakBefore,
         })),
         notes.map((note) => note.stemUp),
         { obstacles }
@@ -683,8 +687,11 @@ class BeamGroup {
   #memberIndices: number[];
   #noteIndices: number[];
 
-  constructor(members: readonly BeamGroupMember[]) {
-    this.#members = members.map(({ beamCount, rest }) => ({
+  constructor(
+    members: readonly BeamGroupMember[],
+    secondaryBreaks: ReadonlySet<number> = new Set()
+  ) {
+    this.#members = members.map(({ beamCount, rest }, i) => ({
       rest,
       x: NaN,
       tipY: NaN,
@@ -693,15 +700,17 @@ class BeamGroup {
       beamCount,
       stemUp: true,
       scale: 1,
+      secondaryBreakBefore: secondaryBreaks.has(i),
     }));
     this.#memberIndices = members.map((member) => member.globalIndex);
     this.#noteIndices = members
       .filter((member) => !member.rest)
       .map((member) => member.globalIndex);
-    // Beam structure is derived only from beam counts and computed once at
-    // construction. Only x/y coordinates change at render/resize time.
-    // Rendering order: primary first, then secondary, then fractional.
-    this.#beamLines = computeBeamLinesOverRests(members);
+    // Beam structure is derived from beam counts and where the secondaries
+    // break, once at construction. Only x/y coordinates change at
+    // render/resize time. Rendering order: primary first, then secondary,
+    // then fractional.
+    this.#beamLines = computeBeamLinesOverRests(members, secondaryBreaks);
   }
 
   containsNote(globalIndex: number): boolean {
@@ -994,7 +1003,19 @@ export class BeamsBuilder {
     const flushRun = (pending: BeamGroupMember[]) => {
       const notes = pending.filter((member) => !member.rest);
       if (notes.length >= 2 || (notes.length === 1 && pending.length > 1)) {
-        groups.push(new BeamGroup(pending));
+        groups.push(
+          new BeamGroup(
+            pending,
+            secondaryBeamBreaks(
+              pending.map((member) => ({
+                offset: elementOffsets[member.globalIndex] ?? null,
+                beamCount: member.beamCount,
+              })),
+              time,
+              innermostTuplets[pending[0].globalIndex] !== null
+            )
+          )
+        );
         notes.forEach((member) => beamedIndices.add(member.globalIndex));
       }
     };

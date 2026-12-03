@@ -24,7 +24,7 @@ import type {
   NormalizedVoice,
   TimedEntry,
 } from './types';
-import { isTimedEntry } from './types';
+import { isTimedEntry, RHYTHM_LINE_VOICE_INDEX, rhythmLineIdOf } from './types';
 
 // Whether `rebar` actually reflowed the region (`rebarred: true`) or bailed
 // out and returned the input structure unchanged (`rebarred: false`) — the
@@ -43,6 +43,9 @@ export type RebarResult = {
 export const REBAR_REPEATS_REASON =
   'This passage has repeats or endings inside it, which rewriting would lose. Change the signature only, or remove them first.';
 
+export const REBAR_RHYTHM_LINE_REASON =
+  'A rhythm line covers only some bars of this passage, so rewriting would move its rhythm. Change the signature only, or give every bar the rhythm line first.';
+
 export const REBAR_KEY_CHANGE_REASON =
   'This passage changes key partway through, which rewriting would lose. Change the signature only, or remove the key change first.';
 
@@ -54,6 +57,22 @@ export function rebarBlockedReason(
 ): string | null {
   if (rebarWouldDropRepeats(structure, startIndex, endIndex)) {
     return REBAR_REPEATS_REASON;
+  }
+  const measures = structure.measureOrder
+    .slice(startIndex, endIndex)
+    .map((id) => structure.measuresById[id])
+    .filter(Boolean);
+  const staffCount = Math.max(0, ...measures.map((m) => m.staffIds.length));
+  for (let si = 0; si < staffCount; si++) {
+    const withLine = new Set(
+      measures.map((m) => {
+        const staff = structure.stavesById[m.staffIds[si]];
+        return staff ? rhythmLineIdOf(staff) !== null : false;
+      })
+    );
+    if (withLine.size > 1) {
+      return REBAR_RHYTHM_LINE_REASON;
+    }
   }
   const changesKey = structure.measureOrder
     .slice(startIndex + 1, endIndex)
@@ -117,6 +136,7 @@ export function rebar(
     settings: StaffSettings;
     voiceCount: number;
     voiceSizes: NormalizedVoice['size'][];
+    hasRhythmLine: boolean;
   }[] = [];
   for (let si = 0; si < staffCount; si++) {
     const staffCandidates = regionMeasures
@@ -133,6 +153,8 @@ export function rebar(
     }
     const src = staffCandidates[0];
     staffTemplate.push({
+      // rebarBlockedReason has checked every bar agrees.
+      hasRhythmLine: src ? rhythmLineIdOf(src) !== null : false,
       settings: src
         ? staffSettingsOf(src)
         : { type: 'treble', group: null, groupId: null },
@@ -161,12 +183,29 @@ export function rebar(
     )
   );
 
-  const regionHasContent = perStaffVoiceMeasures.some((voices) =>
-    voices.some((ms) => ms.some((entries) => entries.length > 0))
+  // The rhythm line reflows as one more stream.
+  const perStaffRhythmMeasures = staffTemplate.map((tpl, si) =>
+    tpl.hasRhythmLine
+      ? reflowStaff(
+          collectStream(structure, regionMeasures, si, RHYTHM_LINE_VOICE_INDEX),
+          capacity,
+          structure,
+          entriesById,
+          newTies,
+          tieReanchor
+        )
+      : null
+  );
+  const allStreams = perStaffVoiceMeasures.flatMap((voices, si) => [
+    ...voices,
+    ...(perStaffRhythmMeasures[si] ? [perStaffRhythmMeasures[si]] : []),
+  ]);
+  const regionHasContent = allStreams.some((ms) =>
+    ms.some((entries) => entries.length > 0)
   );
   const newMeasureCount = Math.max(
     regionHasContent ? 1 : regionMeasureIds.length,
-    ...perStaffVoiceMeasures.flatMap((voices) => voices.map((ms) => ms.length))
+    ...allStreams.map((ms) => ms.length)
   );
 
   const newMeasuresById: Record<string, NormalizedMeasure> = {};
@@ -197,8 +236,18 @@ export function rebar(
               })
             )
           : null;
+      const rhythmMeasures = perStaffRhythmMeasures[si];
+      let rhythmLineId: string | null = null;
+      if (rhythmMeasures) {
+        rhythmLineId = crypto.randomUUID();
+        voicesById[rhythmLineId] = {
+          id: rhythmLineId,
+          entryIds: rhythmMeasures[mi] ?? [],
+        };
+      }
       newStavesById[staffId] = {
         ...tpl.settings,
+        ...(rhythmLineId ? { rhythmLineId } : {}),
         ...(regionLyrics && regionLyrics.length > 0
           ? { lyrics: regionLyrics }
           : {}),
@@ -293,7 +342,10 @@ function collectStream(
   const ids: string[] = [];
   for (const measure of regionMeasures) {
     const staff = structure.stavesById[measure.staffIds[staffIndex]];
-    const voiceId = staff?.voiceOrder[voiceIndex];
+    const voiceId =
+      staff && voiceIndex === RHYTHM_LINE_VOICE_INDEX
+        ? rhythmLineIdOf(staff)
+        : staff?.voiceOrder[voiceIndex];
     const voice = voiceId ? staff.voicesById[voiceId] : undefined;
     if (voice) {
       ids.push(...voice.entryIds);

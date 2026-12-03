@@ -105,7 +105,7 @@ export function TremoloInput({ entry }: { entry: NoteEntry | ChordEntry }) {
       )}
 
       <OptionalSelect<TremoloLabel>
-        label="Label (trem. / non trem.)"
+        label="Label (trem. / non trem. / valve trem.)"
         // Flutter tonguing is on the Winds: Breath tab; a chosen one still
         // shows here.
         options={TREMOLO_LABELS.filter(

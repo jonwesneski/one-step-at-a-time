@@ -3,11 +3,25 @@ import {
   type LabelAnchor,
 } from '../../rules/glissandoLabelRules';
 import {
+  harmonicSeriesLabelParts,
+  type HarmonicSeriesLabelParts,
+} from '../../rules/harmonicSeriesRules';
+import {
+  joinRunWords,
+  runsText,
+  runWords,
+  type TextRun,
+} from '../../rules/inlineTextRules';
+import {
   estimateTextWidthPx,
   hangOf,
   parseTechniqueText,
 } from '../../rules/techniqueTextRules';
-import type { TextStyle, TremoloLabel } from '../../types/theory';
+import type {
+  HarmonicSeriesRoot,
+  TextStyle,
+  TremoloLabel,
+} from '../../types/theory';
 import { SVG_NS } from '../consts';
 import {
   TECHNIQUE_LABEL_CHAR_WIDTH_PX,
@@ -16,22 +30,32 @@ import {
   TECHNIQUE_LABEL_LINE_HEIGHT_PX,
   TECHNIQUE_TEXT_BELOW_GAP_PX,
 } from '../notationDimensions';
+import {
+  createHarmonicSeriesLabel,
+  harmonicSeriesLabelWidthPx,
+} from './harmonicSeries';
 
 // ─── Technique labels ───────────────────────────────────────────────────────
 //
 // Text over (or under) one entry: a tremolo label, a glissando label, a
-// technique text.
+// technique text, a harmonic-series root.
 
+/**
+ * `italic` is the label's own style; each run of a line carries its own. A
+ * harmonic-series label is drawn from its `series` parts.
+ */
 export type TechniqueLabel = {
-  kind: 'tremolo' | 'glissando' | 'text';
-  lines: readonly string[];
+  kind: 'tremolo' | 'glissando' | 'text' | 'series';
+  lines: readonly (readonly TextRun[])[];
   italic: boolean;
   anchor: LabelAnchor;
+  series?: HarmonicSeriesLabelParts;
 };
 
 const TREMOLO_LABEL_TEXT: Record<TremoloLabel, string> = {
   trem: 'trem.',
   'non-trem': 'non trem.',
+  'valve-trem': 'valve trem.',
   flz: 'flz.',
   flt: 'flt.',
   frull: 'frull.',
@@ -48,28 +72,47 @@ export function techniqueTextLabel(
   value: string | null,
   style: TextStyle
 ): TechniqueLabel | null {
-  const lines = parseTechniqueText(value);
+  const lines = parseTechniqueText(value, style);
   return lines === null
     ? null
     : {
         kind: 'text',
-        lines: lines.map(({ text }) => text),
+        lines: lines.map(({ runs }) => runs),
         italic: style === 'italic',
         anchor: 'grace',
       };
+}
+
+/**
+ * A `harmonic-series` root as a label from the entry's leftmost ink,
+ * bracketed where it is restated.
+ */
+export function harmonicSeriesLabel(
+  root: HarmonicSeriesRoot,
+  bracketed = false
+): TechniqueLabel {
+  const series = harmonicSeriesLabelParts(root, bracketed);
+  return {
+    kind: 'series',
+    lines: [[{ text: `${series.before}${series.after}`, italic: false }]],
+    italic: false,
+    anchor: 'ink',
+    series,
+  };
 }
 
 /** An entry's labels above the stave, the one nearest the note first. */
 export function techniqueLabels(
   tremoloLabel: TremoloLabel | null,
   glissandoLabel: string | null,
-  text: TechniqueLabel | null = null
+  text: TechniqueLabel | null = null,
+  harmonicSeries: HarmonicSeriesRoot | null = null
 ): TechniqueLabel[] {
   const labels: TechniqueLabel[] = [];
   if (tremoloLabel !== null) {
     labels.push({
       kind: 'tremolo',
-      lines: [TREMOLO_LABEL_TEXT[tremoloLabel]],
+      lines: [[{ text: TREMOLO_LABEL_TEXT[tremoloLabel], italic: false }]],
       italic: false,
       anchor: 'head',
     });
@@ -81,6 +124,9 @@ export function techniqueLabels(
   if (text !== null) {
     labels.push(text);
   }
+  if (harmonicSeries !== null) {
+    labels.push(harmonicSeriesLabel(harmonicSeries));
+  }
   return labels;
 }
 
@@ -88,13 +134,18 @@ export function textWidthPx(line: string): number {
   return estimateTextWidthPx(line, TECHNIQUE_LABEL_FONT_SIZE_PX);
 }
 
+/** Estimated width (px) of a line of runs: the sum of its runs. */
+export function runsWidthPx(runs: readonly TextRun[]): number {
+  return runs.reduce((sum, { text }) => sum + textWidthPx(text), 0);
+}
+
 // How far (px) a line's opening quote or bracket hangs left of the margin.
 function hangWidthPx(
   kind: TechniqueLabel['kind'],
-  line: string,
+  runs: readonly TextRun[],
   count: number
 ) {
-  return kind === 'text' ? textWidthPx(hangOf(line, count)) : 0;
+  return kind === 'text' ? textWidthPx(hangOf(runsText(runs), count)) : 0;
 }
 
 /**
@@ -102,12 +153,19 @@ function hangWidthPx(
  * glissando label or technique text may be a whole instruction, so it is
  * judged by its characters.
  */
-export function techniqueLabelWidthPx({ kind, lines }: TechniqueLabel): number {
+export function techniqueLabelWidthPx({
+  kind,
+  lines,
+  series,
+}: TechniqueLabel): number {
+  if (series !== undefined) {
+    return harmonicSeriesLabelWidthPx(series);
+  }
   return Math.max(
     ...lines.map((line) =>
       kind === 'tremolo'
-        ? line.length * TECHNIQUE_LABEL_CHAR_WIDTH_PX
-        : textWidthPx(line) - hangWidthPx(kind, line, lines.length)
+        ? runsText(line).length * TECHNIQUE_LABEL_CHAR_WIDTH_PX
+        : runsWidthPx(line) - hangWidthPx(kind, line, lines.length)
     )
   );
 }
@@ -122,7 +180,8 @@ export function techniqueLabelHangPx({ kind, lines }: TechniqueLabel): number {
 
 /**
  * A glissando label or technique text with every line wider than `maxWidth`
- * broken at its spaces. A single word wider than that stays whole.
+ * broken at its spaces, each run keeping its style. A single word wider than
+ * that stays whole.
  */
 export function wrapTechniqueLabel(
   label: TechniqueLabel,
@@ -130,23 +189,26 @@ export function wrapTechniqueLabel(
 ): TechniqueLabel {
   if (
     label.kind === 'tremolo' ||
+    label.kind === 'series' ||
     maxWidth <= 0 ||
     techniqueLabelWidthPx(label) <= maxWidth
   ) {
     return label;
   }
   const lines = label.lines.flatMap((line) => {
-    const wrapped: string[] = [];
-    for (const word of line.split(/\s+/)) {
-      const last = wrapped.length - 1;
-      const joined = last < 0 ? word : `${wrapped[last]} ${word}`;
-      if (last >= 0 && textWidthPx(joined) <= maxWidth) {
-        wrapped[last] = joined;
+    const wrapped: TextRun[][][] = [];
+    for (const word of runWords(line)) {
+      const last = wrapped[wrapped.length - 1];
+      if (
+        last !== undefined &&
+        runsWidthPx(joinRunWords([...last, word])) <= maxWidth
+      ) {
+        last.push(word);
       } else {
-        wrapped.push(word);
+        wrapped.push([word]);
       }
     }
-    return wrapped;
+    return wrapped.map(joinRunWords);
   });
   return { ...label, lines };
 }
@@ -160,16 +222,20 @@ export function techniqueLabelHeightPx({ lines }: TechniqueLabel): number {
 
 /**
  * A label whose margin is leftX, its last line on baselineY. A technique
- * text's opening quotes and brackets hang left of the margin.
+ * text's opening quotes and brackets hang left of the margin. Each run is a
+ * `<tspan>`, styled where it differs from the label.
  */
 export function createTechniqueLabel(
   leftX: number,
   baselineY: number,
-  { kind, lines, italic }: TechniqueLabel
-): SVGTextElement {
+  { kind, lines, italic, series }: TechniqueLabel
+): SVGElement {
+  if (series !== undefined) {
+    return createHarmonicSeriesLabel(leftX, baselineY, series);
+  }
   const text = document.createElementNS(SVG_NS, 'text');
   text.classList.add(kind === 'text' ? 'technique-text' : `${kind}-label`);
-  const lineX = (line: string): number =>
+  const lineX = (line: readonly TextRun[]): number =>
     leftX - hangWidthPx(kind, line, lines.length);
   text.setAttribute('x', `${lineX(lines[0])}`);
   text.setAttribute(
@@ -183,16 +249,28 @@ export function createTechniqueLabel(
     text.setAttribute('font-style', 'italic');
   }
   text.setAttribute('fill', 'currentColor');
-  if (lines.length === 1) {
-    text.textContent = lines[0];
+  const plain = (line: readonly TextRun[]) =>
+    line.length === 1 && line[0].italic === italic;
+  if (lines.length === 1 && plain(lines[0])) {
+    text.textContent = lines[0][0].text;
     return text;
   }
   lines.forEach((line, i) => {
-    const span = document.createElementNS(SVG_NS, 'tspan');
-    span.setAttribute('x', `${lineX(line)}`);
-    span.setAttribute('dy', `${i === 0 ? 0 : TECHNIQUE_LABEL_LINE_HEIGHT_PX}`);
-    span.textContent = line;
-    text.appendChild(span);
+    line.forEach((run, r) => {
+      const span = document.createElementNS(SVG_NS, 'tspan');
+      if (r === 0 && lines.length > 1) {
+        span.setAttribute('x', `${lineX(line)}`);
+        span.setAttribute(
+          'dy',
+          `${i === 0 ? 0 : TECHNIQUE_LABEL_LINE_HEIGHT_PX}`
+        );
+      }
+      if (run.italic !== italic) {
+        span.setAttribute('font-style', run.italic ? 'italic' : 'normal');
+      }
+      span.textContent = run.text;
+      text.appendChild(span);
+    });
   });
   return text;
 }
