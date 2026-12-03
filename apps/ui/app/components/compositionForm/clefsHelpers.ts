@@ -81,7 +81,8 @@ export function staffRangeKey(staff: NormalizedStaff): StaffRangeKey {
   if (staff.type === 'vocal') {
     return VOCAL_RANGES[staff.voiceType];
   }
-  // A percussion staff's instruments stand on treble positions.
+  // Percussion instruments stand on treble positions; tab has no clef, so it
+  // starts in treble too.
   return staff.type === 'percussion' || staff.type === 'guitar-tab'
     ? 'treble'
     : staff.type;

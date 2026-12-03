@@ -44,6 +44,7 @@ import {
 import {
   resolveSlides,
   SLIDE_ATTRIBUTES,
+  slideDrops,
   slideValueWarning,
   type Slide,
 } from '../rules/slideRules';
@@ -653,13 +654,44 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
 
   // Per tone: a slotted note's own slides; the chord's own are drawnSlides.
   get toneSlides(): Slide[][] {
+    return this.#toneSlideResolution.slides;
+  }
+
+  // A tone's slides also answer to this chord's tie, glissando, bend and the
+  // tone's resolved notehead, which usually live on the chord.
+  get #toneSlideResolution(): { slides: Slide[][]; warnings: string[] } {
     if (this.querySelector('[slide-in], [slide-out]') === null) {
-      return this.notes.map(() => []);
+      return { slides: this.notes.map(() => []), warnings: [] };
     }
     const noteElements: NoteElementType[] = Array.from(
       this.querySelectorAll(this.childNoteTag)
     );
-    return this.notes.map((_, i) => noteElements[i]?.drawnSlides ?? []);
+    const toneNoteheads = this.toneNoteheads;
+    const warnings: string[] = [];
+    const slides = this.notes.map((_, i) => {
+      const tone: NoteElementType | undefined = noteElements[i];
+      const drawn = tone?.drawnSlides ?? [];
+      if (drawn.length === 0) {
+        return drawn;
+      }
+      const drops = slideDrops({
+        slideIn: tone.slideIn,
+        slideOut: tone.slideOut,
+        bend: this.bend !== null || this.bendTo !== null,
+        glissando: this.glissando,
+        tie: this.tie,
+        inTremolo: false,
+        headless: toneNoteheads[i] === 'none',
+      });
+      return drawn.filter(({ side }) => {
+        const drop = side === 'in' ? drops.in : drops.out;
+        if (drop !== null) {
+          warnings.push(`a chord tone's ${drop}`);
+        }
+        return drop === null;
+      });
+    });
+    return { slides, warnings };
   }
 
   // Per tone: a slotted note's own bend, else the chord's. A tone that starts
@@ -1958,6 +1990,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         'bend-to-quarter-tone',
         'bend-contour',
         'glissando',
+        ...SLIDE_ATTRIBUTES,
       ],
     });
   }
@@ -2542,6 +2575,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
         trill: this.trill,
       }),
       ...this.#resolvedSlides.warnings,
+      ...this.#toneSlideResolution.warnings,
     ];
     for (const warning of signWarnings) {
       if (!this.#lastSignWarnings.has(warning)) {

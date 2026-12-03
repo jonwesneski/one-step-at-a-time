@@ -625,6 +625,15 @@
             },
             {
               "kind": "field",
+              "name": "#toneSlideResolution",
+              "privacy": "private",
+              "type": {
+                "text": "{ slides: Slide[][]; warnings: string[] }"
+              },
+              "readonly": true
+            },
+            {
+              "kind": "field",
               "name": "toneBends",
               "type": {
                 "text": "(ResolvedBend | null)[]"
@@ -4237,6 +4246,19 @@
               "name": "toneSlides",
               "type": {
                 "text": "Slide[][]"
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "ChordElement",
+                "module": "src/chord/chord.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#toneSlideResolution",
+              "privacy": "private",
+              "type": {
+                "text": "{ slides: Slide[][]; warnings: string[] }"
               },
               "readonly": true,
               "inheritedFrom": {

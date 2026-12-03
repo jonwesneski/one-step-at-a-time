@@ -3079,31 +3079,3 @@ export const HarmonicSeries: Story = {
     </div>
   `,
 };
-
-/**
- * Not yet: footnotes and legends (vowel qualifications, a page of
- * performance instructions, fingering charts), transposing parts, the spoken
- * part and qualifying text sounds, Berio's circle-dot notehead, the
- * open-headed tuning arrow, and mute instructions laid out in parts and on
- * shared staves.
- */
-export const StillToCome: Story = {
-  render: () => html`
-    <p>
-      Footnotes and legends aren&rsquo;t implemented, so the footnotes that
-      qualify a vowel sound or mark a clapped key, a page of performance
-      instructions and a chart of numbered fingerings can&rsquo;t be written yet
-      (a <code>fingering-ref</code> only points to one). Transposition is left
-      out: parts are written at the pitch and key they are to be read in, and
-      concert-pitch scores aren&rsquo;t worked out. The spoken part and
-      qualifying text sounds aren&rsquo;t covered (a sung multiphonic already
-      works as a chord, above). Berio&rsquo;s circle-dot notehead isn&rsquo;t
-      implemented, and the open-headed arrow some horn parts use for a tuning
-      adjustment is drawn as the usual quarter-tone arrow. Mute instructions
-      laid out in parts and on staves two players share aren&rsquo;t worked out;
-      words such as <em>con sord.</em>, <em>to cup mute</em> or
-      <em>growl</em> are <code>technique-text</code>. Tracked in
-      <code>TODO.md</code> &sect;6 &ldquo;Wind &amp; Brass Techniques&rdquo;.
-    </p>
-  `,
-};

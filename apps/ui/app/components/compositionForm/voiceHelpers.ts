@@ -9,7 +9,12 @@ import type {
   NormalizedStaff,
   NormalizedVoice,
 } from './types';
-import { isPitchedEntry, rhythmLineIdOf, staffStreamIds } from './types';
+import {
+  isPitchedEntry,
+  rhythmLineIdOf,
+  staffStreamIds,
+  takesRhythmLine,
+} from './types';
 
 // Voice resolution for the composition form. A staff's `voiceOrder`/
 // `voicesById` mirror the library's `<music-voice>` model directly — position
@@ -39,13 +44,7 @@ export function addRhythmLineToStaff(
   timeSignature: TimeSignature
 ): CompositionStructure {
   const staff = structure.stavesById[staffId];
-  if (
-    !staff ||
-    staff.type === 'vocal' ||
-    staff.type === 'percussion' ||
-    staff.type === 'guitar-tab' ||
-    rhythmLineIdOf(staff)
-  ) {
+  if (!staff || !takesRhythmLine(staff) || rhythmLineIdOf(staff)) {
     return structure;
   }
   const rests = decomposeToDurations(measureDuration(timeSignature)).map(

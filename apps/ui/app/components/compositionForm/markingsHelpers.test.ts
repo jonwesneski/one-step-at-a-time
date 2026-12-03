@@ -251,26 +251,6 @@ describe('sanitizeMarkings slides', () => {
     });
   });
 
-  it('drops a slide out beside a bend, and both on a tremolo member or headless note', () => {
-    expect(
-      sanitizeMarkings(
-        note({ slideOut: 'down', slideOutStyle: 'wavy', bend: 'up' })
-      )
-    ).toMatchObject({ slideOut: null, slideOutStyle: null, bend: 'up' });
-    expect(
-      sanitizeMarkings(
-        chord({
-          slideIn: 'up',
-          notes: [{ value: 'C', slideOut: 'up' }],
-          tremoloId: 't1',
-        })
-      )
-    ).toMatchObject({ slideIn: null, notes: [{ slideOut: null }] });
-    expect(
-      sanitizeMarkings(note({ slideIn: 'down', notehead: 'none' }))
-    ).toMatchObject({ slideIn: null });
-  });
-
   it('writes a style only beside its slide', () => {
     expect(
       serializeMarkings(

@@ -588,8 +588,8 @@ import {
 import { createTupletBracketSvg } from './utils/svgCreator/tuplet';
 import { createUnisonBracketSvg } from './utils/svgCreator/unison';
 
-// Undoes what the staff's cross-voice pass sets on an element, so a note or
-// chord that leaves the staff draws as its own again.
+// Undoes what the staff's render pass sets on an element, so a note or chord
+// that leaves the staff draws as its own again.
 function resetCrossVoiceState(
   element: NoteElementType | ChordElementType
 ): void {
@@ -597,6 +597,7 @@ function resetCrossVoiceState(
   if (isNoteNodeName(element.nodeName)) {
     (element as NoteElementType).unisonPart = null;
     (element as NoteElementType).augmentationDotShiftPx = 0;
+    (element as NoteElementType).pitchless = false;
   }
 }
 

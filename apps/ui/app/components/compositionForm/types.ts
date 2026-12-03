@@ -63,6 +63,7 @@ import type {
 } from '@one-step-at-a-time/web-components';
 import {
   BARLINE_TYPES,
+  CLEFS,
   DURATIONS,
   ENDING_NUMBERINGS,
   MEASURE_END_BARLINES,
@@ -609,6 +610,16 @@ export const KEY_SIGNATURE_OPTIONS: Note[] = [
 // The staff's rhythm line, a voice-shaped stream outside `voiceOrder`.
 export function rhythmLineIdOf(staff: NormalizedStaff): string | null {
   return 'rhythmLineId' in staff ? staff.rhythmLineId ?? null : null;
+}
+
+// The `voiceIndex` an entry location gives a rhythm line's entries.
+export const RHYTHM_LINE_VOICE_INDEX = -1;
+
+// Only a clef staff carries a rhythm line.
+export function takesRhythmLine(
+  staff: NormalizedStaff
+): staff is ClassicalStaff {
+  return (CLEFS as readonly string[]).includes(staff.type);
 }
 
 // Every stream on the staff in the order the library reads them: the rhythm

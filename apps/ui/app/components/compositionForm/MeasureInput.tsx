@@ -414,7 +414,8 @@ export function MeasureInput({ measureId }: MeasureInputProps) {
         content: (
           <WindsFingeringInput
             entry={editableEntry}
-            isDrum={isDrum || isRhythmLine}
+            isDrum={isDrum}
+            isRhythmLine={isRhythmLine}
           />
         ),
       });

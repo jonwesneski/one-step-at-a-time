@@ -3348,6 +3348,21 @@ describe('rhythm line in a staff', () => {
     warn.mockRestore();
   });
 
+  it('gives a note its pitch back once it leaves the line', () => {
+    const staff = renderStaff(
+      `<music-rhythm-line><music-note note="C" octave="5" duration="dotted-half"></music-note></music-rhythm-line>
+       <music-note note="A" octave="4" duration="dotted-half"></music-note>`
+    );
+    const [note] = rhythmNotes(staff);
+    expect(note.pitchless).toBe(true);
+    document.body.appendChild(note);
+    staff.shadowRoot
+      .querySelector('slot')
+      .dispatchEvent(new Event('slotchange'));
+    expect(note.pitchless).toBe(false);
+    expect(note.note).toBe('C');
+  });
+
   it('rises clear of high notes and their signs', () => {
     const height = (octave: number, sign = '') => {
       const staff = renderStaff(

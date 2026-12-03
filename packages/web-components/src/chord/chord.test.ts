@@ -2782,6 +2782,44 @@ describe(`${MUSIC_CHORD} jazz slides`, () => {
     document.body.innerHTML = '';
   });
 
+  it('drops a tone’s slide the chord’s own tie rules out, with a warning', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    const low = document.createElement(MUSIC_NOTE);
+    low.setAttribute('note', 'C');
+    low.setAttribute('octave', '4');
+    low.setAttribute('slide-in', 'up');
+    const high = document.createElement(MUSIC_NOTE);
+    high.setAttribute('note', 'E');
+    high.setAttribute('octave', '4');
+    chord.append(low, high);
+    chord.setAttribute('tie', 'end');
+    document.body.appendChild(chord);
+    expect(chord.toneSlides).toEqual([[], []]);
+    expect(chord.shadowRoot!.querySelector('.slide')).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("a chord tone's slide-in on a note tied into")
+    );
+    warn.mockRestore();
+    document.body.innerHTML = '';
+  });
+
+  it('redraws standalone when a tone’s slide changes', async () => {
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    for (const note of ['C', 'E']) {
+      const tone = document.createElement(MUSIC_NOTE);
+      tone.setAttribute('note', note);
+      tone.setAttribute('octave', '4');
+      chord.appendChild(tone);
+    }
+    document.body.appendChild(chord);
+    expect(chord.shadowRoot!.querySelector('.slide')).toBeNull();
+    chord.querySelectorAll(MUSIC_NOTE)[1].setAttribute('slide-out', 'up');
+    await Promise.resolve();
+    expect(chord.shadowRoot!.querySelectorAll('.slide')).toHaveLength(1);
+    document.body.innerHTML = '';
+  });
+
   it('widens its outer box for its slides standalone, and narrows it again', () => {
     const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
     for (const note of ['C', 'E']) {

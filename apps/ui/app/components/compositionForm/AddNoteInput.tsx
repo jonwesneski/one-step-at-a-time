@@ -43,20 +43,26 @@ export function AddNoteInput({
       className="flex flex-col gap-2 p-3"
       onClick={(e) => e.stopPropagation()}
     >
-      <div className={`flex items-center gap-1.5 ${pitchless ? 'hidden' : ''}`}>
-        {isDrum ? (
-          <InstrumentSelect
-            className="flex-1"
-            value={drum.instrument}
-            onChange={setDrum}
-          />
-        ) : (
-          <>
-            <PitchSelect className="flex-1" value={value} onChange={setValue} />
-            <OctaveSelect value={octave} onChange={setOctave} />
-          </>
-        )}
-      </div>
+      {!pitchless && (
+        <div className="flex items-center gap-1.5">
+          {isDrum ? (
+            <InstrumentSelect
+              className="flex-1"
+              value={drum.instrument}
+              onChange={setDrum}
+            />
+          ) : (
+            <>
+              <PitchSelect
+                className="flex-1"
+                value={value}
+                onChange={setValue}
+              />
+              <OctaveSelect value={octave} onChange={setOctave} />
+            </>
+          )}
+        </div>
+      )}
       <DurationSelect
         value={duration}
         options={durationOptions}

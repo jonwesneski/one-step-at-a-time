@@ -122,10 +122,13 @@ function oneStaffPhrase(
   // so the group's segment encloses it.
   const order = flattenEntryOrder(structure);
   const home = staffOfEntry(structure, first);
+  const end = staffOfEntry(structure, last);
+  if (home === null || end === null || end.voiceIndex !== home.voiceIndex) {
+    return null;
+  }
   const inside = (id: string): boolean => {
     const context = staffOfEntry(structure, id);
     return (
-      home !== null &&
       context !== null &&
       context.staffIndex === home.staffIndex &&
       context.staffType === home.staffType &&

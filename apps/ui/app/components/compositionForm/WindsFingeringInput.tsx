@@ -31,9 +31,11 @@ const SIGN_LABELS: Record<NoteSign, string> = {
 export function WindsFingeringInput({
   entry,
   isDrum,
+  isRhythmLine,
 }: {
   entry: NoteEntry | ChordEntry;
   isDrum: boolean;
+  isRhythmLine: boolean;
 }) {
   const { updateEntry } = useCompositionFormSession();
   const signs = entry.signs ?? [];
@@ -114,7 +116,7 @@ export function WindsFingeringInput({
         />
       </div>
 
-      {!isDrum && (
+      {!isDrum && !isRhythmLine && (
         <>
           <CommitTextInput
             label="Fingering keys"

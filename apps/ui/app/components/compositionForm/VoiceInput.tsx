@@ -3,7 +3,7 @@ import type { TimeSignature } from '@one-step-at-a-time/web-components';
 import { useFormContext } from 'react-hook-form';
 import { useCompositionFormSession } from './CompositionFormSessionContext';
 import type { CompositionFormValues } from './types';
-import { rhythmLineIdOf } from './types';
+import { rhythmLineIdOf, takesRhythmLine } from './types';
 import { addRhythmLineToStaff, setVoiceSize } from './voiceHelpers';
 
 interface VoiceInputProps {
@@ -22,10 +22,6 @@ export function VoiceInput({ staffId, timeSignature }: VoiceInputProps) {
   const { addVoice, removeVoice, editStructure } = useCompositionFormSession();
 
   const rhythmLineId = rhythmLineIdOf(staff);
-  const takesRhythmLine =
-    staff.type !== 'vocal' &&
-    staff.type !== 'percussion' &&
-    staff.type !== 'guitar-tab';
 
   function handleRemove(voiceId: string, name: string) {
     const entryCount = staff.voicesById[voiceId].entryIds.length;
@@ -83,7 +79,7 @@ export function VoiceInput({ staffId, timeSignature }: VoiceInputProps) {
       >
         Add Voice
       </Button>
-      {takesRhythmLine &&
+      {takesRhythmLine(staff) &&
         (rhythmLineId ? (
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm text-fg">Rhythm line above the stave</span>

@@ -24,7 +24,7 @@ import type {
   NormalizedVoice,
   TimedEntry,
 } from './types';
-import { isTimedEntry, rhythmLineIdOf } from './types';
+import { isTimedEntry, RHYTHM_LINE_VOICE_INDEX, rhythmLineIdOf } from './types';
 
 // Whether `rebar` actually reflowed the region (`rebarred: true`) or bailed
 // out and returned the input structure unchanged (`rebarred: false`) — the
@@ -187,7 +187,7 @@ export function rebar(
   const perStaffRhythmMeasures = staffTemplate.map((tpl, si) =>
     tpl.hasRhythmLine
       ? reflowStaff(
-          collectStream(structure, regionMeasures, si, RHYTHM_LINE_INDEX),
+          collectStream(structure, regionMeasures, si, RHYTHM_LINE_VOICE_INDEX),
           capacity,
           structure,
           entriesById,
@@ -333,9 +333,6 @@ export function rebar(
   };
 }
 
-// The voice index collectStream takes for the rhythm line.
-const RHYTHM_LINE_INDEX = -1;
-
 function collectStream(
   structure: CompositionStructure,
   regionMeasures: NormalizedMeasure[],
@@ -346,7 +343,7 @@ function collectStream(
   for (const measure of regionMeasures) {
     const staff = structure.stavesById[measure.staffIds[staffIndex]];
     const voiceId =
-      staff && voiceIndex === RHYTHM_LINE_INDEX
+      staff && voiceIndex === RHYTHM_LINE_VOICE_INDEX
         ? rhythmLineIdOf(staff)
         : staff?.voiceOrder[voiceIndex];
     const voice = voiceId ? staff.voicesById[voiceId] : undefined;

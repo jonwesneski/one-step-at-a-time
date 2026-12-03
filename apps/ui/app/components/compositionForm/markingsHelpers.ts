@@ -191,11 +191,13 @@ function sanitizedToneMarks<T extends ToneMarks>(
     canBend,
     inTremolo,
     context,
+    chordBends = false,
   }: {
     notehead: NoteheadType | null | undefined;
     canBend: boolean;
     inTremolo: boolean;
     context: SlideContext;
+    chordBends?: boolean;
   }
 ): T | null {
   const patch: ToneMarks = {};
@@ -225,7 +227,7 @@ function sanitizedToneMarks<T extends ToneMarks>(
     slidePatch(tone, {
       blocked: inTremolo || notehead === 'none',
       context,
-      bends: hasBend({ ...tone, ...patch }),
+      bends: chordBends || hasBend({ ...tone, ...patch }),
     })
   );
   return Object.keys(patch).length > 0 ? { ...tone, ...patch } : null;
@@ -351,6 +353,7 @@ export function sanitizeMarkings<T extends MarkedEntry>(
         canBend,
         inTremolo,
         context,
+        chordBends: Boolean(next.bend),
       })
     );
     if (tones.some(Boolean)) {

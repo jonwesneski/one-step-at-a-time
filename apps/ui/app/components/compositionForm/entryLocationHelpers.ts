@@ -1,5 +1,9 @@
 import type { CompositionStructure, NormalizedStaff, StaffType } from './types';
-import { rhythmLineIdOf, staffStreamIds } from './types';
+import {
+  RHYTHM_LINE_VOICE_INDEX,
+  rhythmLineIdOf,
+  staffStreamIds,
+} from './types';
 
 // Inlined rather than imported from voiceHelpers.ts, which depends (through
 // connectorsHelpers.ts) on this file.
@@ -75,7 +79,7 @@ export function staffOfEntry(
           staffIndex,
           staffType: staff.type,
           voiceId: rhythmLineId,
-          voiceIndex: -1,
+          voiceIndex: RHYTHM_LINE_VOICE_INDEX,
         };
       }
       const voiceIndex = staff.voiceOrder.findIndex((voiceId) =>
