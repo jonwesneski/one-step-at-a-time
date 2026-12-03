@@ -18819,46 +18819,6 @@
             },
             {
               "kind": "method",
-              "name": "#clearOfPlaced",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "number"
-                }
-              },
-              "parameters": [
-                {
-                  "name": "from",
-                  "type": {
-                    "text": "number"
-                  }
-                },
-                {
-                  "name": "height",
-                  "type": {
-                    "text": "number"
-                  }
-                },
-                {
-                  "name": "{ left, right }",
-                  "type": {
-                    "text": "{ left: number; right: number }"
-                  }
-                },
-                {
-                  "name": "placed",
-                  "type": {
-                    "text": "readonly PlacedAboveStaffRect[]"
-                  }
-                }
-              ],
-              "inheritedFrom": {
-                "name": "StaffNotationElementBase",
-                "module": "src/staffNotationBase.ts"
-              }
-            },
-            {
-              "kind": "method",
               "name": "#slidesOf",
               "privacy": "private",
               "return": {
@@ -29653,46 +29613,6 @@
                   "name": "above",
                   "type": {
                     "text": "boolean"
-                  }
-                }
-              ],
-              "inheritedFrom": {
-                "name": "StaffNotationElementBase",
-                "module": "src/staffNotationBase.ts"
-              }
-            },
-            {
-              "kind": "method",
-              "name": "#clearOfPlaced",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "number"
-                }
-              },
-              "parameters": [
-                {
-                  "name": "from",
-                  "type": {
-                    "text": "number"
-                  }
-                },
-                {
-                  "name": "height",
-                  "type": {
-                    "text": "number"
-                  }
-                },
-                {
-                  "name": "{ left, right }",
-                  "type": {
-                    "text": "{ left: number; right: number }"
-                  }
-                },
-                {
-                  "name": "placed",
-                  "type": {
-                    "text": "readonly PlacedAboveStaffRect[]"
                   }
                 }
               ],

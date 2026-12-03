@@ -209,6 +209,7 @@ import {
   chordToneHeadExtentPx,
 } from '../utils/svgCreator/chord';
 import { noteSizeScale } from '../utils/svgCreator/note';
+import { setSlideRoom } from '../utils/svgCreator/slides';
 import { techniqueTextLabel } from '../utils/svgCreator/techniqueLabel';
 import { upgradeShadowedProperties } from '../utils/upgradeShadowedProperties';
 
@@ -2678,7 +2679,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
             : accidental
       );
 
-      const [chordSvg] = createChordSvg({
+      const [chordSvg, , slideRoom] = createChordSvg({
         duration: this.duration,
         augmentationDotRows: this.#augmentationDotRows,
         staffYCoordinates: standaloneYCoordinates,
@@ -2761,6 +2762,7 @@ export class ChordElement extends MaybeHTMLElement implements IChordElement {
       svg.setAttribute('width', '32');
       svg.setAttribute('height', `${STAFF_TRANSCRIPTION_HEIGHT}`);
       svg.setAttribute('overflow', 'visible');
+      setSlideRoom(svg, slideRoom);
       svg.appendChild(chordSvg);
       // Standalone: the `sempre arpeggiando` instruction renders next to this
       // element. Inside a staff the staff draws it once at the passage start.

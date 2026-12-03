@@ -1,7 +1,6 @@
 import {
   sawtoothPoints,
   slideGeometry,
-  slideReservePx,
   slideSizePx,
   type Slide,
 } from '../../rules/slideRules';
@@ -41,10 +40,16 @@ export function createSlideSvg(
   return path;
 }
 
+/** Room (px) a standalone entry's slides take beside its box. */
+export type SlideRoom = { left: number; right: number };
+
+export const NO_SLIDE_ROOM: SlideRoom = { left: 0, right: 0 };
+
 /**
  * A standalone entry's slides: each slide-in ends at `inX` and each slide-out
- * starts at `outX`, at full length, at its head's `y`. The box, `boxWidth`
- * wide, grows by margins so the slides take room beside it.
+ * starts at `outX`, at full length, at its head's `y`. Returns the room they
+ * take past the box's edges (x = 0 and `boxWidth`), for whichever element
+ * the page lays out (setSlideRoom).
  */
 export function appendStandaloneSlides(
   svg: SVGElement,
@@ -52,10 +57,7 @@ export function appendStandaloneSlides(
   inX: number,
   outX: number,
   boxWidth: number
-): void {
-  if (slides.length === 0) {
-    return;
-  }
+): SlideRoom {
   let left = 0;
   let right = 0;
   for (const { slide, y } of slides) {
@@ -64,14 +66,21 @@ export function appendStandaloneSlides(
       continue;
     }
     svg.appendChild(path);
-    const reach = slideReservePx(slide.direction, slide.style);
+    const { width } = slideSizePx(slide.style);
     if (slide.side === 'in') {
-      left = Math.max(left, reach);
+      left = Math.max(left, width - inX);
     } else {
-      right = Math.max(right, outX + slideSizePx(slide.style).width - boxWidth);
+      right = Math.max(right, outX + width - boxWidth);
     }
   }
-  svg.setAttribute('overflow', 'visible');
-  (svg as SVGSVGElement).style.marginLeft = left > 0 ? `${left}px` : '';
-  (svg as SVGSVGElement).style.marginRight = right > 0 ? `${right}px` : '';
+  if (slides.length > 0) {
+    svg.setAttribute('overflow', 'visible');
+  }
+  return { left, right };
+}
+
+/** Widens a laid-out element by its slides' room, or clears it. */
+export function setSlideRoom(element: SVGElement, { left, right }: SlideRoom) {
+  (element as SVGSVGElement).style.marginLeft = left > 0 ? `${left}px` : '';
+  (element as SVGSVGElement).style.marginRight = right > 0 ? `${right}px` : '';
 }

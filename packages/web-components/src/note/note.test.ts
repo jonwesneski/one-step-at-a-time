@@ -4094,6 +4094,28 @@ describe('jazz slides', () => {
     expect(redrawn.style.marginLeft).toBe('');
   });
 
+  it('reserves room for the whole slide in, past an accidental before the head', () => {
+    const marginLeft = (accidental: boolean) => {
+      const note = document.createElement(MUSIC_NOTE) as NoteElementType;
+      note.setAttribute('note', accidental ? 'F#' : 'F');
+      note.setAttribute('slide-in', 'up');
+      document.body.appendChild(note);
+      const svg = note.shadowRoot!.querySelector('svg')!;
+      const [startX] = svg
+        .querySelector('.slide')!
+        .getAttribute('d')!
+        .match(/-?[\d.]+/g)!
+        .map(Number);
+      const margin = parseFloat(svg.style.marginLeft);
+      document.body.innerHTML = '';
+      return { margin, startX };
+    };
+    const plain = marginLeft(false);
+    const sharp = marginLeft(true);
+    expect(sharp.margin).toBeGreaterThan(plain.margin);
+    expect(sharp.margin).toBeGreaterThanOrEqual(-sharp.startX - 1e-6);
+  });
+
   it.each([
     [{ 'slide-out': 'down', bend: 'up' }, 'one line leaves a note'],
     [{ 'slide-out': 'down', glissando: 'start' }, 'one line leaves a note'],

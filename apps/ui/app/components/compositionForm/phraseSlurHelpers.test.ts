@@ -143,7 +143,9 @@ describe('phraseSlurCandidate', () => {
       startEntryId: 't1',
       breakpointEntryIds: ['t1', 't3'],
       legCount: 1,
-    });
+    }); // A slur past the phrase's end isn't enclosed by it.
+    structure.connectorsById.c1.endEntryId = 't3';
+    expect(phraseSlurCandidate(selection(['t1', 't2']), structure)).toBeNull();
   });
 
   it('rejects non-adjacent staves, and two staves sounding together', () => {

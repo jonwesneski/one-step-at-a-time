@@ -2781,4 +2781,28 @@ describe(`${MUSIC_CHORD} jazz slides`, () => {
     expect(into[into.length - 1]).toBeGreaterThan(outOf[1]);
     document.body.innerHTML = '';
   });
+
+  it('widens its outer box for its slides standalone, and narrows it again', () => {
+    const chord = document.createElement(MUSIC_CHORD) as ChordElementType;
+    for (const note of ['C', 'E']) {
+      const tone = document.createElement(MUSIC_NOTE);
+      tone.setAttribute('note', note);
+      tone.setAttribute('octave', '4');
+      chord.appendChild(tone);
+    }
+    chord.setAttribute('slide-in', 'up');
+    chord.setAttribute('slide-out', 'down');
+    document.body.appendChild(chord);
+    const outer = () =>
+      Array.from(chord.shadowRoot!.children).find(
+        (child) => child.tagName.toLowerCase() === 'svg'
+      ) as SVGSVGElement;
+    expect(parseFloat(outer().style.marginLeft)).toBeGreaterThan(0);
+    expect(parseFloat(outer().style.marginRight)).toBeGreaterThan(0);
+    chord.removeAttribute('slide-in');
+    chord.removeAttribute('slide-out');
+    expect(outer().style.marginLeft).toBe('');
+    expect(outer().style.marginRight).toBe('');
+    document.body.innerHTML = '';
+  });
 });

@@ -105,7 +105,11 @@ import {
   type NoteProps,
 } from './note';
 import { createStandalonePhonemesSvg } from './phonemes';
-import { appendStandaloneSlides } from './slides';
+import {
+  appendStandaloneSlides,
+  NO_SLIDE_ROOM,
+  type SlideRoom,
+} from './slides';
 import { createStemMarkSvg } from './stemMark';
 import {
   appendTechniqueLabels,
@@ -198,7 +202,7 @@ export const createChordSvg = ({
   chordSlides = [],
   slideLeftReachPx = 0,
   scale = 1,
-}: ChordProps): [SVGElement | SVGGElement, number] => {
+}: ChordProps): [SVGElement | SVGGElement, number, SlideRoom] => {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.classList.add('chord');
   svg.dataset.duration = duration;
@@ -677,6 +681,9 @@ export const createChordSvg = ({
     );
   }
 
+  // A standalone chord sits inside its element's own SVG, so the element
+  // takes the room its slides need.
+  let slideRoom = NO_SLIDE_ROOM;
   if (chordSlides.length > 0 && staffYCoordinates.length > 0) {
     const headYs = staffYCoordinates.map(
       (staffY) => STAFF_Y_PADDING + staffY - NOTE_HEAD_Y_OFFSET_CORRECTION
@@ -690,7 +697,7 @@ export const createChordSvg = ({
       stemExtension,
       scale,
     });
-    appendStandaloneSlides(
+    slideRoom = appendStandaloneSlides(
       svg,
       chordSlides.map(({ slide, tone }) => ({
         slide,
@@ -911,7 +918,7 @@ export const createChordSvg = ({
     svg.appendChild(wrapper);
   }
 
-  return [svg, extremalYOffset];
+  return [svg, extremalYOffset, slideRoom];
 };
 
 export type ChordDotLayoutInput = {

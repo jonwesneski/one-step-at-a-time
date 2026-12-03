@@ -8,7 +8,7 @@ import type { Phoneme } from '../../rules/phonemeRules';
 import type { Slide } from '../../rules/slideRules';
 import type { MarkPlacement } from '../../types/elements';
 import { createStandalonePhonemesSvg } from './phonemes';
-import { appendStandaloneSlides } from './slides';
+import { appendStandaloneSlides, setSlideRoom } from './slides';
 // Stem geometry constants derived from createNoteSvg()'s 600-unit coordinate space
 
 import {
@@ -916,16 +916,20 @@ export const createNoteSvg = ({
       tailRoomStemExtension,
       scale,
     });
-    appendStandaloneSlides(
+    // The note's own SVG is the one the page lays out.
+    setSlideRoom(
       svg,
-      slides.map((slide) => ({ slide, y: headY })),
-      columnLeftX - arpeggioReach - slideLeftReachPx - SLIDE_INK_GAP_PX,
-      Math.max(
-        (headGeometry.cx + headGeometry.halfWidth) * NOTE_SCALE,
-        dotLayout?.rightEdgeX ?? -Infinity,
-        tail?.rightX ?? -Infinity
-      ) + SLIDE_INK_GAP_PX,
-      NOTE_SVG_WIDTH
+      appendStandaloneSlides(
+        svg,
+        slides.map((slide) => ({ slide, y: headY })),
+        columnLeftX - arpeggioReach - slideLeftReachPx - SLIDE_INK_GAP_PX,
+        Math.max(
+          (headGeometry.cx + headGeometry.halfWidth) * NOTE_SCALE,
+          dotLayout?.rightEdgeX ?? -Infinity,
+          tail?.rightX ?? -Infinity
+        ) + SLIDE_INK_GAP_PX,
+        NOTE_SVG_WIDTH
+      )
     );
   }
 

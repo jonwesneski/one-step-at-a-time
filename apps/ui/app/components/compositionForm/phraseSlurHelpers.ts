@@ -1,5 +1,5 @@
 import { entryOnset } from './crossStaffHelpers';
-import { staffOfEntry } from './entryLocationHelpers';
+import { flattenEntryOrder, staffOfEntry } from './entryLocationHelpers';
 import { CAPACITY_EPSILON } from './measureCapacityHelpers';
 import type { CompositionStructure, MusicEntry, Selection } from './types';
 
@@ -118,11 +118,27 @@ function oneStaffPhrase(
   placed.sort((a, b) => a.measureIndex - b.measureIndex || a.onset - b.onset);
   const first = placed[0].id;
   const last = placed[placed.length - 1].id;
+  // The inner slur must end strictly inside the phrase, in the same stream,
+  // so the group's segment encloses it.
+  const order = flattenEntryOrder(structure);
+  const home = staffOfEntry(structure, first);
+  const inside = (id: string): boolean => {
+    const context = staffOfEntry(structure, id);
+    return (
+      home !== null &&
+      context !== null &&
+      context.staffIndex === home.staffIndex &&
+      context.staffType === home.staffType &&
+      context.voiceIndex === home.voiceIndex &&
+      order.indexOf(first) < order.indexOf(id) &&
+      order.indexOf(id) < order.indexOf(last)
+    );
+  };
   const innerSlurStarts = Object.values(structure.connectorsById).some(
     (connector) =>
       connector.kind === 'slur' &&
       connector.startEntryId === first &&
-      connector.endEntryId !== last
+      inside(connector.endEntryId)
   );
   return innerSlurStarts
     ? { startEntryId: first, breakpointEntryIds: [first, last], legCount: 1 }
