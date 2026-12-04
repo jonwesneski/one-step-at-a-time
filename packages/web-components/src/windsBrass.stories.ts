@@ -1,7 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { html, nothing } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import './index';
 
+/**
+ * Wind and brass technique notation.
+ *
+ * Related:
+ * - Verbal instructions such as `legato` are `technique-text`.
+ * - Woodwind and brass marks are attributes on the notes they apply to (`breath-mark`, `unpitched`, `stem-mark`, `phonemes`, `sign`, `fingering`, `glissando-label`, `slide-in` and `slide-out`); each leaf below shows how they interact with slurs, ties and swells.
+ */
 const meta: Meta = {
   title: 'Instruments/Winds & Brass',
   tags: ['autodocs'],
@@ -9,6 +16,21 @@ const meta: Meta = {
 export default meta;
 
 type Story = StoryObj;
+
+const gallery = (cells: [string, TemplateResult][]) => html`
+  <div style="display: flex; flex-direction: column; gap: 32px">
+    ${cells.map(
+      ([caption, content]) => html`
+        <figure style="margin: 0">
+          <figcaption style="font: 12px sans-serif; margin-bottom: 4px">
+            ${caption}
+          </figcaption>
+          ${content}
+        </figure>
+      `
+    )}
+  </div>
+`;
 
 // Four eighths on one pitch, each carrying `articulation`; slurred as a group
 // when `slurred`.
@@ -36,6 +58,8 @@ const articulatedGroup = (articulation: string, slurred: boolean) => html`
  * A wind player tongues every note unless it is slurred. Under a slur, marked
  * notes still get their own attack, with less separation (top row); without
  * slurs the articulation is more pronounced (bottom row).
+ *
+ *
  */
 export const Articulation: Story = {
   render: () => html`
@@ -50,84 +74,91 @@ export const Articulation: Story = {
   `,
 };
 
-/**
- * A woodwind slur over a reiterated pitch needs marks under it: each note is
- * tongued again, so tenuto lines (or staccato dots) show the rearticulation.
- * A bare slur here is ungrammatical for woodwind; the alternative is a
- * written `legato` under the stave (bar 2, `technique-text`).
- */
-export const ReiteratedPitchWoodwind: Story = {
-  name: 'Reiterated Pitch (Woodwind)',
-  render: () => html`
-    <music-composition time="3/4">
-      <music-measure>
-        <music-staff clef="treble">
-          <music-note
-            note="D"
-            octave="5"
-            duration="quarter"
-            articulation="tenuto"
-            slur="start"
-          ></music-note>
-          <music-note
-            note="D"
-            octave="5"
-            duration="quarter"
-            articulation="tenuto"
-          ></music-note>
-          <music-note
-            note="D"
-            octave="5"
-            duration="quarter"
-            articulation="tenuto"
-            slur="end"
-          ></music-note>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
-          <music-note
-            note="F"
-            octave="5"
-            duration="quarter"
-            technique-text="legato"
-            technique-text-placement="below"
-            technique-text-style="italic"
-          ></music-note>
-          <music-note note="F" octave="5" duration="quarter"></music-note>
-          <music-note note="F" octave="5" duration="quarter"></music-note>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-  `,
-};
+const reiteratedPitchWoodwind = html`
+  <music-composition time="3/4">
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="D"
+          octave="5"
+          duration="quarter"
+          articulation="tenuto"
+          slur="start"
+        ></music-note>
+        <music-note
+          note="D"
+          octave="5"
+          duration="quarter"
+          articulation="tenuto"
+        ></music-note>
+        <music-note
+          note="D"
+          octave="5"
+          duration="quarter"
+          articulation="tenuto"
+          slur="end"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="F"
+          octave="5"
+          duration="quarter"
+          technique-text="legato"
+          technique-text-placement="below"
+          technique-text-style="italic"
+        ></music-note>
+        <music-note note="F" octave="5" duration="quarter"></music-note>
+        <music-note note="F" octave="5" duration="quarter"></music-note>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
 
-/** A slur over repeated notes in brass writing: legato tonguing. */
-export const ReiteratedPitchBrass: Story = {
-  name: 'Reiterated Pitch (Brass)',
-  render: () => html`
-    <music-staff clef="treble" time="3/4">
-      <music-note
-        note="D"
-        octave="5"
-        duration="quarter"
-        slur="start"
-      ></music-note>
-      <music-note note="D" octave="5" duration="quarter"></music-note>
-      <music-note
-        note="D"
-        octave="5"
-        duration="quarter"
-        slur="end"
-      ></music-note>
-    </music-staff>
-  `,
+const reiteratedPitchBrass = html`
+  <music-staff clef="treble" time="3/4">
+    <music-note
+      note="D"
+      octave="5"
+      duration="quarter"
+      slur="start"
+    ></music-note>
+    <music-note note="D" octave="5" duration="quarter"></music-note>
+    <music-note note="D" octave="5" duration="quarter" slur="end"></music-note>
+  </music-staff>
+`;
+
+/**
+ * A slur over repeated notes of one pitch reads differently for woodwind and brass.
+ *
+ * Related:
+ * - `slur` with `articulation` on the notes: woodwind needs marks under the slur to show the re-tonguing.
+ * - `technique-text` such as `legato` is the alternative for woodwind.
+ *
+ * - **Woodwind**: A woodwind slur over a reiterated pitch needs marks under
+ *   it: each note is tongued again, so tenuto lines (or staccato dots) show
+ *   the rearticulation. A bare slur here is ungrammatical for woodwind; the
+ *   alternative is a written `legato` under the stave (bar 2, `technique-
+ *   text`).
+ * - **Brass**: A slur over repeated notes in brass writing: legato tonguing.
+ *
+ */
+export const ReiteratedPitches: Story = {
+  render: () =>
+    gallery([
+      ['Woodwind', reiteratedPitchWoodwind],
+      ['Brass', reiteratedPitchBrass],
+    ]),
 };
 
 /**
  * A woodwind phrase with breathing points: each ✓ sits above the stave in
  * the gap after the note the breath is taken from. The held notes swell
  * (`< >`), and the last bar's crescendo meets its diminuendo on one note.
+ *
+ *
  */
 export const ReferencePhrase: Story = {
   name: 'Breathing (Reference)',
@@ -250,102 +281,109 @@ export const ReferencePhrase: Story = {
   `,
 };
 
-/** ✓ for a break in the sound; the comma for a short pause or lift. */
-export const TickAndComma: Story = {
-  name: 'Breath Marks: Tick and Comma',
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-note
-        note="G"
-        octave="4"
-        duration="quarter"
-        breath-mark="tick"
-      ></music-note>
-      <music-note note="A" octave="4" duration="quarter"></music-note>
-      <music-note
-        note="B"
-        octave="4"
-        duration="quarter"
-        breath-mark="comma"
-      ></music-note>
-      <music-note note="C" octave="5" duration="quarter"></music-note>
-    </music-staff>
-  `,
-};
+const tickAndComma = html`
+  <music-staff clef="treble" time="4/4">
+    <music-note
+      note="G"
+      octave="4"
+      duration="quarter"
+      breath-mark="tick"
+    ></music-note>
+    <music-note note="A" octave="4" duration="quarter"></music-note>
+    <music-note
+      note="B"
+      octave="4"
+      duration="quarter"
+      breath-mark="comma"
+    ></music-note>
+    <music-note note="C" octave="5" duration="quarter"></music-note>
+  </music-staff>
+`;
 
-/** Above the stave unless something under it reaches higher. */
-export const AboveHighNotes: Story = {
-  name: 'Breath Marks: Above High Notes',
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-note
-        note="C"
-        octave="6"
-        duration="quarter"
-        breath-mark="tick"
-      ></music-note>
-      <music-note
-        note="A"
-        octave="5"
-        duration="eighth"
-        breath-mark="comma"
-      ></music-note>
-      <music-note note="B" octave="5" duration="eighth"></music-note>
+const aboveHighNotes = html`
+  <music-staff clef="treble" time="4/4">
+    <music-note
+      note="C"
+      octave="6"
+      duration="quarter"
+      breath-mark="tick"
+    ></music-note>
+    <music-note
+      note="A"
+      octave="5"
+      duration="eighth"
+      breath-mark="comma"
+    ></music-note>
+    <music-note note="B" octave="5" duration="eighth"></music-note>
+    <music-note
+      note="E"
+      octave="5"
+      duration="eighth"
+      breath-mark="tick"
+    ></music-note>
+    <music-note note="F" octave="5" duration="eighth"></music-note>
+    <music-note note="G" octave="4" duration="quarter"></music-note>
+  </music-staff>
+`;
+
+const lastNoteBeforeBarline = html`
+  <music-staff clef="treble" time="3/4">
+    <music-note note="E" octave="4" duration="quarter"></music-note>
+    <music-note note="F" octave="4" duration="quarter"></music-note>
+    <music-note
+      note="G"
+      octave="4"
+      duration="quarter"
+      breath-mark="tick"
+    ></music-note>
+  </music-staff>
+`;
+
+const twoVoices = html`
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
       <music-note
         note="E"
         octave="5"
-        duration="eighth"
-        breath-mark="tick"
-      ></music-note>
-      <music-note note="F" octave="5" duration="eighth"></music-note>
-      <music-note note="G" octave="4" duration="quarter"></music-note>
-    </music-staff>
-  `,
-};
-
-/** A breath after the last note sits before the barline. */
-export const LastNoteBeforeBarline: Story = {
-  name: 'Breath Marks: Before the Barline',
-  render: () => html`
-    <music-staff clef="treble" time="3/4">
-      <music-note note="E" octave="4" duration="quarter"></music-note>
-      <music-note note="F" octave="4" duration="quarter"></music-note>
-      <music-note
-        note="G"
-        octave="4"
         duration="quarter"
         breath-mark="tick"
       ></music-note>
-    </music-staff>
-  `,
-};
+      <music-note note="F" octave="5" duration="quarter"></music-note>
+      <music-note note="G" octave="5" duration="half"></music-note>
+    </music-voice>
+    <music-voice>
+      <music-note
+        note="C"
+        octave="5"
+        duration="half"
+        breath-mark="tick"
+      ></music-note>
+      <music-note note="A" octave="4" duration="half"></music-note>
+    </music-voice>
+  </music-staff>
+`;
 
-/** Every voice's breath mark goes above the stave, stacked when they meet. */
-export const TwoVoices: Story = {
-  name: 'Breath Marks: Two Voices',
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-note
-          note="E"
-          octave="5"
-          duration="quarter"
-          breath-mark="tick"
-        ></music-note>
-        <music-note note="F" octave="5" duration="quarter"></music-note>
-        <music-note note="G" octave="5" duration="half"></music-note>
-      </music-voice>
-      <music-voice>
-        <music-note
-          note="C"
-          octave="5"
-          duration="half"
-          breath-mark="tick"
-        ></music-note>
-        <music-note note="A" octave="4" duration="half"></music-note>
-      </music-voice>
-    </music-staff>
-  `,
+/**
+ * Breath marks sit above the stave in the gap after the note the breath is taken from.
+ *
+ * - **Tick and comma**: ✓ for a break in the sound; the comma for a short
+ *   pause or lift.
+ * - **Above high notes**: Above the stave unless something under it reaches
+ *   higher.
+ * - **Last note before a barline**: A breath after the last note sits before
+ *   the barline.
+ * - **Two voices**: Every voice's breath mark goes above the stave, stacked
+ *   when they meet.
+ *
+ */
+export const BreathMarks: Story = {
+  render: () =>
+    gallery([
+      ['Tick and comma', tickAndComma],
+      ['Above high notes', aboveHighNotes],
+      ['Last note before a barline', lastNoteBeforeBarline],
+      ['Two voices', twoVoices],
+    ]),
 };
 
 const flutterPhrase = (cancel: boolean) => html`
@@ -405,520 +443,656 @@ const flutterPhrase = (cancel: boolean) => html`
   </music-composition>
 `;
 
+const flutterTonguing = flutterPhrase(true);
+
+const flutterLabels = html`
+  <music-staff clef="treble" time="4/4">
+    ${(['flz', 'flt', 'frull'] as const).map(
+      (label) => html`<music-note
+        note="G"
+        octave="4"
+        duration="eighth"
+        tremolo="unmeasured"
+        tremolo-label=${label}
+      ></music-note>`
+    )}
+    <music-rest duration="eighth"></music-rest>
+    ${(['ord', 'nat', 'norm'] as const).map(
+      (label) => html`<music-note
+        note="G"
+        octave="4"
+        duration="eighth"
+        tremolo-label=${label}
+      ></music-note>`
+    )}
+    <music-rest duration="eighth"></music-rest>
+  </music-staff>
+`;
+
 /**
- * Flutter-tonguing is a tremolo with `flz.` above it. The flutter-tongued
- * eighth beams with the plain one beside it. `ord.` is needed only where a
- * flutter-tongued tie runs into an ordinary note, as in the last bar.
+ * Flutter-tonguing is drawn as a tremolo with a label above it.
+ *
+ * Related:
+ * - A flutter-tongued tie into an ordinary note needs `ord.` on that note; without it the composition warns in the console.
+ *
+ * - **Flutter-tonguing**: Flutter-tonguing is a tremolo with `flz.` above it.
+ *   The flutter-tongued eighth beams with the plain one beside it. `ord.` is
+ *   needed only where a flutter-tongued tie runs into an ordinary note, as in
+ *   the last bar.
+ * - **Label aliases**: `flz.`, `flt.` and `frull.` all mean flutter-tonguing;
+ *   `ord.`, `nat.` and `norm.` cancel it.
+ *
  */
 export const FlutterTonguing: Story = {
-  name: 'Flutter-Tonguing (Reference)',
-  render: () => flutterPhrase(true),
+  render: () =>
+    gallery([
+      ['Flutter-tonguing', flutterTonguing],
+      ['Label aliases', flutterLabels],
+    ]),
 };
 
-/** `flz.`, `flt.` and `frull.` all mean flutter-tonguing; `ord.`, `nat.` and `norm.` cancel it. */
-export const FlutterLabels: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      ${(['flz', 'flt', 'frull'] as const).map(
-        (label) => html`<music-note
-          note="G"
-          octave="4"
-          duration="eighth"
-          tremolo="unmeasured"
-          tremolo-label=${label}
-        ></music-note>`
-      )}
-      <music-rest duration="eighth"></music-rest>
-      ${(['ord', 'nat', 'norm'] as const).map(
-        (label) => html`<music-note
-          note="G"
-          octave="4"
-          duration="eighth"
-          tremolo-label=${label}
-        ></music-note>`
-      )}
-      <music-rest duration="eighth"></music-rest>
-    </music-staff>
-  `,
-};
-
-/**
- * Without `ord.` on the last bar's first note, the composition warns in the
- * console: nothing shows that the tied note stops flutter-tonguing.
- */
-export const MissingOrd: Story = {
-  name: 'Missing ord. (warns)',
-  render: () => flutterPhrase(false),
-};
-
-/**
- * A diagonal line with `gliss.` is as continuous a slide as the instrument
- * allows. Where a smooth one isn't possible, the chromatic pitches are written
- * out with `quasi gliss.` (`glissando-label`) and no line.
- */
-export const ConventionalAndQuasiGlissando: Story = {
-  name: 'Conventional And Quasi Glissando (Reference)',
-  render: () => html`
-    <div style="max-width: 400px">
-      <music-composition time="4/4">
-        <music-measure>
-          <music-staff clef="treble">
-            <music-note
-              note="E"
-              octave="4"
-              duration="half"
-              glissando="start"
-              glissando-hint="gliss"
-            ></music-note>
-            <music-note
-              note="C"
-              octave="5"
-              duration="half"
-              glissando="end"
-            ></music-note>
-          </music-staff>
-        </music-measure>
-      </music-composition>
-      <music-composition time="2/4">
-        <music-measure>
-          <music-staff clef="bass">
-            <music-tuplet ratio="3">
-              <music-note
-                note="Eb"
-                octave="3"
-                duration="eighth"
-                slur="start"
-                glissando-label="quasi-gliss"
-              ></music-note>
-              <music-note note="C" octave="3" duration="eighth"></music-note>
-              <music-note note="Bb" octave="2" duration="eighth"></music-note>
-            </music-tuplet>
-            <music-note note="G" octave="2" duration="sixteenth"></music-note>
-            <music-note note="F" octave="2" duration="sixteenth"></music-note>
-            <music-note note="E" octave="2" duration="sixteenth"></music-note>
-            <music-note
-              note="Eb"
-              octave="2"
-              duration="sixteenth"
-              slur="end"
-            ></music-note>
-          </music-staff>
-        </music-measure>
-      </music-composition>
-    </div>
-  `,
-};
-
-/**
- * Sung or hummed pitches beside the played ones: a cue-sized voice
- * (`<music-voice size="cue">`) on the same stave, labelled `hum`, its stems
- * apart from the played notes. The played note's swell runs over its ties.
- */
-export const HummingWhilePlaying: Story = {
-  render: () => html`
+const conventionalAndQuasiGlissando = html`
+  <div style="max-width: 400px">
     <music-composition time="4/4">
-      <music-measure>
-        <music-staff clef="bass">
-          <music-voice size="cue">
-            <music-rest duration="half"></music-rest>
-            <music-note
-              note="B"
-              octave="3"
-              duration="half"
-              glissando="start"
-              technique-text="hum"
-            ></music-note>
-          </music-voice>
-          <music-voice>
-            <music-note
-              note="B"
-              octave="2"
-              duration="whole"
-              tie="start"
-              swell
-            ></music-note>
-          </music-voice>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="bass">
-          <music-voice size="cue">
-            <music-note
-              note="A#"
-              octave="3"
-              duration="whole"
-              glissando="end"
-            ></music-note>
-          </music-voice>
-          <music-voice>
-            <music-note
-              note="B"
-              octave="2"
-              duration="whole"
-              tie="continue"
-            ></music-note>
-          </music-voice>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="bass">
-          <music-voice size="cue">
-            <music-note note="B" octave="3" duration="whole"></music-note>
-          </music-voice>
-          <music-voice>
-            <music-note
-              note="B"
-              octave="2"
-              duration="whole"
-              tie="end"
-            ></music-note>
-          </music-voice>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-  `,
-};
-
-/**
- * A pitch bend (lip glissando) is a line after the notehead, shaped like its
- * contour: to the next note, free, to a pitch in parentheses, a dip over the
- * barline, and a wave. `glissando-label` says `lip`, `bend` or anything else.
- */
-export const PitchBends: Story = {
-  name: 'Pitch Bends (Reference)',
-  render: () => html`
-    <music-composition time="2/4">
       <music-measure>
         <music-staff clef="treble">
           <music-note
-            note="G"
+            note="E"
             octave="4"
-            duration="dotted-quarter"
+            duration="half"
             glissando="start"
-            slur="start"
+            glissando-hint="gliss"
           ></music-note>
           <music-note
-            note="F"
-            octave="4"
-            duration="eighth"
+            note="C"
+            octave="5"
+            duration="half"
             glissando="end"
+          ></music-note>
+        </music-staff>
+      </music-measure>
+    </music-composition>
+    <music-composition time="2/4">
+      <music-measure>
+        <music-staff clef="bass">
+          <music-tuplet ratio="3">
+            <music-note
+              note="Eb"
+              octave="3"
+              duration="eighth"
+              slur="start"
+              glissando-label="quasi-gliss"
+            ></music-note>
+            <music-note note="C" octave="3" duration="eighth"></music-note>
+            <music-note note="Bb" octave="2" duration="eighth"></music-note>
+          </music-tuplet>
+          <music-note note="G" octave="2" duration="sixteenth"></music-note>
+          <music-note note="F" octave="2" duration="sixteenth"></music-note>
+          <music-note note="E" octave="2" duration="sixteenth"></music-note>
+          <music-note
+            note="Eb"
+            octave="2"
+            duration="sixteenth"
             slur="end"
           ></music-note>
         </music-staff>
       </music-measure>
+    </music-composition>
+  </div>
+`;
+
+const chromaticGlissando = html`
+  <div style="max-width: 400px">
+    <music-composition time="3/8">
       <music-measure>
-        <music-staff clef="treble">
+        <music-staff clef="bass">
+          <music-note note="G" octave="3" duration="quarter"></music-note>
           <music-note
-            note="Bb"
+            note="C"
             octave="4"
-            duration="quarter"
-            bend="down"
+            duration="eighth"
+            articulation="staccato"
+            grace="G#,A,A#,B"
+            grace-octave="3,3,3,3"
+            grace-duration="sixteenth"
+            grace-type="appoggiatura"
+            glissando-label="chrom"
           ></music-note>
         </music-staff>
       </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
+    </music-composition>
+  </div>
+`;
+
+/**
+ * Glissando written for woodwind.
+ *
+ * Related:
+ * - `glissando-label` sets the text (`gliss.`, `quasi gliss.`, `chrom.`).
+ *
+ * - **Conventional and quasi**: A diagonal line with `gliss.` is as continuous
+ *   a slide as the instrument allows. Where a smooth one isn't possible, the
+ *   chromatic pitches are written out with `quasi gliss.` (`glissando-label`)
+ *   and no line.
+ * - **Chromatic**: A chromatic scale is written in full, here as grace notes,
+ *   with `chrom.` (or `chromatic`) so the player doesn't slide over the
+ *   pitches between.
+ *
+ */
+export const WoodwindGlissandos: Story = {
+  render: () =>
+    gallery([
+      ['Conventional and quasi', conventionalAndQuasiGlissando],
+      ['Chromatic', chromaticGlissando],
+    ]),
+};
+
+const hummingWhilePlaying = html`
+  <music-composition time="4/4">
+    <music-measure>
+      <music-staff clef="bass">
+        <music-voice size="cue">
+          <music-rest duration="half"></music-rest>
           <music-note
-            note="C#"
-            octave="5"
-            duration="half"
-            bend-to="C#"
-            bend-to-quarter-tone="up"
-          ></music-note>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
-          <music-note
-            note="E"
-            octave="5"
+            note="B"
+            octave="3"
             duration="half"
             glissando="start"
-            glissando-shape="dip"
-            glissando-label="bend down|¼-tone"
+            technique-text="hum"
           ></music-note>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
+        </music-voice>
+        <music-voice>
           <music-note
-            note="E"
-            octave="5"
-            duration="quarter"
+            note="B"
+            octave="2"
+            duration="whole"
+            tie="start"
+            swell
+          ></music-note>
+        </music-voice>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="bass">
+        <music-voice size="cue">
+          <music-note
+            note="A#"
+            octave="3"
+            duration="whole"
             glissando="end"
           ></music-note>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
+        </music-voice>
+        <music-voice>
           <music-note
-            note="G"
-            octave="4"
-            duration="quarter"
-            bend="wave"
-            glissando-label="bend pitch ¼-tone"
+            note="B"
+            octave="2"
+            duration="whole"
+            tie="continue"
           ></music-note>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-  `,
-};
-
-/**
- * `bend-contour`: a free line through approximate pitches, evenly spaced and
- * level at each peak and trough. Its text clears only the peaks under it. In
- * two voices it stops at the other voice's heads in its range; on a chord
- * tone, one pitch draws a straight line.
- */
-export const Contours: Story = {
-  render: () => html`
-    <music-composition>
-      <music-measure>
-        <music-staff clef="treble" time="3/4">
+        </music-voice>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="bass">
+        <music-voice size="cue">
+          <music-note note="B" octave="3" duration="whole"></music-note>
+        </music-voice>
+        <music-voice>
           <music-note
-            note="A"
-            octave="4"
-            duration="dotted-half"
-            notehead="diamond"
-            swell
-            bend-contour="G5,B4,D6,E5,E6,A4,E5,A4"
-            technique-text="detach mouthpiece from instrument,|buzz through mouthpiece (approx. pitches)"
-          ></music-note>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-    <music-composition style="margin-top: 24px;">
-      <music-measure>
-        <music-staff clef="treble" time="4/4">
-          <music-voice>
-            <music-note
-              note="E"
-              octave="5"
-              duration="half"
-              bend-contour="G5,D5,F5"
-            ></music-note>
-            <music-note note="E" octave="5" duration="half"></music-note>
-          </music-voice>
-          <music-voice>
-            <music-note note="G" octave="4" duration="quarter"></music-note>
-            <music-note note="F" octave="4" duration="quarter"></music-note>
-            <music-note note="E" octave="4" duration="half"></music-note>
-          </music-voice>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble" time="2/4">
-          <music-chord duration="quarter" stem-direction="down">
-            <music-note
-              note="A"
-              octave="4"
-              notehead="diamond-white"
-            ></music-note>
-            <music-note
-              note="C"
-              octave="6"
-              notehead="x"
-              unpitched
-              bend-contour="A4"
-            ></music-note>
-          </music-chord>
-          <music-rest duration="quarter"></music-rest>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-  `,
-};
-
-/**
- * A chromatic scale is written in full, here as grace notes, with `chrom.` (or
- * `chromatic`) so the player doesn't slide over the pitches between.
- */
-export const ChromaticGlissando: Story = {
-  name: 'Chromatic Glissando (Reference)',
-  render: () => html`
-    <div style="max-width: 400px">
-      <music-composition time="3/8">
-        <music-measure>
-          <music-staff clef="bass">
-            <music-note note="G" octave="3" duration="quarter"></music-note>
-            <music-note
-              note="C"
-              octave="4"
-              duration="eighth"
-              articulation="staccato"
-              grace="G#,A,A#,B"
-              grace-octave="3,3,3,3"
-              grace-duration="sixteenth"
-              grace-type="appoggiatura"
-              glissando-label="chrom"
-            ></music-note>
-          </music-staff>
-        </music-measure>
-      </music-composition>
-    </div>
-  `,
-};
-
-/**
- * Breath, key and valve noise has no pitch. `unpitched="top"` sits in the
- * space above the stave and `"bottom"` below it; bare `unpitched` keeps the
- * written note. None draws an accidental or a ledger line, or changes the
- * accidentals after it. Grace notes stand with their note (bar 2), and a
- * chord can hold an unpitched tone (bar 3, a jet whistle's cross). In bar 4
- * the key signature's F♯ is still in force after an unpitched F.
- */
-export const UnpitchedSounds: Story = {
-  render: () => html`
-    <music-composition time="2/4">
-      <music-measure>
-        <music-staff clef="treble" label="Horn">
-          <music-note
-            unpitched="top"
-            notehead="diamond"
-            duration="half"
-          ></music-note>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
-          <music-rest duration="quarter"></music-rest>
-          <music-note
-            unpitched="top"
-            notehead="x"
-            duration="eighth"
-            grace="G,G,G"
-            grace-notehead="x,x,x"
-            grace-type="appoggiatura"
-            grace-duration="sixteenth"
-            grace-slur="none"
-          ></music-note>
-          <music-rest duration="eighth"></music-rest>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
-          <music-chord duration="quarter" stem-direction="down">
-            <music-note
-              note="A"
-              octave="4"
-              notehead="diamond-white"
-            ></music-note>
-            <music-note note="C" octave="6" notehead="x" unpitched></music-note>
-          </music-chord>
-          <music-rest duration="quarter"></music-rest>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble" key-sig="G">
-          <music-note
-            note="F"
-            octave="4"
-            duration="quarter"
-            notehead="x"
-            unpitched
-          ></music-note>
-          <music-note note="F#" octave="4" duration="eighth"></music-note>
-          <music-note
-            unpitched="bottom"
-            notehead="x"
-            duration="eighth"
-          ></music-note>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-  `,
-};
-
-/**
- * \`stem-mark="cross"\`: air blown through the instrument with the written
- * fingering. The cross stands a space in from the stem's end, clear of a
- * tail or the beams, and the stem lengthens when it must (the beamed
- * semiquaver). With tremolo strokes it goes between them and the head. A
- * semibreve takes it on the notional stem.
- */
-export const CrossedStems: Story = {
-  render: () => html`
-    <music-composition time="4/4">
-      <music-measure>
-        <music-staff clef="treble" label="Trumpet">
-          <music-note
-            note="Bb"
-            octave="3"
-            duration="half"
-            stem-mark="cross"
-          ></music-note>
-          <music-note
-            note="G"
-            octave="3"
-            duration="half"
-            stem-mark="cross"
-            tie="start"
-          ></music-note>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
-          <music-note
-            note="G"
-            octave="3"
-            duration="quarter"
-            stem-mark="cross"
+            note="B"
+            octave="2"
+            duration="whole"
             tie="end"
           ></music-note>
-          <music-note
-            note="Ab"
-            octave="3"
-            duration="dotted-half"
-            stem-mark="cross"
-          ></music-note>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
-          <music-note
-            note="C"
-            octave="5"
-            duration="eighth"
-            stem-mark="cross"
-          ></music-note>
+        </music-voice>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
+
+const pitchBends = html`
+  <music-composition time="2/4">
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="G"
+          octave="4"
+          duration="dotted-quarter"
+          glissando="start"
+          slur="start"
+        ></music-note>
+        <music-note
+          note="F"
+          octave="4"
+          duration="eighth"
+          glissando="end"
+          slur="end"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="Bb"
+          octave="4"
+          duration="quarter"
+          bend="down"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="C#"
+          octave="5"
+          duration="half"
+          bend-to="C#"
+          bend-to-quarter-tone="up"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="E"
+          octave="5"
+          duration="half"
+          glissando="start"
+          glissando-shape="dip"
+          glissando-label="bend down|¼-tone"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="E"
+          octave="5"
+          duration="quarter"
+          glissando="end"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="G"
+          octave="4"
+          duration="quarter"
+          bend="wave"
+          glissando-label="bend pitch ¼-tone"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
+
+const contours = html`
+  <music-composition>
+    <music-measure>
+      <music-staff clef="treble" time="3/4">
+        <music-note
+          note="A"
+          octave="4"
+          duration="dotted-half"
+          notehead="diamond"
+          swell
+          bend-contour="G5,B4,D6,E5,E6,A4,E5,A4"
+          technique-text="detach mouthpiece from instrument,|buzz through mouthpiece (approx. pitches)"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+  <music-composition style="margin-top: 24px;">
+    <music-measure>
+      <music-staff clef="treble" time="4/4">
+        <music-voice>
           <music-note
             note="E"
-            octave="4"
-            duration="sixteenth"
-            stem-mark="cross"
+            octave="5"
+            duration="half"
+            bend-contour="G5,D5,F5"
           ></music-note>
-          <music-note note="G" octave="4" duration="sixteenth"></music-note>
-          <music-note
-            note="A"
-            octave="4"
-            duration="eighth"
-            stem-mark="cross"
-          ></music-note>
+          <music-note note="E" octave="5" duration="half"></music-note>
+        </music-voice>
+        <music-voice>
+          <music-note note="G" octave="4" duration="quarter"></music-note>
+          <music-note note="F" octave="4" duration="quarter"></music-note>
+          <music-note note="E" octave="4" duration="half"></music-note>
+        </music-voice>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble" time="2/4">
+        <music-chord duration="quarter" stem-direction="down">
+          <music-note note="A" octave="4" notehead="diamond-white"></music-note>
           <music-note
             note="C"
-            octave="5"
-            duration="quarter"
-            stem-mark="cross"
-            tremolo="2"
+            octave="6"
+            notehead="x"
+            unpitched
+            bend-contour="A4"
           ></music-note>
-          <music-chord duration="quarter" stem-mark="cross">
-            <music-note note="E" octave="4"></music-note>
-            <music-note note="G" octave="4"></music-note>
-          </music-chord>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
-          <music-note
-            note="E"
-            octave="5"
-            duration="whole"
-            stem-mark="cross"
-          ></music-note>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-  `,
+        </music-chord>
+        <music-rest duration="quarter"></music-rest>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
+
+/**
+ * Pitch bends (lip glissandos) and their contours.
+ *
+ * Related:
+ * - `bend-contour` shapes the line; `glissando-label` sets its text (`lip`, `bend`, anything).
+ *
+ * - **Bends**: A pitch bend (lip glissando) is a line after the notehead,
+ *   shaped like its contour: to the next note, free, to a pitch in
+ *   parentheses, a dip over the barline, and a wave. `glissando-label` says
+ *   `lip`, `bend` or anything else.
+ * - **Contours**: `bend-contour`: a free line through approximate pitches,
+ *   evenly spaced and level at each peak and trough. Its text clears only the
+ *   peaks under it. In two voices it stops at the other voice's heads in its
+ *   range; on a chord tone, one pitch draws a straight line.
+ *
+ */
+export const PitchBends: Story = {
+  render: () =>
+    gallery([
+      ['Bends', pitchBends],
+      ['Contours', contours],
+    ]),
+};
+
+const unpitchedSounds = html`
+  <music-composition time="2/4">
+    <music-measure>
+      <music-staff clef="treble" label="Horn">
+        <music-note
+          unpitched="top"
+          notehead="diamond"
+          duration="half"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-rest duration="quarter"></music-rest>
+        <music-note
+          unpitched="top"
+          notehead="x"
+          duration="eighth"
+          grace="G,G,G"
+          grace-notehead="x,x,x"
+          grace-type="appoggiatura"
+          grace-duration="sixteenth"
+          grace-slur="none"
+        ></music-note>
+        <music-rest duration="eighth"></music-rest>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-chord duration="quarter" stem-direction="down">
+          <music-note note="A" octave="4" notehead="diamond-white"></music-note>
+          <music-note note="C" octave="6" notehead="x" unpitched></music-note>
+        </music-chord>
+        <music-rest duration="quarter"></music-rest>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble" key-sig="G">
+        <music-note
+          note="F"
+          octave="4"
+          duration="quarter"
+          notehead="x"
+          unpitched
+        ></music-note>
+        <music-note note="F#" octave="4" duration="eighth"></music-note>
+        <music-note
+          unpitched="bottom"
+          notehead="x"
+          duration="eighth"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
+
+const unpitchedSoundsReference = html`
+  <music-composition time="2/4">
+    <music-measure>
+      <music-staff clef="treble" label="Horn">
+        <music-note
+          unpitched="top"
+          notehead="diamond"
+          duration="half"
+          tie="start"
+          swell
+          technique-text="breathe into instrument|without producing a pitch"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          unpitched="top"
+          notehead="diamond"
+          duration="half"
+          tie="continue"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          unpitched="top"
+          notehead="diamond-white"
+          duration="quarter"
+          tie="end"
+        ></music-note>
+        <music-rest duration="quarter"></music-rest>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-rest duration="quarter"></music-rest>
+        <music-note
+          unpitched="top"
+          notehead="x"
+          duration="eighth"
+          grace="G,G,G"
+          grace-notehead="x,x,x"
+          grace-type="appoggiatura"
+          grace-duration="sixteenth"
+          grace-slur="none"
+          swell="crescendo"
+          technique-text="valve clicks"
+        ></music-note>
+        <music-rest duration="eighth"></music-rest>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
+
+/**
+ * Breath, key and valve noise has no pitch.
+ *
+ * Related:
+ * - `unpitched` on a note: `top` or `bottom` places it above or below the stave; bare `unpitched` keeps the written note.
+ * - An unpitched note changes neither accidentals nor ledger lines.
+ *
+ * - **Placement and accidentals**: Breath, key and valve noise has no pitch.
+ *   `unpitched="top"` sits in the space above the stave and `"bottom"` below
+ *   it; bare `unpitched` keeps the written note. None draws an accidental or a
+ *   ledger line, or changes the accidentals after it. Grace notes stand with
+ *   their note (bar 2), and a chord can hold an unpitched tone (bar 3, a jet
+ *   whistle's cross). In bar 4 the key signature's F♯ is still in force after
+ *   an unpitched F.
+ * - **Breath and valve noise over ties**: Breath and valve noise, unpitched at
+ *   the top of the stave. The text runs on over the tied bars; the swell
+ *   covers the whole tie chain, its gap at the middle. Valve clicks are grace
+ *   crosses before the eighth.
+ *
+ */
+export const UnpitchedSounds: Story = {
+  render: () =>
+    gallery([
+      ['Placement and accidentals', unpitchedSounds],
+      ['Breath and valve noise over ties', unpitchedSoundsReference],
+    ]),
+};
+
+const crossedStems = html`
+  <music-composition time="4/4">
+    <music-measure>
+      <music-staff clef="treble" label="Trumpet">
+        <music-note
+          note="Bb"
+          octave="3"
+          duration="half"
+          stem-mark="cross"
+        ></music-note>
+        <music-note
+          note="G"
+          octave="3"
+          duration="half"
+          stem-mark="cross"
+          tie="start"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="G"
+          octave="3"
+          duration="quarter"
+          stem-mark="cross"
+          tie="end"
+        ></music-note>
+        <music-note
+          note="Ab"
+          octave="3"
+          duration="dotted-half"
+          stem-mark="cross"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="C"
+          octave="5"
+          duration="eighth"
+          stem-mark="cross"
+        ></music-note>
+        <music-note
+          note="E"
+          octave="4"
+          duration="sixteenth"
+          stem-mark="cross"
+        ></music-note>
+        <music-note note="G" octave="4" duration="sixteenth"></music-note>
+        <music-note
+          note="A"
+          octave="4"
+          duration="eighth"
+          stem-mark="cross"
+        ></music-note>
+        <music-note
+          note="C"
+          octave="5"
+          duration="quarter"
+          stem-mark="cross"
+          tremolo="2"
+        ></music-note>
+        <music-chord duration="quarter" stem-mark="cross">
+          <music-note note="E" octave="4"></music-note>
+          <music-note note="G" octave="4"></music-note>
+        </music-chord>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="E"
+          octave="5"
+          duration="whole"
+          stem-mark="cross"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
+
+const crossedStemsReference = html`
+  <music-composition time="4/4">
+    <music-measure>
+      <music-staff clef="treble" label="Trumpet">
+        <music-note
+          note="Bb"
+          octave="3"
+          duration="half"
+          stem-mark="cross"
+          swell
+          technique-text="blow air through instrument fingering the given pitches|(pitches sound a semitone higher)"
+        ></music-note>
+        <music-note
+          note="G"
+          octave="3"
+          duration="half"
+          stem-mark="cross"
+          tie="start"
+          swell
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-note
+          note="G"
+          octave="3"
+          duration="quarter"
+          stem-mark="cross"
+          tie="end"
+        ></music-note>
+        <music-note
+          note="Ab"
+          octave="3"
+          duration="dotted-half"
+          stem-mark="cross"
+          swell
+        ></music-note>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
+
+/**
+ * Air blown through the instrument with the written fingering.
+ *
+ * Related:
+ * - `stem-mark="cross"` on a note draws the cross on its stem; with `tremolo` the strokes sit between it and the head.
+ *
+ * - **Placement**: \`stem-mark="cross"\`: air blown through the instrument
+ *   with the written fingering. The cross stands a space in from the stem's
+ *   end, clear of a tail or the beams, and the stem lengthens when it must
+ *   (the beamed semiquaver). With tremolo strokes it goes between them and the
+ *   head. A semibreve takes it on the notional stem.
+ * - **Trumpet with swells over a tie**: Air blown through the trumpet with the
+ *   written fingering: a cross on each stem, a swell on each note and over the
+ *   tie. The text runs on into the next bar, its bracket hanging outside the
+ *   margin.
+ *
+ */
+export const CrossedStems: Story = {
+  render: () =>
+    gallery([
+      ['Placement', crossedStems],
+      ['Trumpet with swells over a tie', crossedStemsReference],
+    ]),
 };
 
 const tiedVowels = html`
@@ -950,124 +1124,132 @@ const tiedVowels = html`
   </music-measure>
 `;
 
-/**
- * Phonemes joined by arrows share one pair of brackets; the arrow crosses the
- * barline, and the phoneme between stands halfway to the next. The swell
- * leaves room for it at its peak.
- */
-export const VowelsOverATie: Story = {
-  render: () => html`<music-composition>${tiedVowels}</music-composition>`,
-};
+const vowelsOverATie = html`<music-composition
+  >${tiedVowels}</music-composition
+>`;
 
-/**
- * Without an arrow each phoneme has its own brackets: the first under the
- * head, the last ending with the note's value.
- */
-export const TwoVowelsOnOneNote: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="2/4">
-      <music-chord
-        duration="quarter"
-        stem-direction="down"
-        phonemes="i,u"
-        dynamic="p"
-        swell="crescendo"
-        dynamic-end="f"
-      >
-        <music-note note="A" octave="4" notehead="diamond-white"></music-note>
-        <music-note
-          note="C"
-          octave="6"
-          notehead="x"
-          unpitched
-          bend-contour="A4"
-        ></music-note>
-      </music-chord>
-      <music-rest duration="quarter"></music-rest>
-    </music-staff>
-  `,
-};
+const twoVowelsOnOneNote = html`
+  <music-staff clef="treble" time="2/4">
+    <music-chord
+      duration="quarter"
+      stem-direction="down"
+      phonemes="i,u"
+      dynamic="p"
+      swell="crescendo"
+      dynamic-end="f"
+    >
+      <music-note note="A" octave="4" notehead="diamond-white"></music-note>
+      <music-note
+        note="C"
+        octave="6"
+        notehead="x"
+        unpitched
+        bend-contour="A4"
+      ></music-note>
+    </music-chord>
+    <music-rest duration="quarter"></music-rest>
+  </music-staff>
+`;
 
-/**
- * Over a system break the arrow runs to the end of the system and resumes
- * with a short lead-in; the brackets stay open across it.
- */
-export const AcrossASystemBreak: Story = {
-  render: () => html`
-    <div style="max-width: 300px;">
-      <music-composition>${tiedVowels}</music-composition>
-    </div>
-  `,
-};
+const acrossASystemBreak = html`
+  <div style="max-width: 300px;">
+    <music-composition>${tiedVowels}</music-composition>
+  </div>
+`;
 
-/**
- * Breath and valve noise, unpitched at the top of the stave. The text runs on
- * over the tied bars; the swell covers the whole tie chain, its gap at the
- * middle. Valve clicks are grace crosses before the eighth.
- */
-export const UnpitchedSoundsReference: Story = {
-  name: 'Unpitched Sounds (Reference)',
-  render: () => html`
-    <music-composition time="2/4">
-      <music-measure>
-        <music-staff clef="treble" label="Horn">
+const phonemesReference = html`
+  <music-composition time="2/4">
+    <music-measure>
+      <music-staff clef="treble" label="Flute">
+        <music-chord
+          duration="quarter"
+          stem-direction="down"
+          phonemes="i,u"
+          dynamic="p"
+          swell="crescendo"
+          dynamic-end="f"
+          technique-text="jet whistle – form vowel|shapes in embouchure"
+        >
+          <music-note note="A" octave="4" notehead="diamond-white"></music-note>
           <music-note
-            unpitched="top"
-            notehead="diamond"
-            duration="half"
-            tie="start"
-            swell
-            technique-text="breathe into instrument|without producing a pitch"
-          ></music-note>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
-          <music-note
-            unpitched="top"
-            notehead="diamond"
-            duration="half"
-            tie="continue"
-          ></music-note>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
-          <music-note
-            unpitched="top"
-            notehead="diamond-white"
-            duration="quarter"
-            tie="end"
-          ></music-note>
-          <music-rest duration="quarter"></music-rest>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
-          <music-rest duration="quarter"></music-rest>
-          <music-note
-            unpitched="top"
+            note="C"
+            octave="6"
             notehead="x"
-            duration="eighth"
-            grace="G,G,G"
-            grace-notehead="x,x,x"
-            grace-type="appoggiatura"
-            grace-duration="sixteenth"
-            grace-slur="none"
-            swell="crescendo"
-            technique-text="valve clicks"
+            unpitched
+            bend-contour="A4"
           ></music-note>
-          <music-rest duration="eighth"></music-rest>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-  `,
+        </music-chord>
+        <music-rest duration="quarter"></music-rest>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+  <music-composition time="4/4">
+    <music-measure>
+      <music-staff clef="bass" label="Trombone">
+        <music-note
+          note="E"
+          octave="2"
+          duration="whole"
+          tie="start"
+          swell
+          phonemes="oo>ah>"
+          technique-text="mouth vowel shapes"
+        ></music-note>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="bass">
+        <music-note
+          note="E"
+          octave="2"
+          duration="quarter"
+          tie="end"
+          phonemes="oo"
+        ></music-note>
+        <music-rest duration="quarter"></music-rest>
+        <music-rest duration="half"></music-rest>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
+
+/**
+ * Vowels and other phonemes written under the notes in brackets.
+ *
+ * Related:
+ * - Phonemes joined by an arrow share one pair of brackets; without an arrow each has its own.
+ * - The swell (`<` `>`) leaves room for the phoneme between two notes at its peak.
+ *
+ * - **Vowels over a tie**: Phonemes joined by arrows share one pair of
+ *   brackets; the arrow crosses the barline, and the phoneme between stands
+ *   halfway to the next. The swell leaves room for it at its peak.
+ * - **Two vowels on one note**: Without an arrow each phoneme has its own
+ *   brackets: the first under the head, the last ending with the note's value.
+ * - **Across a system break**: Over a system break the arrow runs to the end
+ *   of the system and resumes with a short lead-in; the brackets stay open
+ *   across it.
+ * - **Jet whistle and trombone**: A jet whistle shaped by vowels, each in its
+ *   own brackets, the last ending with the note; a crescendo to the note's
+ *   end. On the trombone, vowels joined by arrows share one pair of brackets
+ *   over the tie, under its swell.
+ *
+ */
+export const Phonemes: Story = {
+  render: () =>
+    gallery([
+      ['Vowels over a tie', vowelsOverATie],
+      ['Two vowels on one note', twoVowelsOnOneNote],
+      ['Across a system break', acrossASystemBreak],
+      ['Jet whistle and trombone', phonemesReference],
+    ]),
 };
 
 /**
  * Buzzing the mouthpiece: approximate pitches as a freehand contour after a
  * diamond head (`bend-contour`), under a swell. Key slaps on the flute are
  * pitched crosses, with accidentals.
+ *
+ *
  */
 export const PitchedSpecialTechniques: Story = {
   name: 'Pitched Special Techniques (Reference)',
@@ -1115,229 +1297,202 @@ export const PitchedSpecialTechniques: Story = {
   `,
 };
 
-/**
- * Air blown through the trumpet with the written fingering: a cross on each
- * stem, a swell on each note and over the tie. The text runs on into the
- * next bar, its bracket hanging outside the margin.
- */
-export const CrossedStemsReference: Story = {
-  name: 'Crossed Stems (Reference)',
-  render: () => html`
-    <music-composition time="4/4">
-      <music-measure>
-        <music-staff clef="treble" label="Trumpet">
+const speakingThroughTheInstrument = html`
+  <music-composition time="5/8">
+    <music-measure>
+      <music-staff-vocal voice="soprano" label="Alto Flute">
+        <music-tuplet ratio="3">
+          <music-rest duration="eighth" beam-over></music-rest>
           <music-note
-            note="Bb"
-            octave="3"
-            duration="half"
-            stem-mark="cross"
-            swell
-            technique-text="blow air through instrument fingering the given pitches|(pitches sound a semitone higher)"
+            note="C"
+            octave="4"
+            duration="sixteenth"
+            notehead="x"
+            accidental-reminder="plain"
+            dynamic="mp"
+            dynamic-text=", ma distinto (in a hushed, breathless tone)"
+            technique-text="“Speak-flute” – the Spanish words are|spoken over mouthpiece of flute while|fingering given pitches."
+          ></music-note>
+        </music-tuplet>
+        <music-tuplet ratio="3" bracket="always">
+          <music-note
+            note="B"
+            octave="4"
+            duration="eighth"
+            notehead="x"
+            accidental-reminder="plain"
+          ></music-note>
+          <music-note
+            note="F"
+            octave="4"
+            duration="sixteenth"
+            notehead="x"
+            accidental-reminder="plain"
+          ></music-note>
+        </music-tuplet>
+        <music-tuplet ratio="5" note-value="quarter">
+          <music-rest duration="sixteenth" beam-over></music-rest>
+          <music-note
+            note="B"
+            octave="4"
+            duration="sixteenth"
+            notehead="x"
+            accidental-reminder="plain"
+          ></music-note>
+          <music-note
+            note="B"
+            octave="4"
+            duration="sixteenth"
+            notehead="x"
+          ></music-note>
+          <music-note
+            note="B"
+            octave="4"
+            duration="sixteenth"
+            notehead="x"
+          ></music-note>
+          <music-note
+            note="B"
+            octave="4"
+            duration="sixteenth"
+            notehead="x"
+            accidental-reminder="plain"
+            grace="A"
+            grace-notehead="x"
+          ></music-note>
+        </music-tuplet>
+        <music-tuplet ratio="3" bracket="always">
+          <music-note
+            note="G"
+            octave="4"
+            duration="eighth"
+            notehead="x"
+            accidental-reminder="plain"
           ></music-note>
           <music-note
             note="G"
-            octave="3"
-            duration="half"
-            stem-mark="cross"
-            tie="start"
-            swell
+            octave="4"
+            duration="sixteenth"
+            notehead="x"
           ></music-note>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
+        </music-tuplet>
+        <music-lyrics>La muer-te me e-stá mi-ran-do</music-lyrics>
+      </music-staff-vocal>
+    </music-measure>
+  </music-composition>
+`;
+
+const voicedPitches = html`
+  <music-composition time="3/4">
+    <music-measure>
+      <music-staff clef="treble" label="Flute">
+        <music-voice number="1">
+          <music-rest duration="quarter"></music-rest>
           <music-note
-            note="G"
-            octave="3"
+            note="D"
+            octave="4"
             duration="quarter"
-            stem-mark="cross"
-            tie="end"
+            slur="start"
+            technique-text="(play)"
           ></music-note>
           <music-note
-            note="Ab"
-            octave="3"
+            note="A"
+            octave="4"
+            duration="quarter"
+            tie="start"
+          ></music-note>
+        </music-voice>
+        <music-voice number="2">
+          <music-note
+            note="D"
+            octave="4"
+            notehead="diamond"
             duration="dotted-half"
-            stem-mark="cross"
-            swell
-          ></music-note>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-  `,
-};
-
-/**
- * A jet whistle shaped by vowels, each in its own brackets, the last ending
- * with the note; a crescendo to the note's end. On the trombone, vowels joined
- * by arrows share one pair of brackets over the tie, under its swell.
- */
-export const PhonemesReference: Story = {
-  name: 'Phonemes (Reference)',
-  render: () => html`
-    <music-composition time="2/4">
-      <music-measure>
-        <music-staff clef="treble" label="Flute">
-          <music-chord
-            duration="quarter"
-            stem-direction="down"
-            phonemes="i,u"
-            dynamic="p"
-            swell="crescendo"
-            dynamic-end="f"
-            technique-text="jet whistle – form vowel|shapes in embouchure"
-          >
-            <music-note
-              note="A"
-              octave="4"
-              notehead="diamond-white"
-            ></music-note>
-            <music-note
-              note="C"
-              octave="6"
-              notehead="x"
-              unpitched
-              bend-contour="A4"
-            ></music-note>
-          </music-chord>
-          <music-rest duration="quarter"></music-rest>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-    <music-composition time="4/4">
-      <music-measure>
-        <music-staff clef="bass" label="Trombone">
-          <music-note
-            note="E"
-            octave="2"
-            duration="whole"
             tie="start"
-            swell
-            phonemes="oo>ah>"
-            technique-text="mouth vowel shapes"
+            technique-text="sing"
+            technique-text-placement="below"
           ></music-note>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="bass">
+        </music-voice>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble">
+        <music-voice number="1">
           <music-note
-            note="E"
-            octave="2"
-            duration="quarter"
+            note="A"
+            octave="4"
+            duration="dotted-quarter"
             tie="end"
-            phonemes="oo"
+            slur="end"
           ></music-note>
+          <music-rest duration="eighth"></music-rest>
           <music-rest duration="quarter"></music-rest>
-          <music-rest duration="half"></music-rest>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-  `,
-};
+        </music-voice>
+        <music-voice number="2">
+          <music-note
+            note="D"
+            octave="4"
+            notehead="diamond"
+            duration="dotted-quarter"
+            tie="end"
+          ></music-note>
+          <music-rest duration="eighth" hidden></music-rest>
+          <music-rest duration="quarter" hidden></music-rest>
+        </music-voice>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+  <music-composition time="4/4">
+    <music-measure>
+      <music-staff clef="bass" label="Trombone">
+        <music-chord
+          duration="whole"
+          technique-text="sing upper note to|create multiphonic"
+        >
+          <music-note note="Bb" octave="2"></music-note>
+          <music-note note="C" octave="3" notehead="diamond-white"></music-note>
+        </music-chord>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
 
 /**
- * Speak-flute: words spoken over the mouthpiece while fingering crossed
- * pitches, written as lyrics on a vocal staff. Beams reach over rests (a lone
- * note takes stubs), each tuplet is beamed on its own, a beamed tuplet can
- * force its bracket, and the quintuplet shows its value as `5=♩`. Above the
- * stave: brackets, the dynamic with its text, then the technique text.
+ * Singing, humming or speaking while playing, on the played stave or beside it.
+ *
+ * Related:
+ * - `<music-voice size="cue">` holds the hummed or sung pitches on the same stave.
+ *
+ * - **Speaking through the instrument**: Speak-flute: words spoken over the
+ *   mouthpiece while fingering crossed pitches, written as lyrics on a vocal
+ *   staff. Beams reach over rests (a lone note takes stubs), each tuplet is
+ *   beamed on its own, a beamed tuplet can force its bracket, and the
+ *   quintuplet shows its value as `5=♩`. Above the stave: brackets, the
+ *   dynamic with its text, then the technique text.
+ * - **Voiced pitches**: Singing and playing on one stave: the sung part in
+ *   diamonds, its text under the stave and the played part's above; a sung
+ *   upper note against a played one makes a multiphonic, the diamond displaced
+ *   beside the semibreve.
+ *
  */
-export const SpeakingThroughTheInstrument: Story = {
-  name: 'Speaking Through The Instrument (Reference)',
-  render: () => html`
-    <music-composition time="5/8">
-      <music-measure>
-        <music-staff-vocal voice="soprano" label="Alto Flute">
-          <music-tuplet ratio="3">
-            <music-rest duration="eighth" beam-over></music-rest>
-            <music-note
-              note="C"
-              octave="4"
-              duration="sixteenth"
-              notehead="x"
-              accidental-reminder="plain"
-              dynamic="mp"
-              dynamic-text=", ma distinto (in a hushed, breathless tone)"
-              technique-text="“Speak-flute” – the Spanish words are|spoken over mouthpiece of flute while|fingering given pitches."
-            ></music-note>
-          </music-tuplet>
-          <music-tuplet ratio="3" bracket="always">
-            <music-note
-              note="B"
-              octave="4"
-              duration="eighth"
-              notehead="x"
-              accidental-reminder="plain"
-            ></music-note>
-            <music-note
-              note="F"
-              octave="4"
-              duration="sixteenth"
-              notehead="x"
-              accidental-reminder="plain"
-            ></music-note>
-          </music-tuplet>
-          <music-tuplet ratio="5" note-value="quarter">
-            <music-rest duration="sixteenth" beam-over></music-rest>
-            <music-note
-              note="B"
-              octave="4"
-              duration="sixteenth"
-              notehead="x"
-              accidental-reminder="plain"
-            ></music-note>
-            <music-note
-              note="B"
-              octave="4"
-              duration="sixteenth"
-              notehead="x"
-            ></music-note>
-            <music-note
-              note="B"
-              octave="4"
-              duration="sixteenth"
-              notehead="x"
-            ></music-note>
-            <music-note
-              note="B"
-              octave="4"
-              duration="sixteenth"
-              notehead="x"
-              accidental-reminder="plain"
-              grace="A"
-              grace-notehead="x"
-            ></music-note>
-          </music-tuplet>
-          <music-tuplet ratio="3" bracket="always">
-            <music-note
-              note="G"
-              octave="4"
-              duration="eighth"
-              notehead="x"
-              accidental-reminder="plain"
-            ></music-note>
-            <music-note
-              note="G"
-              octave="4"
-              duration="sixteenth"
-              notehead="x"
-            ></music-note>
-          </music-tuplet>
-          <music-lyrics>La muer-te me e-stá mi-ran-do</music-lyrics>
-        </music-staff-vocal>
-      </music-measure>
-    </music-composition>
-  `,
+export const SingingAndSpeakingWhilePlaying: Story = {
+  render: () =>
+    gallery([
+      ['Speaking through the instrument', speakingThroughTheInstrument],
+      ['Voiced pitches', voicedPitches],
+    ]),
 };
 
 /**
  * Humming while playing: a cue-sized voice on the played stave, its
  * glissandos between hummed pitches; the played note swells over its ties.
  * Played and sung on two staves under a bracket, the barlines running through.
+ *
+ *
  */
-export const VocalizingWhilePlaying: Story = {
-  name: 'Vocalizing While Playing (Reference)',
-  render: (args, context) => html`
-    ${HummingWhilePlaying.render?.(args, context)}
+export const HummingWhilePlaying: Story = {
+  render: () => html`
+    ${hummingWhilePlaying}
     <music-composition time="4/4">
       <music-measure>
         <music-staff clef="bass" label="played" group="bracket">
@@ -1397,97 +1552,12 @@ export const VocalizingWhilePlaying: Story = {
 };
 
 /**
- * Singing and playing on one stave: the sung part in diamonds, its text
- * under the stave and the played part's above; a sung upper note against a
- * played one makes a multiphonic, the diamond displaced beside the semibreve.
- */
-export const VoicedPitches: Story = {
-  name: 'Voiced Pitches (Reference)',
-  render: () => html`
-    <music-composition time="3/4">
-      <music-measure>
-        <music-staff clef="treble" label="Flute">
-          <music-voice number="1">
-            <music-rest duration="quarter"></music-rest>
-            <music-note
-              note="D"
-              octave="4"
-              duration="quarter"
-              slur="start"
-              technique-text="(play)"
-            ></music-note>
-            <music-note
-              note="A"
-              octave="4"
-              duration="quarter"
-              tie="start"
-            ></music-note>
-          </music-voice>
-          <music-voice number="2">
-            <music-note
-              note="D"
-              octave="4"
-              notehead="diamond"
-              duration="dotted-half"
-              tie="start"
-              technique-text="sing"
-              technique-text-placement="below"
-            ></music-note>
-          </music-voice>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble">
-          <music-voice number="1">
-            <music-note
-              note="A"
-              octave="4"
-              duration="dotted-quarter"
-              tie="end"
-              slur="end"
-            ></music-note>
-            <music-rest duration="eighth"></music-rest>
-            <music-rest duration="quarter"></music-rest>
-          </music-voice>
-          <music-voice number="2">
-            <music-note
-              note="D"
-              octave="4"
-              notehead="diamond"
-              duration="dotted-quarter"
-              tie="end"
-            ></music-note>
-            <music-rest duration="eighth" hidden></music-rest>
-            <music-rest duration="quarter" hidden></music-rest>
-          </music-voice>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-    <music-composition time="4/4">
-      <music-measure>
-        <music-staff clef="bass" label="Trombone">
-          <music-chord
-            duration="whole"
-            technique-text="sing upper note to|create multiphonic"
-          >
-            <music-note note="Bb" octave="2"></music-note>
-            <music-note
-              note="C"
-              octave="3"
-              notehead="diamond-white"
-            ></music-note>
-          </music-chord>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-  `,
-};
-
-/**
  * A key trill: a trill on the written pitch itself (`trill-note` at the
  * note's own letter), drawn as the trilling note in brackets. A double trill
  * (`trill-line="double"`) alternates two keys for the same note, two wavy
  * lines after one sign.
+ *
+ *
  */
 export const KeyTrills: Story = {
   name: 'Key Trills (Reference)',
@@ -1543,6 +1613,8 @@ export const KeyTrills: Story = {
  * them are marked `ord.` or `n` (`technique-text`); the ties carry one pitch
  * through the change of fingering. A flute overtone writes the fingered
  * fundamental as a white diamond below the sounding pitch.
+ *
+ *
  */
 export const Harmonics: Story = {
   name: 'Harmonics (Reference)',
@@ -1701,6 +1773,8 @@ const diamondTone = (note: string, octave: number, tie: string) => html`
  * crosses (`notehead="x-plain"`, never circled on a minim). Without the
  * pitches, an M through the stem (`stem-mark="multiphonic"`) asks for a dense
  * chord on the written note.
+ *
+ *
  */
 export const Multiphonics: Story = {
   name: 'Multiphonics (Reference)',
@@ -1864,6 +1938,8 @@ export const Multiphonics: Story = {
  * for the flute (`fingering-direction="horizontal"`), below the stave
  * (`fingering-placement="below"`), or a numbered fingering from a chart
  * (`fingering-ref`).
+ *
+ *
  */
 export const Fingering: Story = {
   name: 'Fingering (Reference)',
@@ -1958,6 +2034,8 @@ export const Fingering: Story = {
  * circles over the notes (`sign`: ○ bright, ● dark, ◑ between); and clapped
  * keys after a decrescendo, as stems without heads (`notehead="none"`) under
  * `+` signs, `a niente`. The footnote asterisks are written as text.
+ *
+ *
  */
 export const ToneQualities: Story = {
   name: 'Tone Qualities (Reference)',
@@ -2114,6 +2192,8 @@ export const ToneQualities: Story = {
 /**
  * Key slaps: a `+` over the note (`sign="plus"`), over a tenuto as `±` for a
  * louder slap; crossed heads without air; and tongue-blocked slaps.
+ *
+ *
  */
 export const KeySlaps: Story = {
   name: 'Key Slaps (Reference)',
@@ -2200,6 +2280,8 @@ export const KeySlaps: Story = {
  * A woodwind section's brackets: flutes, the cor anglais in a bracket of its
  * own, and the clarinets. Each part's key signature is written as given for a
  * piece in C major; transposing parts aren't worked out by the library.
+ *
+ *
  */
 export const WoodwindSectionLayout: Story = {
   name: 'Woodwind Section Layout (Reference)',
@@ -2361,6 +2443,8 @@ const handStoppedGlissando = html`
  * stopped B♭ is the glissando's first half; a note can't both end one
  * glissando and start another, so the line back to the open A is left out.
  * Last, a half-stopped note: `sign="circle-plus"` ⊕.
+ *
+ *
  */
 export const HornHandStopping: Story = {
   name: 'Horn Hand-Stopping (Reference)',
@@ -2460,6 +2544,8 @@ export const HornHandStopping: Story = {
  * harmon mute writes them as a line of rhythm above the stave
  * (`<music-rhythm-line>`), its signs under its heads and the mute's name
  * above it.
+ *
+ *
  */
 export const MutesAndHandPositions: Story = {
   name: 'Mutes And Hand Positions (Reference)',
@@ -2666,6 +2752,8 @@ export const MutesAndHandPositions: Story = {
  * (`tremolo-label="valve-trem"`), and a trombone moving its slide while
  * holding the pitch in the tenor clef, the positions written as technique
  * text with _e sim._ in italics (`_…_`).
+ *
+ *
  */
 export const ValveTremoloAndSlidePositions: Story = {
   name: 'Valve Tremolo And Slide Positions (Reference)',
@@ -2718,6 +2806,8 @@ export const ValveTremoloAndSlidePositions: Story = {
  * harmonic series, slide positions `I` and `II` (`harmonic-series`),
  * changing from bass to tenor clef inside the beamed run; and an unmeasured
  * harmonic glissando (`glissando-label="harm"`).
+ *
+ *
  */
 export const BrassGlissandos: Story = {
   name: 'Brass Glissandos (Reference)',
@@ -2902,6 +2992,8 @@ export const BrassGlissandos: Story = {
  * slide, a long fall off (`slide-out="down" slide-out-style="wavy"`), and
  * the four curved slides: a scoop from below and a plop from above
  * (`slide-in`), a fall and a doit (`slide-out`).
+ *
+ *
  */
 export const JazzSlides: Story = {
   name: 'Jazz Slides (Reference)',
@@ -3069,6 +3161,8 @@ const harmonicSeriesPassage = html`
  * partials carry quarter-tone arrows; the A♭'s open-headed arrow is drawn as
  * the usual one. Narrowed, the F line breaks at the system's end and
  * restates `(F)` on the next system.
+ *
+ *
  */
 export const HarmonicSeries: Story = {
   name: 'Harmonic Series (Reference)',

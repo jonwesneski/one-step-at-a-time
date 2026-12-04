@@ -2,6 +2,13 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../index';
 
+/**
+ * One measure holding one or more staves.
+ *
+ * Related:
+ * - `key-sig`, `mode` and `time` on `<music-measure>` apply to its staves.
+ * - `number` is the measure's own bar number; whether it renders is set by `measure-numbers` on `<music-composition>`.
+ */
 const meta: Meta = {
   title: 'Measure',
   component: 'music-measure',
@@ -76,6 +83,9 @@ export default meta;
 
 type Story = StoryObj;
 
+/**
+ * A single measure with controls for number, key, mode and time.
+ */
 export const Basic: Story = {
   args: { number: 1, keySig: 'C', mode: 'major', time: '4/4' },
 };

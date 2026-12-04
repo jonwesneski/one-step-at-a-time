@@ -3,6 +3,12 @@ import { html } from 'lit';
 import '../index';
 import { DURATIONS } from '../utils';
 
+/**
+ * A rest of any duration.
+ *
+ * Related:
+ * - `hidden` keeps a rest's beat time but draws nothing.
+ */
 const meta: Meta = {
   title: 'Rest',
   component: 'music-rest',
@@ -12,6 +18,9 @@ export default meta;
 
 type Story = StoryObj;
 
+/**
+ * A bare rest with a duration control.
+ */
 export const Standalone: Story = {
   args: {
     duration: 'quarter',
@@ -25,7 +34,9 @@ export const Standalone: Story = {
   render: (args) => html`<music-rest duration=${args.duration}></music-rest>`,
 };
 
-// A spacer rest keeps its beat time but draws nothing: the D lands on beat 3.
+/**
+ * A spacer rest keeps its beat time but draws nothing: the D lands on beat 3.
+ */
 export const SpacerRest: Story = {
   render: () => html`
     <music-staff clef="treble" time="4/4">
@@ -37,8 +48,10 @@ export const SpacerRest: Story = {
   `,
 };
 
-// A rest's dot keeps the same place relative to the glyph wherever the rest
-// sits.
+/**
+ * A rest's dot keeps the same place relative to the glyph wherever the rest
+ * sits.
+ */
 export const Dotted: Story = {
   render: () => html`
     <div

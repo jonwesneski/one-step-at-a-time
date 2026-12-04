@@ -4,6 +4,14 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import '../index';
 import { MEASURE_NUMBER_DISPLAYS } from '../utils/consts';
 
+/**
+ * Several measures laid out in rows, with their staves grouped.
+ *
+ * Related:
+ * - `key-sig`, `mode` and `time` on `<music-composition>` apply to every measure and staff unless they override them.
+ * - `max-width` limits the row width; measures wrap into new systems.
+ * - `group` and `group-id` on a `<music-staff>` join staves with a brace or bracket.
+ */
 const meta: Meta = {
   title: 'Composition',
   component: 'music-composition',
@@ -103,6 +111,12 @@ const MAX_WIDTH_ARG_TYPE = {
   mapping: { unset: undefined },
 };
 
+/**
+ * One staff across several measures; the composition's `key-sig`, `mode` and `time` apply to every measure.
+ *
+ * Related:
+ * - `measure-numbers` on `<music-composition>` decides which measures render their `number`.
+ */
 export const MultipleMeasuresSingleStaff: Story = {
   args: { keySig: 'C', mode: 'major', time: '4/4', maxWidth: '520' },
   argTypes: { maxWidth: MAX_WIDTH_ARG_TYPE },
@@ -135,6 +149,12 @@ export const MultipleMeasuresSingleStaff: Story = {
   `,
 };
 
+/**
+ * Two staves per measure: each measure lays its staves out together, so barlines line up.
+ *
+ * Related:
+ * - `measure-numbers` on `<music-composition>` decides which measures render their `number`.
+ */
 export const MultipleMeasuresTwoStaves: Story = {
   args: { keySig: 'C', mode: 'major', time: '4/4', maxWidth: '520' },
   argTypes: { maxWidth: MAX_WIDTH_ARG_TYPE },
@@ -176,6 +196,12 @@ export const MultipleMeasuresTwoStaves: Story = {
   `,
 };
 
+/**
+ * A tie across a barline.
+ *
+ * Related:
+ * - `tie="start"` on the first note and `tie="end"` on the matching note in the next measure.
+ */
 export const CrossMeasureTie: Story = {
   name: 'Cross Measure - Tie',
   args: { keySig: 'C', mode: 'major', time: '4/4' },
@@ -225,6 +251,12 @@ export const CrossMeasureTie: Story = {
   `,
 };
 
+/**
+ * A narrow composition forces a system break between the tied notes; the tie is split across the break.
+ *
+ * Related:
+ * - `tie="start"` / `tie="end"` work the same whether or not a break falls between them.
+ */
 export const CrossSystemTie: Story = {
   name: 'Cross System - Tie',
   args: { keySig: 'C', mode: 'major', time: '4/4' },
@@ -275,9 +307,14 @@ export const CrossSystemTie: Story = {
   `,
 };
 
-// The line runs open to the end of the first system and restates its sign
-// in parentheses on the next; widen the canvas and the two halves join into
-// one straight line, lifted as a whole for the high A in the second bar.
+/**
+ * The line runs open to the end of the first system and restates its sign
+ * in parentheses on the next; widen the canvas and the two halves join into
+ * one straight line, lifted as a whole for the high A in the second bar.
+ *
+ * Related:
+ * - `octave-shift` on a note starts the line, which continues across the system break.
+ */
 export const CrossSystemOctaveLine: Story = {
   name: 'Cross System - Octave Line',
   args: { keySig: 'C', mode: 'major', time: '4/4' },
@@ -330,6 +367,12 @@ export const CrossSystemOctaveLine: Story = {
   `,
 };
 
+/**
+ * A hairpin split by a system break continues on the next system.
+ *
+ * Related:
+ * - `crescendo="start"` and `crescendo="end"` on notes either side of the break.
+ */
 export const CrossSystemHairpin: Story = {
   name: 'Cross System - Hairpin',
   render: (args) => html`
@@ -373,6 +416,9 @@ export const CrossSystemHairpin: Story = {
   `,
 };
 
+/**
+ * A clef change at the start of the next system is also shown as a courtesy clef at the end of the system before it.
+ */
 export const CrossSystemCourtesyClef: Story = {
   name: 'Cross System - Courtesy Clef',
   render: (args) => html`
@@ -398,6 +444,13 @@ export const CrossSystemCourtesyClef: Story = {
   `,
 };
 
+/**
+ * A grand staff in a multi-measure composition.
+ *
+ * Related:
+ * - `group="grand"` on the upper `<music-staff>` pairs it with the staff below inside one `<music-measure>`.
+ * - `measure-numbers` on `<music-composition>` decides which measures render their `number`.
+ */
 export const GrandStaff: Story = {
   args: { keySig: 'G', mode: 'major', time: '4/4' },
   render: (args) => html`
@@ -549,6 +602,9 @@ export const GrandStaff: Story = {
   `,
 };
 
+/**
+ * Two grand staves in one measure, each paired by `group="grand"` on its upper staff.
+ */
 export const GrandStavesInOneMeasure: Story = {
   render: () => html`
     <music-measure number="1" key-sig="C" mode="major" time="4/4">
@@ -580,6 +636,12 @@ export const GrandStavesInOneMeasure: Story = {
   `,
 };
 
+/**
+ * Staves with `group="bracket"` and no `group-id` share one bracket.
+ */
+/**
+ * `group-id` splits staves that share `group="bracket"` into separate brackets: staves with the same id are bracketed together.
+ */
 export const BracketWithoutGroupId: Story = {
   render: () => html`
     <music-measure number="1" key-sig="C" mode="major" time="4/4">
@@ -646,6 +708,12 @@ export const Bracket: Story = {
   `,
 };
 
+/**
+ * A bracket joining a notation staff and a guitar tab staff.
+ *
+ * Related:
+ * - `group="bracket"` on the notation staff; the tab staff is `<music-staff-guitar-tab>` and its notes take `string` and `fret`.
+ */
 export const BracketWithGuitarTab: Story = {
   args: { number: 1, keySig: 'C', mode: 'major', time: '4/4' },
   render: (args) => html`

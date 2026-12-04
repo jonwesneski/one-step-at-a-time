@@ -2,6 +2,12 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../index';
 
+/**
+ * A clef change written inside a staff.
+ *
+ * Related:
+ * - `<music-clef>` placed between notes applies to every voice from where it is written.
+ */
 const meta: Meta = {
   title: 'Universal Notations/Clef Changes',
   component: 'music-clef',
@@ -11,6 +17,9 @@ export default meta;
 
 type Story = StoryObj;
 
+/**
+ * A clef change between notes of one staff.
+ */
 export const InStaffMidStream: Story = {
   render: () => html`
     <music-staff clef="treble" time="4/4">
@@ -23,8 +32,10 @@ export const InStaffMidStream: Story = {
   `,
 };
 
-// A mid-bar clef change on one staff of a grand staff: the other staff
-// leaves the same room, so its beats stay lined up.
+/**
+ * A mid-bar clef change on one staff of a grand staff: the other staff
+ * leaves the same room, so its beats stay lined up.
+ */
 export const InGrandStaff: Story = {
   render: () => html`
     <music-measure time="4/4">

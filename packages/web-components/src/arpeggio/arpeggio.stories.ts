@@ -2,6 +2,14 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../index';
 
+/**
+ * Arpeggio signs and written-out arpeggios.
+ *
+ * Related:
+ * - `<music-arpeggio>` wraps a run of notes tied into a target chord.
+ * - The `arpeggio` attribute on a chord draws a wavy line; `arpeggio-for` joins one across staves.
+ * - `arpeggiate` marks a `sempre arpeggiando` passage.
+ */
 const meta: Meta = {
   title: 'Universal Notations/Arpeggio',
   component: 'music-arpeggio',
@@ -35,6 +43,9 @@ export const WrittenOutArpeggio: Story = {
   `,
 };
 
+/**
+ * A run that reaches only part of the target chord.
+ */
 export const PartialArpeggio: Story = {
   render: () => html`
     <music-staff clef="treble" time="4/4">
@@ -94,6 +105,9 @@ export const LaissezVibrer: Story = {
   `,
 };
 
+/**
+ * A run whose note length is set by `run-duration` on the arpeggio.
+ */
 export const RunDurationOverride: Story = {
   args: { runDuration: 'sixteenth' },
   argTypes: {

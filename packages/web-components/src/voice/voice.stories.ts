@@ -1,7 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { html } from 'lit';
+import { html, type TemplateResult } from 'lit';
 import '../index';
 
+/**
+ * Several voices on one staff.
+ *
+ * Related:
+ * - Each `<music-voice>` is its own timeline within the staff.
+ * - `size="cue"` on a voice draws its notes at three quarters size.
+ * - A `<music-clef>` change applies to every voice from where it is written.
+ */
 const meta: Meta = {
   title: 'Universal Notations/Voices',
   component: 'music-voice',
@@ -11,371 +19,411 @@ export default meta;
 
 type Story = StoryObj;
 
-export const TwoVoicesBasic: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-note note="C" octave="5" duration="quarter"></music-note>
-        <music-note note="D" octave="5" duration="quarter"></music-note>
-        <music-note note="E" octave="5" duration="quarter"></music-note>
-        <music-note note="F" octave="5" duration="quarter"></music-note>
-      </music-voice>
-      <music-voice>
+const gallery = (cells: [string, TemplateResult][]) => html`
+  <div style="display: flex; flex-direction: column; gap: 32px">
+    ${cells.map(
+      ([caption, content]) => html`
+        <figure style="margin: 0">
+          <figcaption style="font: 12px sans-serif; margin-bottom: 4px">
+            ${caption}
+          </figcaption>
+          ${content}
+        </figure>
+      `
+    )}
+  </div>
+`;
+
+const twoVoicesBasic = html`
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
+      <music-note note="C" octave="5" duration="quarter"></music-note>
+      <music-note note="D" octave="5" duration="quarter"></music-note>
+      <music-note note="E" octave="5" duration="quarter"></music-note>
+      <music-note note="F" octave="5" duration="quarter"></music-note>
+    </music-voice>
+    <music-voice>
+      <music-note note="B" octave="3" duration="quarter"></music-note>
+      <music-note note="A" octave="3" duration="quarter"></music-note>
+      <music-note note="G" octave="3" duration="quarter"></music-note>
+      <music-note note="F" octave="3" duration="quarter"></music-note>
+    </music-voice>
+  </music-staff>
+`;
+
+const twoVoicesIndependentRhythm = html`
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
+      <music-note note="E" octave="5" duration="eighth"></music-note>
+      <music-note note="D" octave="5" duration="eighth"></music-note>
+      <music-note note="C" octave="5" duration="eighth"></music-note>
+      <music-note note="D" octave="5" duration="eighth"></music-note>
+      <music-note note="E" octave="5" duration="quarter"></music-note>
+      <music-note note="E" octave="5" duration="quarter"></music-note>
+    </music-voice>
+    <music-voice>
+      <music-note note="B" octave="3" duration="half"></music-note>
+      <music-note note="F" octave="3" duration="half"></music-note>
+    </music-voice>
+  </music-staff>
+`;
+
+const twoVoicesUnisonNote = html`
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
+      <music-note
+        note="C"
+        octave="5"
+        duration="quarter"
+        articulation="staccato"
+      ></music-note>
+      <music-note note="D" octave="5" duration="quarter"></music-note>
+      <music-note note="E" octave="5" duration="quarter"></music-note>
+      <music-note note="F" octave="5" duration="quarter"></music-note>
+    </music-voice>
+    <music-voice>
+      <music-note note="C" octave="5" duration="quarter"></music-note>
+      <music-note note="E" octave="5" duration="quarter"></music-note>
+      <music-note note="G" octave="5" duration="quarter"></music-note>
+      <music-note note="B" octave="5" duration="quarter"></music-note>
+    </music-voice>
+  </music-staff>
+`;
+
+const twoVoicesCombinedStem = html`
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
+      <music-note note="C" octave="5" duration="quarter"></music-note>
+      <music-note note="D" octave="5" duration="quarter"></music-note>
+      <music-note note="E" octave="5" duration="half"></music-note>
+    </music-voice>
+    <music-voice>
+      <music-note note="E" octave="4" duration="quarter"></music-note>
+      <music-note note="F" octave="4" duration="quarter"></music-note>
+      <music-note note="G" octave="4" duration="half"></music-note>
+    </music-voice>
+  </music-staff>
+`;
+
+const twoVoicesSharedRest = html`
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
+      <music-note note="C" octave="5" duration="quarter"></music-note>
+      <music-note note="D" octave="5" duration="quarter"></music-note>
+      <music-rest duration="half"></music-rest>
+    </music-voice>
+    <music-voice>
+      <music-note note="B" octave="3" duration="quarter"></music-note>
+      <music-note note="G" octave="3" duration="quarter"></music-note>
+      <music-rest duration="half"></music-rest>
+    </music-voice>
+  </music-staff>
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
+      <music-rest duration="whole"></music-rest>
+    </music-voice>
+    <music-voice>
+      <music-rest duration="whole"></music-rest>
+    </music-voice>
+  </music-staff>
+`;
+
+/**
+ * Two `<music-voice>` elements on one staff.
+ *
+ *
+ */
+export const TwoVoices: Story = {
+  render: () =>
+    gallery([
+      ['Basic', twoVoicesBasic],
+      ['Independent rhythm', twoVoicesIndependentRhythm],
+      ['Unison note', twoVoicesUnisonNote],
+      ['Combined stem', twoVoicesCombinedStem],
+      ['Shared rest', twoVoicesSharedRest],
+    ]),
+};
+
+const twoVoicesTieAcrossBarline = html`
+  <music-composition key-sig="C" mode="major" time="4/4">
+    <music-measure>
+      <music-staff clef="treble" key-sig="C" mode="major" time="4/4">
+        <music-voice>
+          <music-note note="C" octave="5" duration="quarter"></music-note>
+          <music-note note="D" octave="5" duration="quarter"></music-note>
+          <music-note note="E" octave="5" duration="quarter"></music-note>
+          <music-note
+            note="F"
+            octave="5"
+            duration="quarter"
+            tie="start"
+          ></music-note>
+        </music-voice>
+        <music-voice>
+          <music-note note="C" octave="4" duration="whole"></music-note>
+        </music-voice>
+      </music-staff>
+    </music-measure>
+    <music-measure>
+      <music-staff clef="treble" key-sig="C" mode="major" time="4/4">
+        <music-voice>
+          <music-note
+            note="F"
+            octave="5"
+            duration="half"
+            tie="end"
+          ></music-note>
+          <music-note note="E" octave="5" duration="quarter"></music-note>
+          <music-note note="D" octave="5" duration="quarter"></music-note>
+        </music-voice>
+        <music-voice>
+          <music-note note="C" octave="4" duration="whole"></music-note>
+        </music-voice>
+      </music-staff>
+    </music-measure>
+  </music-composition>
+`;
+
+const twoVoicesWithTupletInLowerVoice = html`
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
+      <music-note note="E" octave="5" duration="half"></music-note>
+      <music-note
+        note="D"
+        octave="5"
+        duration="half"
+        articulation="staccato"
+      ></music-note>
+    </music-voice>
+    <music-voice>
+      <music-tuplet ratio="3">
         <music-note note="B" octave="3" duration="quarter"></music-note>
         <music-note note="A" octave="3" duration="quarter"></music-note>
         <music-note note="G" octave="3" duration="quarter"></music-note>
-        <music-note note="F" octave="3" duration="quarter"></music-note>
-      </music-voice>
-    </music-staff>
-  `,
+      </music-tuplet>
+      <music-note note="F" octave="3" duration="half"></music-note>
+    </music-voice>
+  </music-staff>
+`;
+
+const twoVoicesWithDynamicsInBothVoices = html`
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
+      <music-note
+        note="C"
+        octave="5"
+        duration="quarter"
+        dynamic="f"
+        articulation="staccato"
+      ></music-note>
+      <music-note
+        note="D"
+        octave="5"
+        duration="quarter"
+        articulation="staccato"
+      ></music-note>
+      <music-note
+        note="E"
+        octave="5"
+        duration="quarter"
+        articulation="staccato"
+      ></music-note>
+      <music-note
+        note="F"
+        octave="5"
+        duration="quarter"
+        articulation="staccato"
+      ></music-note>
+    </music-voice>
+    <music-voice>
+      <music-note
+        note="B"
+        octave="3"
+        duration="quarter"
+        dynamic="pp"
+      ></music-note>
+      <music-note note="A" octave="3" duration="quarter"></music-note>
+      <music-note note="G" octave="3" duration="quarter"></music-note>
+      <music-note note="F" octave="3" duration="quarter"></music-note>
+    </music-voice>
+  </music-staff>
+`;
+
+const twoVoicesWithTrillInLowerVoice = html`
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
+      <music-note note="E" octave="5" duration="half"></music-note>
+      <music-note
+        note="D"
+        octave="5"
+        duration="half"
+        articulation="staccato"
+      ></music-note>
+    </music-voice>
+    <music-voice>
+      <music-note note="B" octave="3" duration="half" trill></music-note>
+      <music-note note="F" octave="3" duration="half"></music-note>
+    </music-voice>
+  </music-staff>
+`;
+
+/**
+ * Ties, tuplets, dynamics and trills used inside two voices.
+ *
+ *
+ */
+export const TwoVoicesWithOtherNotation: Story = {
+  render: () =>
+    gallery([
+      ['Tie across a barline', twoVoicesTieAcrossBarline],
+      ['Tuplet in the lower voice', twoVoicesWithTupletInLowerVoice],
+      ['Dynamics in both voices', twoVoicesWithDynamicsInBothVoices],
+      ['Trill in the lower voice', twoVoicesWithTrillInLowerVoice],
+    ]),
 };
 
-export const TwoVoicesIndependentRhythm: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-note note="E" octave="5" duration="eighth"></music-note>
-        <music-note note="D" octave="5" duration="eighth"></music-note>
-        <music-note note="C" octave="5" duration="eighth"></music-note>
-        <music-note note="D" octave="5" duration="eighth"></music-note>
-        <music-note note="E" octave="5" duration="quarter"></music-note>
-        <music-note note="E" octave="5" duration="quarter"></music-note>
-      </music-voice>
-      <music-voice>
-        <music-note note="B" octave="3" duration="half"></music-note>
-        <music-note note="F" octave="3" duration="half"></music-note>
-      </music-voice>
-    </music-staff>
-  `,
+const threeVoicesContextualMiddle = html`
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
+      <music-note
+        note="G"
+        octave="5"
+        duration="quarter"
+        articulation="accent"
+      ></music-note>
+      <music-note
+        note="F"
+        octave="5"
+        duration="quarter"
+        articulation="accent"
+      ></music-note>
+      <music-note
+        note="E"
+        octave="5"
+        duration="quarter"
+        articulation="accent"
+      ></music-note>
+      <music-note
+        note="D"
+        octave="5"
+        duration="quarter"
+        articulation="accent"
+      ></music-note>
+    </music-voice>
+    <music-voice>
+      <music-note note="C" octave="3" duration="quarter"></music-note>
+      <music-note note="D" octave="3" duration="quarter"></music-note>
+      <music-note note="E" octave="3" duration="quarter"></music-note>
+      <music-note note="F" octave="3" duration="quarter"></music-note>
+    </music-voice>
+    <music-voice>
+      <music-note
+        note="E"
+        octave="3"
+        duration="quarter"
+        articulation="tenuto"
+      ></music-note>
+      <music-note
+        note="F"
+        octave="3"
+        duration="quarter"
+        articulation="tenuto"
+      ></music-note>
+      <music-note
+        note="G"
+        octave="3"
+        duration="quarter"
+        articulation="tenuto"
+      ></music-note>
+      <music-note
+        note="A"
+        octave="3"
+        duration="quarter"
+        articulation="tenuto"
+      ></music-note>
+    </music-voice>
+  </music-staff>
+`;
+
+const threeVoicesCollision = html`
+  <music-staff clef="treble" time="4/4">
+    <music-voice>
+      <music-note
+        note="G"
+        octave="5"
+        duration="quarter"
+        articulation="accent"
+      ></music-note>
+      <music-note
+        note="F"
+        octave="5"
+        duration="quarter"
+        articulation="accent"
+      ></music-note>
+      <music-note
+        note="E"
+        octave="5"
+        duration="quarter"
+        articulation="accent"
+      ></music-note>
+      <music-note
+        note="D"
+        octave="5"
+        duration="quarter"
+        articulation="accent"
+      ></music-note>
+    </music-voice>
+    <music-voice>
+      <music-note note="C" octave="3" duration="quarter"></music-note>
+      <music-note note="D" octave="3" duration="quarter"></music-note>
+      <music-note note="E" octave="3" duration="quarter"></music-note>
+      <music-note note="F" octave="3" duration="quarter"></music-note>
+    </music-voice>
+    <music-voice>
+      <music-note
+        note="E"
+        octave="5"
+        duration="quarter"
+        articulation="tenuto"
+      ></music-note>
+      <music-note
+        note="D"
+        octave="5"
+        duration="quarter"
+        articulation="tenuto"
+      ></music-note>
+      <music-note
+        note="C"
+        octave="5"
+        duration="quarter"
+        articulation="tenuto"
+      ></music-note>
+      <music-note
+        note="G"
+        octave="3"
+        duration="quarter"
+        articulation="tenuto"
+      ></music-note>
+    </music-voice>
+  </music-staff>
+`;
+
+/**
+ * Three `<music-voice>` elements on one staff.
+ *
+ *
+ */
+export const ThreeVoices: Story = {
+  render: () =>
+    gallery([
+      ['Contextual middle voice', threeVoicesContextualMiddle],
+      ['Collision', threeVoicesCollision],
+    ]),
 };
 
-export const TwoVoicesTieAcrossBarline: Story = {
-  render: () => html`
-    <music-composition key-sig="C" mode="major" time="4/4">
-      <music-measure>
-        <music-staff clef="treble" key-sig="C" mode="major" time="4/4">
-          <music-voice>
-            <music-note note="C" octave="5" duration="quarter"></music-note>
-            <music-note note="D" octave="5" duration="quarter"></music-note>
-            <music-note note="E" octave="5" duration="quarter"></music-note>
-            <music-note
-              note="F"
-              octave="5"
-              duration="quarter"
-              tie="start"
-            ></music-note>
-          </music-voice>
-          <music-voice>
-            <music-note note="C" octave="4" duration="whole"></music-note>
-          </music-voice>
-        </music-staff>
-      </music-measure>
-      <music-measure>
-        <music-staff clef="treble" key-sig="C" mode="major" time="4/4">
-          <music-voice>
-            <music-note
-              note="F"
-              octave="5"
-              duration="half"
-              tie="end"
-            ></music-note>
-            <music-note note="E" octave="5" duration="quarter"></music-note>
-            <music-note note="D" octave="5" duration="quarter"></music-note>
-          </music-voice>
-          <music-voice>
-            <music-note note="C" octave="4" duration="whole"></music-note>
-          </music-voice>
-        </music-staff>
-      </music-measure>
-    </music-composition>
-  `,
-};
-
-export const TwoVoicesUnisonNote: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-note
-          note="C"
-          octave="5"
-          duration="quarter"
-          articulation="staccato"
-        ></music-note>
-        <music-note note="D" octave="5" duration="quarter"></music-note>
-        <music-note note="E" octave="5" duration="quarter"></music-note>
-        <music-note note="F" octave="5" duration="quarter"></music-note>
-      </music-voice>
-      <music-voice>
-        <music-note note="C" octave="5" duration="quarter"></music-note>
-        <music-note note="E" octave="5" duration="quarter"></music-note>
-        <music-note note="G" octave="5" duration="quarter"></music-note>
-        <music-note note="B" octave="5" duration="quarter"></music-note>
-      </music-voice>
-    </music-staff>
-  `,
-};
-
-export const TwoVoicesCombinedStem: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-note note="C" octave="5" duration="quarter"></music-note>
-        <music-note note="D" octave="5" duration="quarter"></music-note>
-        <music-note note="E" octave="5" duration="half"></music-note>
-      </music-voice>
-      <music-voice>
-        <music-note note="E" octave="4" duration="quarter"></music-note>
-        <music-note note="F" octave="4" duration="quarter"></music-note>
-        <music-note note="G" octave="4" duration="half"></music-note>
-      </music-voice>
-    </music-staff>
-  `,
-};
-
-export const TwoVoicesSharedRest: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-note note="C" octave="5" duration="quarter"></music-note>
-        <music-note note="D" octave="5" duration="quarter"></music-note>
-        <music-rest duration="half"></music-rest>
-      </music-voice>
-      <music-voice>
-        <music-note note="B" octave="3" duration="quarter"></music-note>
-        <music-note note="G" octave="3" duration="quarter"></music-note>
-        <music-rest duration="half"></music-rest>
-      </music-voice>
-    </music-staff>
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-rest duration="whole"></music-rest>
-      </music-voice>
-      <music-voice>
-        <music-rest duration="whole"></music-rest>
-      </music-voice>
-    </music-staff>
-  `,
-};
-
-export const TwoVoicesWithTupletInLowerVoice: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-note note="E" octave="5" duration="half"></music-note>
-        <music-note
-          note="D"
-          octave="5"
-          duration="half"
-          articulation="staccato"
-        ></music-note>
-      </music-voice>
-      <music-voice>
-        <music-tuplet ratio="3">
-          <music-note note="B" octave="3" duration="quarter"></music-note>
-          <music-note note="A" octave="3" duration="quarter"></music-note>
-          <music-note note="G" octave="3" duration="quarter"></music-note>
-        </music-tuplet>
-        <music-note note="F" octave="3" duration="half"></music-note>
-      </music-voice>
-    </music-staff>
-  `,
-};
-
-export const TwoVoicesWithDynamicsInBothVoices: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-note
-          note="C"
-          octave="5"
-          duration="quarter"
-          dynamic="f"
-          articulation="staccato"
-        ></music-note>
-        <music-note
-          note="D"
-          octave="5"
-          duration="quarter"
-          articulation="staccato"
-        ></music-note>
-        <music-note
-          note="E"
-          octave="5"
-          duration="quarter"
-          articulation="staccato"
-        ></music-note>
-        <music-note
-          note="F"
-          octave="5"
-          duration="quarter"
-          articulation="staccato"
-        ></music-note>
-      </music-voice>
-      <music-voice>
-        <music-note
-          note="B"
-          octave="3"
-          duration="quarter"
-          dynamic="pp"
-        ></music-note>
-        <music-note note="A" octave="3" duration="quarter"></music-note>
-        <music-note note="G" octave="3" duration="quarter"></music-note>
-        <music-note note="F" octave="3" duration="quarter"></music-note>
-      </music-voice>
-    </music-staff>
-  `,
-};
-
-export const TwoVoicesWithTrillInLowerVoice: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-note note="E" octave="5" duration="half"></music-note>
-        <music-note
-          note="D"
-          octave="5"
-          duration="half"
-          articulation="staccato"
-        ></music-note>
-      </music-voice>
-      <music-voice>
-        <music-note note="B" octave="3" duration="half" trill></music-note>
-        <music-note note="F" octave="3" duration="half"></music-note>
-      </music-voice>
-    </music-staff>
-  `,
-};
-
-export const ThreeVoicesContextualMiddle: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-note
-          note="G"
-          octave="5"
-          duration="quarter"
-          articulation="accent"
-        ></music-note>
-        <music-note
-          note="F"
-          octave="5"
-          duration="quarter"
-          articulation="accent"
-        ></music-note>
-        <music-note
-          note="E"
-          octave="5"
-          duration="quarter"
-          articulation="accent"
-        ></music-note>
-        <music-note
-          note="D"
-          octave="5"
-          duration="quarter"
-          articulation="accent"
-        ></music-note>
-      </music-voice>
-      <music-voice>
-        <music-note note="C" octave="3" duration="quarter"></music-note>
-        <music-note note="D" octave="3" duration="quarter"></music-note>
-        <music-note note="E" octave="3" duration="quarter"></music-note>
-        <music-note note="F" octave="3" duration="quarter"></music-note>
-      </music-voice>
-      <music-voice>
-        <music-note
-          note="E"
-          octave="3"
-          duration="quarter"
-          articulation="tenuto"
-        ></music-note>
-        <music-note
-          note="F"
-          octave="3"
-          duration="quarter"
-          articulation="tenuto"
-        ></music-note>
-        <music-note
-          note="G"
-          octave="3"
-          duration="quarter"
-          articulation="tenuto"
-        ></music-note>
-        <music-note
-          note="A"
-          octave="3"
-          duration="quarter"
-          articulation="tenuto"
-        ></music-note>
-      </music-voice>
-    </music-staff>
-  `,
-};
-
-export const ThreeVoicesCollision: Story = {
-  render: () => html`
-    <music-staff clef="treble" time="4/4">
-      <music-voice>
-        <music-note
-          note="G"
-          octave="5"
-          duration="quarter"
-          articulation="accent"
-        ></music-note>
-        <music-note
-          note="F"
-          octave="5"
-          duration="quarter"
-          articulation="accent"
-        ></music-note>
-        <music-note
-          note="E"
-          octave="5"
-          duration="quarter"
-          articulation="accent"
-        ></music-note>
-        <music-note
-          note="D"
-          octave="5"
-          duration="quarter"
-          articulation="accent"
-        ></music-note>
-      </music-voice>
-      <music-voice>
-        <music-note note="C" octave="3" duration="quarter"></music-note>
-        <music-note note="D" octave="3" duration="quarter"></music-note>
-        <music-note note="E" octave="3" duration="quarter"></music-note>
-        <music-note note="F" octave="3" duration="quarter"></music-note>
-      </music-voice>
-      <music-voice>
-        <music-note
-          note="E"
-          octave="5"
-          duration="quarter"
-          articulation="tenuto"
-        ></music-note>
-        <music-note
-          note="D"
-          octave="5"
-          duration="quarter"
-          articulation="tenuto"
-        ></music-note>
-        <music-note
-          note="C"
-          octave="5"
-          duration="quarter"
-          articulation="tenuto"
-        ></music-note>
-        <music-note
-          note="G"
-          octave="3"
-          duration="quarter"
-          articulation="tenuto"
-        ></music-note>
-      </music-voice>
-    </music-staff>
-  `,
-};
-
+/**
+ * A clef change inside one voice applies to both.
+ */
 export const TwoVoicesMidStreamClefChange: Story = {
   render: () => html`
     <music-staff clef="treble" time="4/4">
@@ -414,11 +462,13 @@ export const TwoVoicesMidStreamClefChange: Story = {
   `,
 };
 
-// Up/down parts a second apart share one stem line, with the up-stem part
-// left. A lone dot on the left part separates the parts unless its space
-// clears the other head; two dotted parts share one column after both; a
-// crossed up-stem part moves clear of the other part's head and dot; the
-// lower part's dot on a line drops to the space below.
+/**
+ * Up/down parts a second apart share one stem line, with the up-stem part
+ * left. A lone dot on the left part separates the parts unless its space
+ * clears the other head; two dotted parts share one column after both; a
+ * crossed up-stem part moves clear of the other part's head and dot; the
+ * lower part's dot on a line drops to the space below.
+ */
 export const TwoVoicesDotted: Story = {
   render: () => html`
     <div style="display: flex; flex-direction: column; gap: 24px">
@@ -496,10 +546,12 @@ export const TwoVoicesDotted: Story = {
   `,
 };
 
-// `size="cue"` on a voice draws every note and chord in it at ¾: heads keep
-// their stave positions, and stems, tails, beams, dots, accidentals, ledger
-// lines, marks and grace notes shrink with them. A cue run never beams with
-// a full-size note.
+/**
+ * `size="cue"` on a voice draws every note and chord in it at ¾: heads keep
+ * their stave positions, and stems, tails, beams, dots, accidentals, ledger
+ * lines, marks and grace notes shrink with them. A cue run never beams with
+ * a full-size note.
+ */
 export const CueSizedVoice: Story = {
   render: () => html`
     <music-measure>

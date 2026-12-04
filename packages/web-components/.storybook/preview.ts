@@ -12,6 +12,7 @@ const preview: Preview = {
     docs: {
       // Controls list only what each story's own args and argTypes configure.
       extractArgTypes: () => ({}),
+      source: { state: 'closed' },
     },
     controls: {
       matchers: {

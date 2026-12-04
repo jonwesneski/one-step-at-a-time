@@ -13,6 +13,13 @@ const notesByVoice: Record<VocalType, string[]> = {
   bass: ['E3', 'F3', 'G3', 'A3', 'B3', 'C4', 'C4'],
 };
 
+/**
+ * A vocal staff with lyrics.
+ *
+ * Related:
+ * - `voice` picks the vocal type, which sets the clef and note range.
+ * - `<music-lyrics>` with a `verse` attaches syllables to the notes.
+ */
 const meta: Meta = {
   title: 'Instruments/Voice',
   component: 'music-staff-vocal',
@@ -62,6 +69,9 @@ export default meta;
 
 type Story = StoryObj;
 
+/**
+ * A melody with syllables under the notes; the controls change the voice type and key.
+ */
 export const VoiceWithLyrics: Story = {
   args: { voice: 'soprano', keySig: 'C', mode: 'major', time: '4/4' },
   render: (args) => {
