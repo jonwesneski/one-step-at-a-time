@@ -263,43 +263,6 @@ const sharedSwell = html`
   </music-measure>
 `;
 
-const swellOverATie = html`
-  <music-composition>${swellChain}</music-composition>
-  <div style="max-width: 300px; margin-top: 24px;">
-    <music-composition>${swellChain}</music-composition>
-  </div>
-`;
-
-/**
- * The `< >` swell on a held note.
- *
- * Related:
- * - `swell` on a note; with `dynamic` the swell starts after the dynamic and stops before the next; with `dynamic-shared` it sits between the two hands.
- * - On a tied note the swell follows the tie chain.
- *
- * - **One held note**: A `< >` swell under one held note: louder to the
- *   middle, then softer.
- * - **Tied-into note**: A swell on a tied-into note covers the rest of its
- *   chain only.
- * - **With dynamics**: A swell starts after its note's dynamic and stops
- *   before the next one.
- * - **Shared between hands**: With dynamic-shared, the swell sits in the gap
- *   between the two hands.
- * - **Over a tie**: A swell follows its note's tie chain over barlines, its
- *   gap at the chain's middle beat. Narrower, it becomes two rows of wedges,
- *   the one holding the break open there.
- */
-export const Swells: Story = {
-  render: () =>
-    gallery([
-      ['One held note', swellOnOneNote],
-      ['Tied-into note', swellOnATiedNote],
-      ['With dynamics', swellWithDynamics],
-      ['Shared between hands', sharedSwell],
-      ['Over a tie', swellOverATie],
-    ]),
-};
-
 const swellChain = html`
   <music-measure>
     <music-staff clef="bass" time="4/4">
@@ -349,6 +312,43 @@ const swellChain = html`
     </music-staff>
   </music-measure>
 `;
+
+const swellOverATie = html`
+  <music-composition>${swellChain}</music-composition>
+  <div style="max-width: 300px; margin-top: 24px;">
+    <music-composition>${swellChain}</music-composition>
+  </div>
+`;
+
+/**
+ * The `< >` swell on a held note.
+ *
+ * Related:
+ * - `swell` on a note; with `dynamic` the swell starts after the dynamic and stops before the next; with `dynamic-shared` it sits between the two hands.
+ * - On a tied note the swell follows the tie chain.
+ *
+ * - **One held note**: A `< >` swell under one held note: louder to the
+ *   middle, then softer.
+ * - **Tied-into note**: A swell on a tied-into note covers the rest of its
+ *   chain only.
+ * - **With dynamics**: A swell starts after its note's dynamic and stops
+ *   before the next one.
+ * - **Shared between hands**: With dynamic-shared, the swell sits in the gap
+ *   between the two hands.
+ * - **Over a tie**: A swell follows its note's tie chain over barlines, its
+ *   gap at the chain's middle beat. Narrower, it becomes two rows of wedges,
+ *   the one holding the break open there.
+ */
+export const Swells: Story = {
+  render: () =>
+    gallery([
+      ['One held note', swellOnOneNote],
+      ['Tied-into note', swellOnATiedNote],
+      ['With dynamics', swellWithDynamics],
+      ['Shared between hands', sharedSwell],
+      ['Over a tie', swellOverATie],
+    ]),
+};
 
 /**
  * `dynamic-end` stands at the end of the note's span; the crescendo ends

@@ -175,6 +175,25 @@ const changesBeforeStartRepeat = html`
   </music-composition>
 `;
 
+const wholeIn = (clef: 'treble' | 'bass') =>
+  html`<music-note
+    note="C"
+    octave=${clef === 'bass' ? 3 : 5}
+    duration="whole"
+  ></music-note>`;
+
+const dottedHalfA = html`<music-note
+  note="A"
+  octave="4"
+  duration="dotted-half"
+></music-note>`;
+
+const clefChangeToTreble = html`
+  <music-note note="C" octave="3" duration="half"></music-note>
+  <music-clef clef="treble"></music-clef>
+  <music-note note="G" octave="4" duration="half"></music-note>
+`;
+
 const continuingAfterRepeat = html`
   <music-composition time="4/4">
     <music-measure repeat-start>
@@ -582,25 +601,6 @@ export const EndingBarNumbers: StoryObj<NumberingArgs> = {
     </music-composition>
   `,
 };
-
-const wholeIn = (clef: 'treble' | 'bass') =>
-  html`<music-note
-    note="C"
-    octave=${clef === 'bass' ? 3 : 5}
-    duration="whole"
-  ></music-note>`;
-
-const dottedHalfA = html`<music-note
-  note="A"
-  octave="4"
-  duration="dotted-half"
-></music-note>`;
-
-const clefChangeToTreble = html`
-  <music-note note="C" octave="3" duration="half"></music-note>
-  <music-clef clef="treble"></music-clef>
-  <music-note note="G" octave="4" duration="half"></music-note>
-`;
 
 type RowWidthArgs = { maxWidth: number };
 
