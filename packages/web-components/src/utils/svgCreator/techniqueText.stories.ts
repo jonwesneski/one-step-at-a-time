@@ -2,6 +2,13 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../index';
 
+/**
+ * Technique text written with notes.
+ *
+ * How the attributes interact:
+ * - `technique-text` on a note writes the text; `technique-text-placement` and `technique-text-style` position and style it.
+ * - `dynamic-text` stacks text with a dynamic.
+ */
 const meta: Meta = {
   title: 'Universal Notations/Technique Text',
   component: 'music-note',

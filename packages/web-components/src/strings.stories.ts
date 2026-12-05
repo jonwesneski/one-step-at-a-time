@@ -2,6 +2,12 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import './index';
 
+/**
+ * String technique notation.
+ *
+ * How the attributes interact:
+ * - `tremolo` and `tremolo-label` on a note mark a bowed tremolo.
+ */
 const meta: Meta = {
   title: 'Instruments/Strings',
   tags: ['!autodocs'],
@@ -10,8 +16,10 @@ export default meta;
 
 type Story = StoryObj;
 
-// Bowed tremolo: rapid repeated bow strokes on one note (unmeasured, with
-// `trem.`), or alternating between two notes.
+/**
+ * Bowed tremolo: rapid repeated bow strokes on one note (unmeasured, with
+ * `trem.`), or alternating between two notes.
+ */
 export const BowedTremolo: Story = {
   render: () => html`
     <music-staff clef="treble" time="4/4">
@@ -33,16 +41,5 @@ export const BowedTremolo: Story = {
         tremolo-label="non-trem"
       ></music-note>
     </music-staff>
-  `,
-};
-
-export const Planned: Story = {
-  render: () => html`
-    <p>
-      Other string-specific notations (down-/up-bow, spiccato, col legno, sul
-      ponticello, pizzicato, snap pizzicato, double/triple stops) are not
-      implemented yet. Tracked in <code>TODO.md</code> §4 &ldquo;Bowing &amp;
-      String Techniques&rdquo;.
-    </p>
   `,
 };

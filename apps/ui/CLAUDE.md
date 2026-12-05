@@ -68,10 +68,10 @@ These are throwaway harnesses for eyeballing the web-components library while th
 real editor is built. **Delete them once they've served their purpose; don't build
 on them, and feel free to let them rot rather than maintaining them.**
 
-| Path                                                          | What it is                                                                                                                                                                                           |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/routes/sample.tsx` + `app/components/MusicScore.tsx`     | A render-only harness for eyeballing a few `<music-*>` elements. (Once wired the library's since-removed `editable`/`managed` drag events; note editing now lives in `compositionForm/` — piece 10.) |
-| `app/routes/standalone.tsx` + `app/components/StandAlone.tsx` | A static gallery rendering `<music-*>` elements in isolation (notes, chords, ties, grand staff, wrapping) to check rendering.                                                                        |
+| Path                                                          | What it is                                                                                                                    |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `app/routes/sample.tsx` + `app/components/MusicScore.tsx`     | A render-only harness for eyeballing a few `<music-*>` elements.                                                              |
+| `app/routes/standalone.tsx` + `app/components/StandAlone.tsx` | A static gallery rendering `<music-*>` elements in isolation (notes, chords, ties, grand staff, wrapping) to check rendering. |
 
 The `NavBar` links to these; it stays, but its Sample/Standalone entries go when
 the routes do. The header **"Search…" input in `__root.tsx` is a non-functional

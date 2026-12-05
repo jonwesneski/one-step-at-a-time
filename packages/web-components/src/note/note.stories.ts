@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { html } from 'lit';
+import { html, nothing } from 'lit';
 import '../index';
 import {
   ARTICULATIONS,
@@ -10,6 +10,13 @@ import {
   TREMOLO_VALUES,
 } from '../utils';
 
+/**
+ * A single note without a staff.
+ *
+ * How the attributes interact:
+ * - `articulation` and `stress` are separate marks and can be combined.
+ * - `tremolo` draws strokes on the stem; `breath-mark` draws after the note.
+ */
 const meta: Meta = {
   title: 'Note',
   component: 'music-note',
@@ -19,35 +26,43 @@ export default meta;
 
 type Story = StoryObj;
 
+/**
+ * A bare note with controls for the attributes that draw on the note itself.
+ */
 export const Standalone: Story = {
   args: {
     duration: 'quarter',
+    notehead: '',
+    articulation: '',
+    stress: '',
+    tremolo: '',
+    breathMark: '',
   },
   argTypes: {
     duration: { control: 'select', options: DURATIONS },
-  },
-  render: (args) => html`<music-note duration=${args.duration}></music-note>`,
-};
-
-export const WithNotehead: Story = {
-  args: {
-    duration: 'quarter',
-    notehead: 'x',
-  },
-  argTypes: {
-    duration: { control: 'select', options: DURATIONS },
-    notehead: { control: 'select', options: NOTEHEADS },
+    notehead: { control: 'select', options: ['', ...NOTEHEADS] },
+    articulation: { control: 'select', options: ['', ...ARTICULATIONS] },
+    stress: { control: 'select', options: ['', ...STRESSES] },
+    tremolo: { control: 'select', options: ['', ...TREMOLO_VALUES] },
+    breathMark: { control: 'radio', options: ['', ...BREATH_MARKS] },
   },
   render: (args) => html`
     <div style="padding: 40px">
       <music-note
         duration=${args.duration}
-        notehead=${args.notehead}
+        notehead=${args.notehead || nothing}
+        articulation=${args.articulation || nothing}
+        stress=${args.stress || nothing}
+        tremolo=${args.tremolo || nothing}
+        breath-mark=${args.breathMark || nothing}
       ></music-note>
     </div>
   `,
 };
 
+/**
+ * Every notehead at five durations, side by side so the shapes can be compared.
+ */
 export const NoteheadGallery: Story = {
   render: () => html`
     <div
@@ -66,28 +81,9 @@ export const NoteheadGallery: Story = {
   `,
 };
 
-export const WithArticulations: Story = {
-  args: {
-    duration: 'quarter',
-    articulation: 'staccato',
-    stress: '',
-  },
-  argTypes: {
-    duration: { control: 'select', options: DURATIONS },
-    articulation: { control: 'select', options: ['', ...ARTICULATIONS] },
-    stress: { control: 'select', options: ['', ...STRESSES] },
-  },
-  render: (args) => html`
-    <div style="padding: 40px">
-      <music-note
-        duration=${args.duration}
-        articulation=${args.articulation}
-        stress=${args.stress}
-      ></music-note>
-    </div>
-  `,
-};
-
+/**
+ * Every articulation and stress mark on a bare note.
+ */
 export const ArticulationGallery: Story = {
   render: () => html`
     <div
@@ -109,71 +105,11 @@ export const ArticulationGallery: Story = {
   `,
 };
 
-export const WithTremolo: Story = {
-  args: {
-    duration: 'quarter',
-    tremolo: 3,
-  },
-  argTypes: {
-    duration: { control: 'select', options: DURATIONS },
-    tremolo: { control: 'select', options: TREMOLO_VALUES },
-  },
-  render: (args) => html`
-    <div style="padding: 40px">
-      <music-note
-        duration=${args.duration}
-        tremolo=${args.tremolo}
-      ></music-note>
-    </div>
-  `,
-};
-
-/** A breath mark just after a note used without a staff. */
-export const WithBreathMark: Story = {
-  args: {
-    duration: 'quarter',
-    breathMark: 'tick',
-  },
-  argTypes: {
-    duration: { control: 'select', options: DURATIONS },
-    breathMark: { control: 'radio', options: BREATH_MARKS },
-  },
-  render: (args) => html`
-    <div style="padding: 40px">
-      <music-note
-        duration=${args.duration}
-        breath-mark=${args.breathMark}
-      ></music-note>
-    </div>
-  `,
-};
-
-export const InStaff: Story = {
-  args: {
-    duration1: 'quarter',
-    duration2: 'eighth',
-    duration3: 'half',
-    duration4: 'quarter',
-  },
-  argTypes: {
-    duration1: { control: 'select', options: DURATIONS },
-    duration2: { control: 'select', options: DURATIONS },
-    duration3: { control: 'select', options: DURATIONS },
-    duration4: { control: 'select', options: DURATIONS },
-  },
-  render: (args) => html`
-    <div style="display: flex; gap: 24px; padding: 40px; align-items: flex-end">
-      <music-note duration=${args.duration1}></music-note>
-      <music-note duration=${args.duration2}></music-note>
-      <music-note duration=${args.duration3}></music-note>
-      <music-note duration=${args.duration4}></music-note>
-    </div>
-  `,
-};
-
-// A dot sits half a space after the head, in the head's own space, or the
-// space above when the head is on a (ledger) line. An up-stem tail that would
-// cover the dot pushes it to the right of the tail.
+/**
+ * A dot sits half a space after the head, in the head's own space, or the
+ * space above when the head is on a (ledger) line. An up-stem tail that would
+ * cover the dot pushes it to the right of the tail.
+ */
 export const Dotted: Story = {
   args: {
     duration: 'dotted-quarter',

@@ -3,6 +3,14 @@ import { html, nothing } from 'lit';
 import '../../index';
 import { CLEFS, MODES, NOTES, TIMES } from '../../utils';
 
+/**
+ * Slurs over groups of notes.
+ *
+ * How the attributes interact:
+ * - `slur="start"` and `slur="end"` on the first and last note of the phrase.
+ * - `slur-style` changes the line style (a dotted phrase slur).
+ * - `id` on the slur's first note and `for` on its last pair the two ends when slurs nest or overlap.
+ */
 const meta: Meta = {
   title: 'Universal Notations/Slurs',
   tags: ['autodocs'],
@@ -18,6 +26,9 @@ export default meta;
 
 type Story = StoryObj;
 
+/**
+ * A slur over a run of notes.
+ */
 export const OverANoteGroup: Story = {
   render: (args) => html`
     <music-staff
@@ -48,6 +59,9 @@ export const OverANoteGroup: Story = {
   `,
 };
 
+/**
+ * A slur inside a longer slur.
+ */
 export const NestedSlurs: Story = {
   render: (args) => html`
     <music-staff
@@ -78,6 +92,9 @@ export const NestedSlurs: Story = {
   `,
 };
 
+/**
+ * A slur between chords.
+ */
 export const AcrossChords: Story = {
   render: (args) => html`
     <music-staff
@@ -113,6 +130,7 @@ export const AcrossChords: Story = {
 /**
  * A slur goes round the heads and accidentals inside it, steeply at one end
  * when a low note is close beside it.
+ *
  */
 export const AroundLowerNotes: Story = {
   render: () => html`
@@ -171,6 +189,7 @@ export const AroundLowerNotes: Story = {
 /**
  * Over mixed stems a slur goes above the stave and ends beside the stems, or
  * below when a beam is above one of its ends.
+ *
  */
 export const OverMixedStems: Story = {
   render: () => html`
@@ -302,6 +321,7 @@ const articulatedGroup = (articulation: string, slurred: boolean) => html`
 /**
  * Staccato, tenuto and portato under slurs: each note keeps its own attack and
  * the slur goes outside the marks, at its ends and over the notes between.
+ *
  */
 export const ArticulationUnderSlurs: Story = {
   render: () => html`
@@ -315,6 +335,7 @@ export const ArticulationUnderSlurs: Story = {
 /**
  * A dotted slur marks phrase structure apart from the legato slurs inside it,
  * and rides outside them. The style is read from the slur's start.
+ *
  */
 export const DottedPhraseSlur: Story = {
   render: (args) => html`

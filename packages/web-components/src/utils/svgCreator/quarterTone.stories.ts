@@ -2,6 +2,12 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../index';
 
+/**
+ * Quarter-tone accidentals, with arrowed signs.
+ *
+ * How the attributes interact:
+ * - `quarter-tone` on a note; `grace-quarter-tone` on a grace note and `trill-quarter-tone` on a trill's trilling note.
+ */
 const meta: Meta = {
   title: 'Universal Notations/Quarter-Tones',
   component: 'music-note',
@@ -11,8 +17,10 @@ export default meta;
 
 type Story = StoryObj;
 
-// Each tone takes its own quarter-tone. Arrows that point at each other move
-// into separate columns.
+/**
+ * Each tone takes its own quarter-tone. Arrows that point at each other move
+ * into separate columns.
+ */
 export const Chord: Story = {
   render: () => html`
     <music-composition time="4/4">
@@ -42,8 +50,10 @@ export const Chord: Story = {
   `,
 };
 
-// Grace notes, the trilling pitch and a trill's closing notes have their own
-// attributes.
+/**
+ * Grace notes, the trilling pitch and a trill's closing notes have their own
+ * attributes.
+ */
 export const GraceNotesAndTrill: Story = {
   render: () => html`
     <music-composition time="4/4">
@@ -92,7 +102,9 @@ export const GraceNotesAndTrill: Story = {
   `,
 };
 
-// A grace note's slur passes outside every arrow in its way.
+/**
+ * A grace note's slur passes outside every arrow in its way.
+ */
 export const GraceSlurs: Story = {
   render: () => html`
     <music-composition time="4/4">
@@ -136,7 +148,9 @@ export const GraceSlurs: Story = {
   `,
 };
 
-// A reminder brackets the whole sign, arrow included.
+/**
+ * A reminder brackets the whole sign, arrow included.
+ */
 export const Reminder: Story = {
   render: () => html`
     <music-composition time="4/4">

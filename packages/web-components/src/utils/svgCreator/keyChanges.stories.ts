@@ -2,7 +2,15 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../index';
 import type { Mode, Note } from '../../types/theory';
+import { MODES, NOTES } from '../../utils';
 
+/**
+ * Key changes between measures.
+ *
+ * How the attributes interact:
+ * - `key-sig` and `mode` on `<music-measure>` set each measure's key.
+ * - At a row wrap the new key goes at the start of the next row.
+ */
 const meta: Meta = {
   title: 'Universal Notations/Key Changes',
   component: 'music-measure',
@@ -46,26 +54,31 @@ const keyChange = ({ fromKey, fromMode, toKey, toMode }: KeyChangeArgs) => html`
   </music-composition>
 `;
 
-// A change to C major cancels every accidental of the old key.
-export const DMajorToCMajor: StoryObj<KeyChangeArgs> = {
+/**
+ * A key change between measures, with controls for both keys. The old
+ * signature's accidentals are cancelled by naturals before the new one is drawn.
+ *
+ * How the attributes interact:
+ * - `key-sig` and `mode` on `<music-measure>` set each measure's key.
+ * - A change to C major cancels every accidental of the old key; flats to
+ *   sharps cancels the flats first, then draws the sharps.
+ * - C major and A minor share a signature, so nothing is drawn between them.
+ */
+export const KeyChange: StoryObj<KeyChangeArgs> = {
   args: { fromKey: 'D', fromMode: 'major', toKey: 'C', toMode: 'major' },
+  argTypes: {
+    fromKey: { control: 'select', options: NOTES },
+    fromMode: { control: 'radio', options: MODES },
+    toKey: { control: 'select', options: NOTES },
+    toMode: { control: 'radio', options: MODES },
+  },
   render: keyChange,
 };
 
-// Flats to sharps: both flats are cancelled, then the two sharps follow.
-export const BFlatMajorToDMajor: StoryObj<KeyChangeArgs> = {
-  args: { fromKey: 'Bb', fromMode: 'major', toKey: 'D', toMode: 'major' },
-  render: keyChange,
-};
-
-// C major and A minor share a key signature, so nothing is drawn.
-export const CMajorToAMinor: StoryObj<KeyChangeArgs> = {
-  args: { fromKey: 'C', fromMode: 'major', toKey: 'A', toMode: 'minor' },
-  render: keyChange,
-};
-
-// The change lands on a row start: the previous row ends with the naturals
-// and the new key, and the new row shows only the new key.
+/**
+ * The change lands on a row start: the previous row ends with the naturals
+ * and the new key, and the new row shows only the new key.
+ */
 export const AtRowStart: Story = {
   render: () => html`
     <music-composition time="4/4" max-width="420">
@@ -87,8 +100,10 @@ export const AtRowStart: Story = {
   `,
 };
 
-// A clef change at a row wrap: the courtesy clef sits before the barline
-// that ends the row.
+/**
+ * A clef change at a row wrap: the courtesy clef sits before the barline
+ * that ends the row.
+ */
 export const CourtesyClefAtRowEnd: Story = {
   render: () => html`
     <music-composition time="4/4" max-width="420">

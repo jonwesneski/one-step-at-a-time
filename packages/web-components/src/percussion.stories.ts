@@ -2,6 +2,12 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import './index';
 
+/**
+ * A percussion staff.
+ *
+ * How the attributes interact:
+ * - `instrument` on `<music-drum-note>` and `<music-drum-chord>` places the note on the staff line for that instrument.
+ */
 const meta: Meta = {
   title: 'Instruments/Percussion',
   component: 'music-staff-percussion',

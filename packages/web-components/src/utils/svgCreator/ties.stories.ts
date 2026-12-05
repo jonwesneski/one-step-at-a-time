@@ -3,6 +3,13 @@ import { html } from 'lit';
 import '../../index';
 import { CLEFS, MODES, NOTES, TIMES } from '../../utils';
 
+/**
+ * Ties between notes of the same pitch.
+ *
+ * How the attributes interact:
+ * - `tie="start"` on the first note and `tie="end"` on the matching note.
+ * - In a chord each tone ties on its own.
+ */
 const meta: Meta = {
   title: 'Universal Notations/Ties',
   tags: ['autodocs'],
@@ -18,6 +25,9 @@ export default meta;
 
 type Story = StoryObj;
 
+/**
+ * A tie between two notes of one pitch.
+ */
 export const NoteToNote: Story = {
   render: (args) => html`
     <music-staff
@@ -44,6 +54,9 @@ export const NoteToNote: Story = {
   `,
 };
 
+/**
+ * A chord where only some tones are tied into the next chord.
+ */
 export const ChordWithPartialTie: Story = {
   render: (args) => html`
     <music-staff
@@ -71,6 +84,9 @@ export const ChordWithPartialTie: Story = {
   `,
 };
 
+/**
+ * A chord whose tones are all tied into the next chord.
+ */
 export const ChordWithTie: Story = {
   render: (args) => html`
     <music-staff

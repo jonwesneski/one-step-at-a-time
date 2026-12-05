@@ -11,6 +11,14 @@ import {
   OCTAVES,
 } from '../../utils';
 
+/**
+ * Grace notes before a note or chord.
+ *
+ * How the attributes interact:
+ * - `grace` lists the grace pitches and `grace-octave` their octaves.
+ * - `grace-type` chooses the form, and `grace-duration` the length.
+ * - `grace-articulation`, `grace-slur` and `grace-dynamic` mark the grace notes themselves, separate from the main note's own `articulation` and `dynamic`.
+ */
 const meta: Meta = {
   title: 'Universal Notations/Grace Notes',
   tags: ['autodocs'],
@@ -19,6 +27,9 @@ export default meta;
 
 type Story = StoryObj;
 
+/**
+ * A note with grace notes, with controls for their pitch, type and marks.
+ */
 export const NoteWithGraceNotes: Story = {
   args: {
     duration: 'quarter',
@@ -65,6 +76,9 @@ export const NoteWithGraceNotes: Story = {
   `,
 };
 
+/**
+ * The grace-note forms and combinations with the main note's marks, side by side.
+ */
 export const GraceNoteGallery: Story = {
   render: () => html`
     <music-staff clef="treble" time="4/4">
@@ -158,6 +172,9 @@ export const GraceNoteGallery: Story = {
   `,
 };
 
+/**
+ * A chord with grace notes: the grace notes sit left of the chord's accidental column.
+ */
 export const ChordWithGraceNotes: Story = {
   args: {
     grace: 'D,E',

@@ -2,6 +2,13 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../index';
 
+/**
+ * A tab staff written with `<music-guitar-note>`.
+ *
+ * How the attributes interact:
+ * - `string` and `fret` place each note on the tab.
+ * - `tab-for` links a tab staff to the notation staff it mirrors.
+ */
 const meta: Meta = {
   title: 'Instruments/Guitar',
   component: 'music-staff-guitar-tab',
@@ -11,6 +18,12 @@ export default meta;
 
 type Story = StoryObj;
 
+/**
+ * A hammer-on between two frets of one string.
+ *
+ * How the attributes interact:
+ * - `hammer-on` on a `<music-guitar-note>` marks the hammer-on.
+ */
 export const HammerOn: Story = {
   render: () => html`<music-composition>
     <music-measure>
@@ -32,8 +45,10 @@ export const HammerOn: Story = {
   </music-composition>`,
 };
 
-// A tab staff mirroring a notation staff: `tab-for` names the notation staff's
-// `part`, so the tab leaves room for its mid-bar clef change and stays in step.
+/**
+ * A tab staff mirroring a notation staff: `tab-for` names the notation staff's
+ * `part`, so the tab leaves room for its mid-bar clef change and stays in step.
+ */
 export const TabFollowsNotation: Story = {
   render: () => html`<music-measure time="4/4">
     <music-staff clef="treble" part="guitar">
