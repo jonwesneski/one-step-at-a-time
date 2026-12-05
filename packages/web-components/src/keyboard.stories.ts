@@ -5,7 +5,7 @@ import './index';
 /**
  * Notation that spans the two hands of a keyboard part.
  *
- * Related:
+ * How the attributes interact:
  * - `group="grand"` on the upper `<music-staff>` pairs it with the staff below
  *   in one `<music-measure>`.
  * - `beam-group`, `tuplet-group` and `dynamic-shared` join notes across the
@@ -39,7 +39,7 @@ const gallery = (cells: [string, TemplateResult][]) => html`
 /**
  * A slur from the right hand to the left.
  *
- * Related:
+ * How the attributes interact:
  * - `slur="start"` and `slur="end"` on notes of different staves in one measure.
  */
 export const CrossStaffSlur: Story = {
@@ -440,7 +440,7 @@ const doubleStemmedBeamWithInnerVoiceSlur = html`
 /**
  * One beam shared by both hands: the stems cross the gap and meet one beam, with a secondary beam, rests, inner voices, slurs and articulations placed around it.
  *
- * Related:
+ * How the attributes interact:
  * - `beam-group` on notes in different staves of one `<music-measure>` joins them under one beam.
  * - A `<music-rest beam-group>` joins the beam; `rest-staff-side="centered"` moves it to the middle of the gap.
  */
@@ -464,7 +464,7 @@ export const DoubleStemmedBeams: Story = {
 /**
  * A note of the left hand drawn on the same stem as one of the right.
  *
- * Related:
+ * How the attributes interact:
  * - `shared-stem-for` on the lower note names the `id` of the upper one.
  */
 export const SharedStem: Story = {
@@ -648,7 +648,7 @@ const crossStaffTupletOuterNotesSameStaff = html`
 /**
  * A single line passed between the hands under one tuplet indication.
  *
- * Related:
+ * How the attributes interact:
  * - One `<music-tuplet tuplet-group>` per staff holds that staff's share of the tuplet's time, with `<music-rest hidden>` for the beats the other hand plays; outer notes on different staves give one bracket centred between them.
  * - With the outer notes on one staff, separate per-hand tuplets are the clearest option; one `tuplet-group` puts the bracket outside the system on the outer notes' own side, and `placement="above"` flips it.
  */
@@ -847,7 +847,7 @@ const handCrossingPassageChained = html`
 /**
  * Passages where the hands cross, joined by slurs that run between the staves.
  *
- * Related:
+ * How the attributes interact:
  * - `slur="start"` / `slur="end"` with `for=<id>` on the end note joins a slur across the two staves.
  */
 export const HandCrossing: Story = {
@@ -915,7 +915,7 @@ const glissandoAcrossARest = html`
 /**
  * Glissando lines between keys of one staff.
  *
- * Related:
+ * How the attributes interact:
  * - `glissando="start"` and `glissando="end"` on a pair of notes draw the line; `glissando-hint` selects the white-key or black-key style.
  */
 export const Glissandos: Story = {
@@ -1008,7 +1008,7 @@ const perVoiceDynamicsOnOneHand = html`
 /**
  * A dynamic or hairpin that governs both hands sits between the staves.
  *
- * Related:
+ * How the attributes interact:
  * - `dynamic-shared` on a note puts its `dynamic` in the gap between the staves, shared by both hands; `crescendo="start"` and `crescendo="end"` on notes of either staff draw one hairpin there.
  * - Without `dynamic-shared`, a `dynamic` stays with its own voice.
  */
@@ -1595,7 +1595,7 @@ export const SharedHairpinAcrossSystemBreak: Story = {
 /**
  * Three staves with hand labels.
  *
- * Related:
+ * How the attributes interact:
  * - `label` on a `<music-staff>` writes short text beside the staff, such as `r.h.`.
  */
 export const ThreeStaveHandDistribution: Story = {

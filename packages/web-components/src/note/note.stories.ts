@@ -13,7 +13,7 @@ import {
 /**
  * A single note without a staff.
  *
- * Related:
+ * How the attributes interact:
  * - `articulation` and `stress` are separate marks and can be combined.
  * - `tremolo` draws strokes on the stem; `breath-mark` draws after the note.
  */

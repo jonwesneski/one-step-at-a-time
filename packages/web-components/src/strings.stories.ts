@@ -5,7 +5,7 @@ import './index';
 /**
  * String technique notation.
  *
- * Related:
+ * How the attributes interact:
  * - `tremolo` and `tremolo-label` on a note mark a bowed tremolo.
  */
 const meta: Meta = {

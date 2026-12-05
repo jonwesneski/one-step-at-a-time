@@ -6,7 +6,7 @@ import { CLEFS } from '../utils';
 /**
  * A clef glyph on its own, or as a mid-stream marker in a staff.
  *
- * Related:
+ * How the attributes interact:
  * - `<music-clef>` inside a `<music-staff>` changes the clef from that point on; the staff's own `clef` sets the starting one.
  */
 const meta: Meta = {

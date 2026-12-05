@@ -8,7 +8,7 @@ const HAIRPIN_ROLES = ['start', 'end'] as const;
 /**
  * Dynamics, hairpins and swells.
  *
- * Related:
+ * How the attributes interact:
  * - `dynamic` puts a marking under a note; `dynamic-end` at the end of its span.
  * - `crescendo` and `decrescendo` start and end on notes.
  * - `swell` draws a `< >` over a single note's span.
@@ -323,7 +323,7 @@ const swellOverATie = html`
 /**
  * The `< >` swell on a held note.
  *
- * Related:
+ * How the attributes interact:
  * - `swell` on a note; with `dynamic` the swell starts after the dynamic and stops before the next; with `dynamic-shared` it sits between the two hands.
  * - On a tied note the swell follows the tie chain.
  *

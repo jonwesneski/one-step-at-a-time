@@ -5,7 +5,7 @@ import '../../index';
 /**
  * Quarter-tone accidentals, with arrowed signs.
  *
- * Related:
+ * How the attributes interact:
  * - `quarter-tone` on a note; `grace-quarter-tone` on a grace note and `trill-quarter-tone` on a trill's trilling note.
  */
 const meta: Meta = {

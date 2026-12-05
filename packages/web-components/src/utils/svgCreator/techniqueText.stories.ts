@@ -5,7 +5,7 @@ import '../../index';
 /**
  * Technique text written with notes.
  *
- * Related:
+ * How the attributes interact:
  * - `technique-text` on a note writes the text; `technique-text-placement` and `technique-text-style` position and style it.
  * - `dynamic-text` stacks text with a dynamic.
  */

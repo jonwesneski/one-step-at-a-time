@@ -5,7 +5,7 @@ import './index';
 /**
  * Wind and brass technique notation.
  *
- * Related:
+ * How the attributes interact:
  * - Verbal instructions such as `legato` are `technique-text`.
  * - Woodwind and brass marks are attributes on the notes they apply to (`breath-mark`, `unpitched`, `stem-mark`, `phonemes`, `sign`, `fingering`, `glissando-label`, `slide-in` and `slide-out`); each leaf below shows how they interact with slurs, ties and swells.
  */
@@ -133,7 +133,7 @@ const reiteratedPitchBrass = html`
 /**
  * A slur over repeated notes of one pitch reads differently for woodwind and brass.
  *
- * Related:
+ * How the attributes interact:
  * - `slur` with `articulation` on the notes: woodwind needs marks under the slur to show the re-tonguing.
  * - `technique-text` such as `legato` is the alternative for woodwind.
  *
@@ -472,7 +472,7 @@ const flutterLabels = html`
 /**
  * Flutter-tonguing is drawn as a tremolo with a label above it.
  *
- * Related:
+ * How the attributes interact:
  * - A flutter-tongued tie into an ordinary note needs `ord.` on that note; without it the composition warns in the console.
  *
  * - **Flutter-tonguing**: Flutter-tonguing is a tremolo with `flz.` above it.
@@ -567,7 +567,7 @@ const chromaticGlissando = html`
 /**
  * Glissando written for woodwind.
  *
- * Related:
+ * How the attributes interact:
  * - `glissando-label` sets the text (`gliss.`, `quasi gliss.`, `chrom.`).
  *
  * - **Conventional and quasi**: A diagonal line with `gliss.` is as continuous
@@ -783,7 +783,7 @@ const contours = html`
 /**
  * Pitch bends (lip glissandos) and their contours.
  *
- * Related:
+ * How the attributes interact:
  * - `bend-contour` shapes the line; `glissando-label` sets its text (`lip`, `bend`, anything).
  *
  * - **Bends**: A pitch bend (lip glissando) is a line after the notehead,
@@ -919,7 +919,7 @@ const unpitchedSoundsReference = html`
 /**
  * Breath, key and valve noise has no pitch.
  *
- * Related:
+ * How the attributes interact:
  * - `unpitched` on a note: `top` or `bottom` places it above or below the stave; bare `unpitched` keeps the written note.
  * - An unpitched note changes neither accidentals nor ledger lines.
  *
@@ -1073,7 +1073,7 @@ const crossedStemsReference = html`
 /**
  * Air blown through the instrument with the written fingering.
  *
- * Related:
+ * How the attributes interact:
  * - `stem-mark="cross"` on a note draws the cross on its stem; with `tremolo` the strokes sit between it and the head.
  *
  * - **Placement**: \`stem-mark="cross"\`: air blown through the instrument
@@ -1216,7 +1216,7 @@ const phonemesReference = html`
 /**
  * Vowels and other phonemes written under the notes in brackets.
  *
- * Related:
+ * How the attributes interact:
  * - Phonemes joined by an arrow share one pair of brackets; without an arrow each has its own.
  * - The swell (`<` `>`) leaves room for the phoneme between two notes at its peak.
  *
@@ -1460,7 +1460,7 @@ const voicedPitches = html`
 /**
  * Singing, humming or speaking while playing, on the played stave or beside it.
  *
- * Related:
+ * How the attributes interact:
  * - `<music-voice size="cue">` holds the hummed or sung pitches on the same stave.
  *
  * - **Speaking through the instrument**: Speak-flute: words spoken over the

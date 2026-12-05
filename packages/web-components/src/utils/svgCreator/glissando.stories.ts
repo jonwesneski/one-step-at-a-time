@@ -5,7 +5,7 @@ import '../../index';
 /**
  * Glissando and pitch-bend lines between notes and after a note.
  *
- * Related:
+ * How the attributes interact:
  * - `glissando="start"` and `glissando="end"` on a pair of notes draw the line; `glissando-label`, `glissando-shape` and `glissando-hint` set its text, shape and style.
  * - `bend` and `bend-to` draw a bend after a single note; a line between two notes is a glissando.
  */

@@ -907,7 +907,7 @@ Storybook is a gallery of interactions and layouts, not a value table; every sto
    /**
     * One or two sentences on what interaction or layout this shows and why it matters.
     *
-    * Related:
+    * How the attributes interact:
     * - `beam-attach` on `<music-tremolo>` overrides the stem-side default of its notes.
     * - `arpeggio-for` is ignored unless the target note is in the same measure.
     */

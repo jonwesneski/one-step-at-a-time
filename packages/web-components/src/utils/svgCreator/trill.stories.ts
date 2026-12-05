@@ -14,7 +14,7 @@ import {
 /**
  * A trill sign over a note or chord, with a line over its tied notes.
  *
- * Related:
+ * How the attributes interact:
  * - The trilling note defaults to the next letter in the key signature;
  *   `trill-accidental` overrides its accidental and `trill-note` names the
  *   exact pitch.
@@ -135,7 +135,7 @@ const onAChord = html`
 /**
  * How the trill line follows tied and repeated notes.
  *
- * Related:
+ * How the attributes interact:
  * - `trill` on a note starts the line; `tie="start"`/`tie="end"` carry it across the tied notes.
  * - `trill-stop` ends the line on a tied note.
  * - `trill` repeated on following notes re-articulates it; on a `<music-chord>` it sits over the chord.
@@ -155,7 +155,7 @@ export const TrillLines: Story = {
  * carries the trill's line across the wrap with no repeated `trill`, and the
  * sign is restated in parentheses by default.
  *
- * Related:
+ * How the attributes interact:
  * - `trill-continuation` chooses how the sign is restated after the break.
  */
 export const CrossSystemTrillContinuation: Story = {
@@ -207,7 +207,7 @@ export const CrossSystemTrillContinuation: Story = {
 /**
  * Which pitch the trill alternates with. Each staff shows one control.
  *
- * Related:
+ * How the attributes interact:
  * - `key-sig`: the trill on E resolves to F# in G major, not F natural.
  * - `trill-accidental` overrides what the key signature implies above the note.
  * - `trill-note` names the exact pitch (needed for a same-letter chromatic
@@ -271,7 +271,7 @@ export const TrillingPitch: Story = {
  * The finishing grace notes that close a trill, slurred back to the trilled
  * note, forward into the next one, or both.
  *
- * Related:
+ * How the attributes interact:
  * - `trill-finish` lists the grace pitches; `trill-finish-slur` picks the slur.
  * - The forward slur is drawn by the staff, since it reaches the next sibling.
  */

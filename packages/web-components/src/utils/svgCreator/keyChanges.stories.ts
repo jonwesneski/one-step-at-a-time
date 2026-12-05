@@ -7,7 +7,7 @@ import { MODES, NOTES } from '../../utils';
 /**
  * Key changes between measures.
  *
- * Related:
+ * How the attributes interact:
  * - `key-sig` and `mode` on `<music-measure>` set each measure's key.
  * - At a row wrap the new key goes at the start of the next row.
  */
@@ -58,7 +58,7 @@ const keyChange = ({ fromKey, fromMode, toKey, toMode }: KeyChangeArgs) => html`
  * A key change between measures, with controls for both keys. The old
  * signature's accidentals are cancelled by naturals before the new one is drawn.
  *
- * Related:
+ * How the attributes interact:
  * - `key-sig` and `mode` on `<music-measure>` set each measure's key.
  * - A change to C major cancels every accidental of the old key; flats to
  *   sharps cancels the flats first, then draws the sharps.

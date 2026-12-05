@@ -5,7 +5,7 @@ import '../index';
 /**
  * One measure holding one or more staves.
  *
- * Related:
+ * How the attributes interact:
  * - `key-sig`, `mode` and `time` on `<music-measure>` apply to its staves.
  * - `number` is the measure's own bar number; whether it renders is set by `measure-numbers` on `<music-composition>`.
  */

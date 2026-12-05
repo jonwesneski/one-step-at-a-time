@@ -5,7 +5,7 @@ import '../index';
 /**
  * Several voices on one staff.
  *
- * Related:
+ * How the attributes interact:
  * - Each `<music-voice>` is its own timeline within the staff.
  * - `size="cue"` on a voice draws its notes at three quarters size.
  * - A `<music-clef>` change applies to every voice from where it is written.

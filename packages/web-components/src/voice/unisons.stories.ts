@@ -9,7 +9,7 @@ import { DURATIONS, PITCH_NOTES } from '../utils';
  * their stems and noteheads allow it; otherwise each keeps its own head and the
  * staff offsets them.
  *
- * Related:
+ * How the attributes interact:
  * - `duration` on each `<music-note>` decides sharing: black durations share
  *   a head, open and black stay apart, stemless (`whole`) never share.
  * - `note` accidentals on the lower part sit between the two heads.
@@ -76,7 +76,7 @@ const gallery = (cells: [string, TemplateResult][]) => html`
  * upper part on the beat; a semibreve never shares; a lower accidental sits
  * between the heads; a dot after only the upper part sits after both heads.
  *
- * Related:
+ * How the attributes interact:
  * - `upperDuration`/`lowerDuration` are the `duration` of each voice's note.
  * - `lowerNote` with an accidental (`G#`) turns the unison into an altered one.
  */
@@ -93,7 +93,7 @@ export const TwoStemmedParts: Story = {
  * and each stemless head sits flat to sharp beside it, never joined to it, so a
  * semibreve never reads as a minim.
  *
- * Related:
+ * How the attributes interact:
  * - The stemmed part's stem points down when it is the lower voice.
  * - A dot follows its own head; heads never pair horizontally.
  */
@@ -137,7 +137,7 @@ export const StemlessParts: Story = {
  * A chord in a unison moves as a unit, every tone and its stem together, and a
  * note on one tone of the chord shares that tone's head.
  *
- * Related:
+ * How the attributes interact:
  * - A stemmed chord keeps its own stem; a stemless chord takes its place in the
  *   flat-to-sharp order while the note keeps its own stem.
  * - `chord` on `<music-chord>` counts its tones at the staff positions drawn.
@@ -178,7 +178,7 @@ export const ChordsInUnison: Story = {
 /**
  * Cases where parts keep separate heads or share more than two.
  *
- * Related:
+ * How the attributes interact:
  * - `notehead` on a note: different noteheads never share.
  * - `stem-direction` on a note: two stems the same way never share a head,
  *   whatever the voice's default.

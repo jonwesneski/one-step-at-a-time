@@ -6,7 +6,7 @@ import { CLEFS, MODES, NOTES, TIMES } from '../../utils';
 /**
  * Ties between notes of the same pitch.
  *
- * Related:
+ * How the attributes interact:
  * - `tie="start"` on the first note and `tie="end"` on the matching note.
  * - In a chord each tone ties on its own.
  */

@@ -5,7 +5,7 @@ import '../index';
 /**
  * A tab staff written with `<music-guitar-note>`.
  *
- * Related:
+ * How the attributes interact:
  * - `string` and `fret` place each note on the tab.
  * - `tab-for` links a tab staff to the notation staff it mirrors.
  */
@@ -21,7 +21,7 @@ type Story = StoryObj;
 /**
  * A hammer-on between two frets of one string.
  *
- * Related:
+ * How the attributes interact:
  * - `hammer-on` on a `<music-guitar-note>` marks the hammer-on.
  */
 export const HammerOn: Story = {

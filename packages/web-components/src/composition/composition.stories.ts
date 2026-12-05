@@ -7,7 +7,7 @@ import { MEASURE_NUMBER_DISPLAYS } from '../utils/consts';
 /**
  * Several measures laid out in rows, with their staves grouped.
  *
- * Related:
+ * How the attributes interact:
  * - `key-sig`, `mode` and `time` on `<music-composition>` apply to every measure and staff unless they override them.
  * - `max-width` limits the row width; measures wrap into new systems.
  * - `group` and `group-id` on a `<music-staff>` join staves with a brace or bracket.
@@ -114,7 +114,7 @@ const MAX_WIDTH_ARG_TYPE = {
 /**
  * One staff across several measures; the composition's `key-sig`, `mode` and `time` apply to every measure.
  *
- * Related:
+ * How the attributes interact:
  * - `measure-numbers` on `<music-composition>` decides which measures render their `number`.
  */
 export const MultipleMeasuresSingleStaff: Story = {
@@ -152,7 +152,7 @@ export const MultipleMeasuresSingleStaff: Story = {
 /**
  * Two staves per measure: each measure lays its staves out together, so barlines line up.
  *
- * Related:
+ * How the attributes interact:
  * - `measure-numbers` on `<music-composition>` decides which measures render their `number`.
  */
 export const MultipleMeasuresTwoStaves: Story = {
@@ -199,7 +199,7 @@ export const MultipleMeasuresTwoStaves: Story = {
 /**
  * A tie across a barline.
  *
- * Related:
+ * How the attributes interact:
  * - `tie="start"` on the first note and `tie="end"` on the matching note in the next measure.
  */
 export const CrossMeasureTie: Story = {
@@ -254,7 +254,7 @@ export const CrossMeasureTie: Story = {
 /**
  * A narrow composition forces a system break between the tied notes; the tie is split across the break.
  *
- * Related:
+ * How the attributes interact:
  * - `tie="start"` / `tie="end"` work the same whether or not a break falls between them.
  */
 export const CrossSystemTie: Story = {
@@ -312,7 +312,7 @@ export const CrossSystemTie: Story = {
  * in parentheses on the next; widen the canvas and the two halves join into
  * one straight line, lifted as a whole for the high A in the second bar.
  *
- * Related:
+ * How the attributes interact:
  * - `octave-shift` on a note starts the line, which continues across the system break.
  */
 export const CrossSystemOctaveLine: Story = {
@@ -370,7 +370,7 @@ export const CrossSystemOctaveLine: Story = {
 /**
  * A hairpin split by a system break continues on the next system.
  *
- * Related:
+ * How the attributes interact:
  * - `crescendo="start"` and `crescendo="end"` on notes either side of the break.
  */
 export const CrossSystemHairpin: Story = {
@@ -447,7 +447,7 @@ export const CrossSystemCourtesyClef: Story = {
 /**
  * A grand staff in a multi-measure composition.
  *
- * Related:
+ * How the attributes interact:
  * - `group="grand"` on the upper `<music-staff>` pairs it with the staff below inside one `<music-measure>`.
  * - `measure-numbers` on `<music-composition>` decides which measures render their `number`.
  */
@@ -711,7 +711,7 @@ export const Bracket: Story = {
 /**
  * A bracket joining a notation staff and a guitar tab staff.
  *
- * Related:
+ * How the attributes interact:
  * - `group="bracket"` on the notation staff; the tab staff is `<music-staff-guitar-tab>` and its notes take `string` and `fret`.
  */
 export const BracketWithGuitarTab: Story = {

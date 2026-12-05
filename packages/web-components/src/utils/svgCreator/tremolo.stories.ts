@@ -17,7 +17,7 @@ import {
  * Tremolo notation: strokes on a stem (`tremolo` on a note or chord) and
  * two-note tremolos (`<music-tremolo>`).
  *
- * Related:
+ * How the attributes interact:
  * - A stroke is a shorthand beam: tails and beams count toward the repeated
  *   value, and a beam breaks where notes change between tremolo and plain.
  * - `tremolo="unmeasured"` takes three strokes whatever the value; `tremolo-label`
@@ -88,7 +88,7 @@ const staffOf = (time: string, notes: TemplateResult) => html`
 /**
  * How strokes sit on and around the stem and head.
  *
- * Related:
+ * How the attributes interact:
  * - `tremolo` counts strokes; each doubles the repetitions.
  * - Stem length follows the stroke count, and strokes stay inside the stave
  *   so they are never mistaken for ledger lines.
@@ -258,7 +258,7 @@ export const StrokePlacement: Story = {
  * value: triplets, quintuplets, sextuplets and septuplets. Each stem carries
  * its own numeral, beyond its tip whichever way it points.
  *
- * Related:
+ * How the attributes interact:
  * - `tremolo-tuplet` pairs with `tremolo` and `duration` on the same note.
  */
 export const TupletNumerals: Story = {
@@ -359,7 +359,7 @@ export const TupletNumerals: Story = {
  * repetition, centred on the head; without it a single accent applies to the
  * first note of the repetition only.
  *
- * Related:
+ * How the attributes interact:
  * - `articulation-repeat` needs `tremolo` and `articulation` on the same note
  *   or chord.
  */
@@ -461,7 +461,7 @@ export const RepeatedArticulation: Story = {
  * `beam-position="between"`, keeping their own stems; semibreves take their
  * beams where their stems would be.
  *
- * Related:
+ * How the attributes interact:
  * - `beam-position` and `beam-attach` on `<music-tremolo>` are separate
  *   choices: where the beams sit and which are joined to the stems.
  * - Use the `TwoNoteTremolo` controls to try other durations and stroke counts.

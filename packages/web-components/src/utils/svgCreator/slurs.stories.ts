@@ -6,7 +6,7 @@ import { CLEFS, MODES, NOTES, TIMES } from '../../utils';
 /**
  * Slurs over groups of notes.
  *
- * Related:
+ * How the attributes interact:
  * - `slur="start"` and `slur="end"` on the first and last note of the phrase.
  * - `slur-style` changes the line style (a dotted phrase slur).
  * - `id` on the slur's first note and `for` on its last pair the two ends when slurs nest or overlap.

@@ -5,7 +5,7 @@ import '../../index';
 /**
  * Octave signs over or under a passage.
  *
- * Related:
+ * How the attributes interact:
  * - `octave-shift` on a note starts a sign over the notes that follow; `octave-mode` changes how it is applied.
  */
 const meta: Meta = {

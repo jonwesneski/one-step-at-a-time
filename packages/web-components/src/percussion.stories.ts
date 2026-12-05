@@ -5,7 +5,7 @@ import './index';
 /**
  * A percussion staff.
  *
- * Related:
+ * How the attributes interact:
  * - `instrument` on `<music-drum-note>` and `<music-drum-chord>` places the note on the staff line for that instrument.
  */
 const meta: Meta = {

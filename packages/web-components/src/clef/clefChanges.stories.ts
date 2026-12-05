@@ -5,7 +5,7 @@ import '../index';
 /**
  * A clef change written inside a staff.
  *
- * Related:
+ * How the attributes interact:
  * - `<music-clef>` placed between notes applies to every voice from where it is written.
  */
 const meta: Meta = {

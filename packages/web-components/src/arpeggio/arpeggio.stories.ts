@@ -5,7 +5,7 @@ import '../index';
 /**
  * Arpeggio signs and written-out arpeggios.
  *
- * Related:
+ * How the attributes interact:
  * - `<music-arpeggio>` wraps a run of notes tied into a target chord.
  * - The `arpeggio` attribute on a chord draws a wavy line; `arpeggio-for` joins one across staves.
  * - `arpeggiate` marks a `sempre arpeggiando` passage.

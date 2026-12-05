@@ -29,7 +29,7 @@ const CHORDS = [
 /**
  * Notes sounded together, written as a `chord` symbol or as child notes.
  *
- * Related:
+ * How the attributes interact:
  * - `notehead` on the chord applies to every tone that doesn't set its own.
  * - Each tone takes the chord's `duration`.
  */
@@ -45,7 +45,7 @@ type Story = StoryObj;
 /**
  * A chord named by symbol, without a staff.
  *
- * Related:
+ * How the attributes interact:
  * - `chord` supplies the tones; no child `<music-note>` elements are needed.
  * - `tremolo` and `articulation` apply to the whole chord.
  */

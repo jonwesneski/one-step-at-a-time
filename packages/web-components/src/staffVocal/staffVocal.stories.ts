@@ -16,7 +16,7 @@ const notesByVoice: Record<VocalType, string[]> = {
 /**
  * A vocal staff with lyrics.
  *
- * Related:
+ * How the attributes interact:
  * - `voice` picks the vocal type, which sets the clef and note range.
  * - `<music-lyrics>` with a `verse` attaches syllables to the notes.
  */

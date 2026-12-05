@@ -5,7 +5,7 @@ import '../index';
 /**
  * Tuplets: a `<music-tuplet>` wraps the notes it spans.
  *
- * Related:
+ * How the attributes interact:
  * - `ratio` is the count or a full ratio (`5:4`); `placement` forces the bracket above or below; `note-value` shows the ratio as a note value (`5=♩`); `bracket="always"` forces a bracket under a beam.
  */
 const meta: Meta = {
@@ -151,7 +151,7 @@ const quintupletAmongPlainNotes = html`
 /**
  * Tuplets drawn as a bracket (or a number under a beam) over the notes they span.
  *
- * Related:
+ * How the attributes interact:
  * - `ratio` on `<music-tuplet>` is the count (`3`) or a full ratio (`3:2`, `5:4`, `7:4`).
  * - Beamed notes show the number on the beam instead of a bracket.
  */
@@ -195,7 +195,7 @@ export const ForcedPlacement: Story = {
 /**
  * A tuplet inside a tuplet: three triplets inside a `9:8` group.
  *
- * Related:
+ * How the attributes interact:
  * - `ratio` on the inner `<music-tuplet>` elements applies within the outer one's span.
  */
 export const NestedTuplet: Story = {

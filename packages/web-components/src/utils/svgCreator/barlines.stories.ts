@@ -7,7 +7,7 @@ import { ENDING_NUMBERINGS, MEASURE_END_BARLINES } from '../consts';
 /**
  * Repeats, barlines and endings.
  *
- * Related:
+ * How the attributes interact:
  * - `repeat-start` on a `<music-measure>` and `barline` (`repeat-end`, `final`) set its repeat and closing barlines; `<music-barline type>` places one mid-bar.
  * - `ending` (a list such as `1,2`) and `ending-label` draw a bracket over the measures of an ending.
  * - `ending-numbering` on `<music-composition>` chooses how endings are numbered.

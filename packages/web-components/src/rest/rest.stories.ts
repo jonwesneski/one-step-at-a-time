@@ -6,7 +6,7 @@ import { DURATIONS } from '../utils';
 /**
  * A rest of any duration.
  *
- * Related:
+ * How the attributes interact:
  * - `hidden` keeps a rest's beat time but draws nothing.
  */
 const meta: Meta = {

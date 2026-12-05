@@ -6,7 +6,7 @@ import { CLEFS, MODES, NOTES, TIMES } from '../utils';
 /**
  * A staff of notes, driven by controls for clef, key signature, mode and time signature.
  *
- * Related:
+ * How the attributes interact:
  * - `clef`, `key-sig`, `mode` and `time` on `<music-staff>`; inside a `<music-measure>` or `<music-composition>` they are inherited unless the staff sets its own.
  */
 const meta: Meta = {
@@ -58,7 +58,7 @@ type Story = StoryObj;
 /**
  * A staff with clef, key signature, mode and time signature controls.
  *
- * Related:
+ * How the attributes interact:
  * - `key-sig` and `mode` together pick the signature; `C` major and `A` minor draw none.
  */
 export const Plain: Story = {

@@ -14,7 +14,7 @@ import {
 /**
  * Grace notes before a note or chord.
  *
- * Related:
+ * How the attributes interact:
  * - `grace` lists the grace pitches and `grace-octave` their octaves.
  * - `grace-type` chooses the form, and `grace-duration` the length.
  * - `grace-articulation`, `grace-slur` and `grace-dynamic` mark the grace notes themselves, separate from the main note's own `articulation` and `dynamic`.
