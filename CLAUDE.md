@@ -41,6 +41,23 @@ one-step-at-a-time/
 - **No verbosity for its own sake** — keep comments as short as the point requires; 1-2 concise sentences. Length is fine when the subject is genuinely complex, not otherwise.
 - **eslint-disable justification comments follow the same bar** — state the actual reason the rule doesn't apply, not a content-free assertion (`-- it's okay`).
 
+# Writing Notes in CLAUDE.md Files
+
+These files load into every session, so each line costs attention. A note belongs only if the code can't tell you the same thing. Before adding one, ask:
+
+1. **Could I find this with one grep or by reading the named function?** Then leave it out or point at the file. Don't copy type unions, constant tables, folder trees, function signatures or numeric constants; they go stale and the code is the authority.
+2. **Does it describe what the code does, or why it must be that way?** Keep the why: an invariant, a trap, an ordering dependency, a rejected alternative, a rule that spans several files. Drop the walkthrough.
+3. **Is it a backlog item, a limitation or "not planned"?** Put it in the package's `TODO.md`, not in a CLAUDE.md.
+4. **Is it true only today?** A transition, a past bug, a branch, a plan or "currently" does not belong (see Code Comments above).
+5. **Does another section already say it?** Link to that section instead of restating it.
+
+Keeping a note short:
+
+- One bullet, one rule. If it needs more than ~4 lines, it is probably a code comment on the function it describes.
+- Name the entry point (`file.ts#symbol`) once and stop; don't narrate its internals.
+- State a trap as the symptom plus the fix ("re-rendering every staff here froze the Storybook preview; re-lay out only a staff that holds a `dynamic-text`").
+- When a feature is finished, trim its section to its invariants instead of appending.
+
 # CI Error Guidelines
 
 If the user wants help with fixing an error in their CI pipeline, use the following flow:
